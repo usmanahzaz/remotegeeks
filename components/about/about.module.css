@@ -1,0 +1,57 @@
+/* ---------- Hero ---------- */
+.hero { padding: 88px 0 64px; }
+.heroText { display: flex; flex-direction: column; gap: 22px; }
+.heroTitle { max-width: 1000px; font-size: clamp(44px, 6.2vw, 84px); }
+.heroLead { max-width: 640px; font-size: 20px; line-height: 1.55; color: var(--muted); }
+
+.photoSection { padding: 0 0 104px; }
+.photo {
+  position: relative; border-radius: 24px; border: 1px solid var(--line);
+  aspect-ratio: 16 / 7; background: var(--surface);
+}
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 640px) { .photo { aspect-ratio: 4 / 3; border-radius: 18px; } }
+
+/* ---------- Two-column split (heading left, body right) ---------- */
+.split { display: flex; flex-wrap: wrap; gap: 56px; }
+.splitHead { flex: 1 1 340px; }
+.splitBody { flex: 999 1 520px; min-width: 0; }
+@media (max-width: 640px) { .split { gap: 32px; } .splitHead, .splitBody { flex-basis: 100%; } }
+
+.missionSection { padding: 0 0 112px; }
+@media (max-width: 760px) { .missionSection { padding-bottom: 80px; } }
+.prose { display: flex; flex-direction: column; gap: 20px; font-size: 18px; line-height: 1.7; color: var(--ink-2); }
+
+/* ---------- Principles ---------- */
+.principlesSection { padding: 104px 0; }
+@media (max-width: 760px) { .principlesSection { padding: 80px 0; } }
+.principles {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); column-gap: 40px;
+}
+.principle { padding: 28px 0; border-top: 1px solid var(--line); display: flex; gap: 18px; }
+.principle :global(.icon-tile) {
+  width: 40px; height: 40px;
+  transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), transform 320ms var(--ease-out);
+}
+.principle :global(.icon-tile) svg { transition: stroke var(--dur) var(--ease-out); }
+.principle:hover :global(.icon-tile) { background: var(--accent-soft); border-color: #ecd3c5; transform: rotate(-4deg); }
+.principle:hover :global(.icon-tile) svg { stroke: var(--accent); }
+.principleText { display: flex; flex-direction: column; gap: 6px; }
+.principleTitle { font: 600 18px/1.3 var(--font-sans); color: var(--ink); }
+.principleBody { font-size: 15px; line-height: 1.6; color: var(--muted); }
+
+/* ---------- Timeline ---------- */
+.timeline { border-left: 2px solid var(--line); margin-left: 6px; }
+.milestone { position: relative; padding: 0 0 36px 32px; }
+.milestone:last-child { padding-bottom: 0; }
+.node {
+  position: absolute; left: -7px; top: 5px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent);
+  transition: transform var(--dur) var(--ease-out);
+}
+.nodeCurrent { background: var(--accent); }
+.milestone:hover .node { transform: scale(1.25); }
+.milestoneText { display: flex; flex-direction: column; gap: 6px; }
+.year { font: 500 13px var(--font-mono); color: var(--accent); }
+.milestoneTitle { font: 600 19px/1.3 var(--font-sans); color: var(--ink); }
+.milestoneBody { font-size: 15px; line-height: 1.55; color: var(--muted); }

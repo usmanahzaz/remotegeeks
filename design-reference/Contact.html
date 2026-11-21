@@ -1,0 +1,114 @@
+</helmet>
+<div style="min-height: 100vh; background: #FAF9F5; display: flex; flex-direction: column">
+<header style="position: sticky; top: 0; z-index: 50; background: rgba(250,249,245,0.86); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid #E8E6DC">
+<div class="px-wrap" style="height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<a href="Main.dc.html" aria-label="RemoteGeeks home" style="display: flex"><img src="f7b5c95f-9ae1-4386-9342-9dd122a5df65" alt="RemoteGeeks" style="height: 24px; width: auto; display: block"></a>
+<nav class="px-desk" aria-label="Primary" style="align-items: center; gap: 2px; flex: 1; justify-content: center">
+<div style="position: relative" sc-camel-on-mouse-enter="{{openMenu}}" sc-camel-on-mouse-leave="{{closeMenu}}">
+<button class="px-link" sc-camel-on-click="{{toggleMenu}}" aria-expanded="{{menuOpen}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font: 500 14px Geist, system-ui, sans-serif; color: #3D3D3A; cursor: pointer">Hosting<svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; top: 40px; left: 50%; transform: translateX(-50%); padding-top: 10px">
+<div class="px-drop" style="width: 620px; background: #FFFFFF; border: 1px solid #D1CFC5; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,20,19,.06), 0 30px 60px -30px rgba(20,20,19,.35); overflow: hidden">
+<div style="padding: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px">
+<a href="WebHosting.dc.html" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 10px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600; color: #141413">Web Hosting</span><span style="font-size: 13px; line-height: 1.45; color: #5E5D59">Websites, WordPress, business email and domains on cPanel.</span></span></a>
+<a href="CloudHosting.dc.html" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 10px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"></path></svg></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600; color: #141413">Cloud Hosting</span><span style="font-size: 13px; line-height: 1.45; color: #5E5D59">Apps, containers, databases and AI projects from GitHub.</span></span></a>
+</div>
+<div style="padding: 12px 24px; background: #F0EEE6; border-top: 1px solid #E8E6DC; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #5E5D59"><span>Not sure which one you need?</span><a href="Main.dc.html#compare" style="color: #A9502F; font-weight: 600">Compare products →</a></div>
+</div>
+</div>
+</sc-if>
+</div>
+<a href="Main.dc.html#pricing" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Pricing</a><a href="Docs.dc.html" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Documentation</a><a href="Resources.dc.html" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Resources</a><a href="Contact.dc.html" class="px-link" aria-current="page" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A; background: #F0EEE6; color: #141413;">Contact</a>
+</nav>
+<div class="px-desk" style="align-items: center; gap: 6px"><a href="#" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Login</a><a href="#" class="px-btn" style="height: 36px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 600; background: #141413; color: #FFFFFF">Get Started</a></div>
+<button class="px-mob" sc-camel-on-click="{{toggleMobile}}" aria-label="Open menu" aria-expanded="{{mobileOpen}}" style="width: 44px; height: 44px; align-items: center; justify-content: center; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF; color: #141413; cursor: pointer"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"></path></svg></button>
+</div>
+<sc-if value="{{mobileOpen}}" hint-placeholder-val="{{ false }}">
+<div class="px-mob px-drop" style="flex-direction: column; padding: 8px 20px 24px; border-top: 1px solid #E8E6DC; background: #FAF9F5">
+<a href="WebHosting.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Web Hosting</a><a href="CloudHosting.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Cloud Hosting</a><a href="Main.dc.html#pricing" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Pricing</a><a href="Docs.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Documentation</a><a href="Resources.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Resources</a><a href="Contact.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Contact</a>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px"><a href="#" style="height: 48px; border-radius: 10px; border: 1px solid #D1CFC5; display: flex; align-items: center; justify-content: center; font-weight: 500">Login</a><a href="#" style="height: 48px; border-radius: 10px; background: #141413; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">Get Started</a></div>
+</div>
+</sc-if>
+</header>
+<main style="display: flex; flex-direction: column">
+<section style="position: relative; padding: 88px 0 72px; overflow: hidden; border-bottom: 1px solid #E8E6DC">
+<div aria-hidden="true" style="position: absolute; inset: -40% -10% auto -10%; height: 520px; overflow: hidden; opacity: 0.18; filter: blur(30px)"><img class="px-pan" src="224a2d5a-bb80-41cc-8c31-37849d332b23" alt="" style="width: 100%; height: 100%; object-fit: cover"></div>
+<div class="px-wrap" style="position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px">
+<span class="px-in"><span style="font: 600 14px Geist, system-ui, sans-serif; color: #A9502F">Contact</span></span>
+<h1 class="px-in2" style="margin: 0; max-width: 900px; font: 400 clamp(44px, 6vw, 80px)/1.03 Newsreader, Georgia, serif; letter-spacing: -0.015em; color: #141413">Talk to our team.</h1>
+<p class="px-in3" style="margin: 0; max-width: 620px; font-size: 19px; line-height: 1.6; color: #5E5D59">Questions about plans, migrations or a tricky deploy? Send a message and the right team will get back to you.</p>
+
+</div></section>
+<section style="padding: 72px 0 112px">
+<div class="px-wrap" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E8E6DC; border-radius: 20px; padding: clamp(24px, 4vw, 40px); box-shadow: 0 30px 60px -40px rgba(20,20,19,.3)">
+<sc-if value="{{notSent}}" hint-placeholder-val="{{ true }}">
+<form sc-camel-on-submit="{{submit}}" style="display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="font-size: 14px; font-weight: 500">What can we help with?</span>
+<div role="radiogroup" aria-label="Topic" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{topics}}" as="t" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{t.on}}" sc-camel-on-click="{{t.pick}}" style="height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.border}}; background: {{t.bg}}; color: {{t.fg}}; font: 500 14px Geist, system-ui, sans-serif; cursor: pointer">{{t.label}}</button></sc-for>
+</div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500">Full name<input type="text" autocomplete="name" placeholder="Jane Cooper" class="px-field" style="height: 46px; padding: 0 14px; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF; font: 15px Geist, system-ui, sans-serif; color: #141413; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500">Work email<input type="email" autocomplete="email" placeholder="jane@company.com" class="px-field" style="height: 46px; padding: 0 14px; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF; font: 15px Geist, system-ui, sans-serif; color: #141413; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500">Company <span style="font-weight: 400; color: #5E5D59">(optional)</span><input type="text" autocomplete="organization" placeholder="Acme Inc." class="px-field" style="height: 46px; padding: 0 14px; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF; font: 15px Geist, system-ui, sans-serif; color: #141413; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500">Website or repository <span style="font-weight: 400; color: #5E5D59">(optional)</span><input type="text" placeholder="acme.com or github.com/acme/app" class="px-field" style="height: 46px; padding: 0 14px; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF; font: 15px Geist, system-ui, sans-serif; color: #141413; box-sizing: border-box; width: 100%"></label>
+</div>
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500">Message<textarea rows="6" placeholder="Tell us a little about your project…" class="px-field" style="padding: 14px; border: 1px solid #D1CFC5; border-radius: 10px; font: 15px/1.5 Geist, system-ui, sans-serif; color: #141413; resize: vertical; box-sizing: border-box; width: 100%"></textarea></label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px"><span style="font-size: 13px; color: #5E5D59">By sending this you agree to our <a href="#" style="color: #A9502F">privacy policy</a>.</span><button type="submit" class="px-btn" style="height: 46px; padding: 0 20px; border-radius: 10px; background: #141413; color: #FAF9F5; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; border: 0; cursor: pointer; font-family: Geist, system-ui, sans-serif">Send message<svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></div>
+</form></sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}">
+<div class="px-in" style="min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px">
+<span style="width: 56px; height: 56px; border-radius: 14px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<span style="font: 400 26px Newsreader, Georgia, serif; letter-spacing: -0.015em">Message sent.</span>
+<span style="font-size: 16px; line-height: 1.55; color: #5E5D59; max-width: 380px">Thanks for reaching out. Our {{topicLabel}} team will reply to your inbox soon.</span>
+<button type="button" sc-camel-on-click="{{reset}}" style="height: 46px; padding: 0 20px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D1CFC5; color: #141413; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; cursor: pointer; font-family: Geist, system-ui, sans-serif">Send another message</button>
+</div></sc-if>
+</div>
+<aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="px-zoom" style="border-radius: 20px; overflow: hidden; border: 1px solid #E8E6DC; background: #FFFFFF; aspect-ratio: 4 / 3"><img src="d6d52c40-d149-4278-b0a1-33d2d9cd6f6d" alt="Warm ceramic and frosted glass shapes in clay, oat and olive" style="width: 100%; height: 100%; object-fit: cover; display: block"></div>
+<div style="border: 1px solid #E8E6DC; border-radius: 16px; padding: 6px; display: flex; flex-direction: column"><a href="#" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 12px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"></path></svg></span><span style="display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600; font-size: 15px">Sales</span><span style="font-size: 14px; color: #5E5D59">[sales email]</span></span></a><a href="#" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 12px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg></span><span style="display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600; font-size: 15px">Technical support</span><span style="font-size: 14px; color: #5E5D59">[support email] · Open a ticket</span></span></a><a href="#" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 12px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l5 5v13H6z"></path><path d="M14 3v6h6M9 13h8M9 17h5"></path></svg></span><span style="display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600; font-size: 15px">Billing</span><span style="font-size: 14px; color: #5E5D59">[billing email]</span></span></a><a href="Docs.dc.html" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 12px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></span><span style="display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600; font-size: 15px">Documentation</span><span style="font-size: 14px; color: #5E5D59">Answers to common questions</span></span></a></div>
+<div style="border: 1px solid #E8E6DC; border-radius: 16px; padding: 20px; display: flex; gap: 14px; align-items: flex-start"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600">Office</span><span style="font-size: 14px; color: #5E5D59">[COMPANY ADDRESS]</span></span></div>
+</aside></div></section>
+</main>
+<footer style="border-top: 1px solid #E8E6DC; padding: 72px 0 40px; background: #FAF9F5">
+<div class="px-wrap" style="display: flex; flex-direction: column; gap: 56px">
+<div style="display: flex; flex-wrap: wrap; gap: 48px; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 16px; max-width: 300px"><img src="f7b5c95f-9ae1-4386-9342-9dd122a5df65" alt="RemoteGeeks" style="height: 22px; width: auto; align-self: flex-start"><span style="font-size: 14px; line-height: 1.6; color: #5E5D59">Web hosting and cloud infrastructure for websites, applications and AI projects.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 64px; font-size: 14px">
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font-weight: 600; color: #141413">Products</span><a href="WebHosting.dc.html" style="color: #5E5D59">Web Hosting</a><a href="WebHosting.dc.html" style="color: #5E5D59">WordPress Hosting</a><a href="WebHosting.dc.html" style="color: #5E5D59">Business Email</a><a href="CloudHosting.dc.html" style="color: #5E5D59">Cloud Hosting</a><a href="CloudHosting.dc.html" style="color: #5E5D59">Databases</a></div>
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font-weight: 600; color: #141413">Resources</span><a href="Docs.dc.html" style="color: #5E5D59">Documentation</a><a href="Resources.dc.html" style="color: #5E5D59">Guides &amp; tutorials</a><a href="Main.dc.html#pricing" style="color: #5E5D59">Pricing</a><a href="WebHosting.dc.html#migration" style="color: #5E5D59">Migration</a><a href="#" style="color: #5E5D59">System status</a></div>
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font-weight: 600; color: #141413">Company</span><a href="About.dc.html" style="color: #5E5D59">About</a><a href="Contact.dc.html" style="color: #5E5D59">Contact</a><a href="#" style="color: #5E5D59">Terms</a><a href="#" style="color: #5E5D59">Privacy</a></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 24px; border-top: 1px solid #E8E6DC; font-size: 13px; color: #5E5D59"><span>© 2026 RemoteGeeks. All rights reserved.</span><span>Build, deploy and host.</span></div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:2300}}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = Object.assign({ menuOpen: false, mobileOpen: false, open: 0 }, { topic: 'web', sent: false });
+  }
+  renderVals() {
+    const mkFaq = (defs) => defs.map((d, i) => ({ q: d[0], a: d[1], open: this.state.open === i, rot: this.state.open === i ? '45deg' : '0deg',
+      toggle: () => this.setState({ open: this.state.open === i ? -1 : i }) }));
+    const keys = [['web','Web Hosting'],['cloud','Cloud Hosting'],['sales','Sales'],['support','Support'],['billing','Billing']];
+    const cur = this.state.topic;
+    const topics = keys.map(k => ({ label: k[1], on: k[0] === cur, bg: k[0] === cur ? '#141413' : '#FFFFFF', fg: k[0] === cur ? '#FFFFFF' : '#141413', border: k[0] === cur ? '#141413' : '#D1CFC5', pick: () => this.setState({ topic: k[0] }) }));
+    return {
+      menuOpen: this.state.menuOpen, mobileOpen: this.state.mobileOpen,
+      openMenu: () => this.setState({ menuOpen: true }), closeMenu: () => this.setState({ menuOpen: false }),
+      toggleMenu: () => this.setState({ menuOpen: !this.state.menuOpen }), toggleMobile: () => this.setState({ mobileOpen: !this.state.mobileOpen }),
+      topics, topicLabel: keys.find(k => k[0] === cur)[1], sent: this.state.sent, notSent: !this.state.sent,
+      submit: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ sent: true }); },
+      reset: () => this.setState({ sent: false })
+    };
+  }
+}
+</script>
+
+
+</body></html>

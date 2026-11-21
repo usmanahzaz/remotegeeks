@@ -1,0 +1,74 @@
+/* ---------- Hero ---------- */
+.hero { position: relative; padding: 80px 0 88px; overflow: hidden; }
+.heroGlow {
+  position: absolute; top: -260px; right: -200px; width: 900px; height: 600px;
+  overflow: hidden; opacity: 0.22; filter: blur(40px); border-radius: 50%; pointer-events: none;
+}
+.heroGlow img { width: 100%; height: 100%; object-fit: cover; }
+.heroInner { position: relative; display: flex; flex-wrap: wrap; gap: 56px; align-items: center; }
+.heroText { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.heroTitle { font: 400 clamp(44px, 5.6vw, 76px)/1.03 var(--font-serif); letter-spacing: -0.015em; color: var(--ink); }
+.heroLead { max-width: 560px; font-size: 19px; line-height: 1.6; color: var(--muted); }
+.heroCtas { display: flex; flex-wrap: wrap; gap: 12px; }
+.heroMedia { flex: 1 1 480px; min-width: 0; }
+.heroImage { border-radius: 20px; border: 1px solid var(--line); background: var(--surface); aspect-ratio: 4 / 3; }
+.heroImage img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 640px) {
+  .hero { padding: 56px 0 64px; }
+  .heroText, .heroMedia { flex-basis: 100%; }
+}
+
+/* ---------- Articles ---------- */
+.articles { padding: 96px 0 56px; background: var(--bg-2); border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+.articlesHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; }
+/* The filter scrolls sideways on very narrow screens rather than wrapping (keeps the sliding thumb aligned). */
+.filters { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.filters :global(.segmented button) { height: 36px; padding: 0 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+.post { display: flex; flex-direction: column; overflow: hidden; }
+/* Entrance only: don't hold the final keyframe, so the card's hover lift still applies. */
+.post:global(.fade-in) { animation-delay: var(--delay, 0ms); animation-fill-mode: backwards; }
+.postImage { aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg-2); }
+.postImage img { width: 100%; height: 100%; object-fit: cover; }
+.postBody { padding: 22px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.postMeta { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.postMeta b { color: var(--accent); font-weight: 600; }
+.postTitle { font: 600 19px/1.3 var(--font-sans); letter-spacing: -0.015em; color: var(--ink); transition: color var(--dur) var(--ease-out); }
+.post:hover .postTitle { color: var(--accent); }
+.postText { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.empty {
+  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 48px 24px; border: 1px dashed var(--line-2); border-radius: 16px; background: var(--surface);
+}
+.empty strong { font-weight: 600; }
+.empty span { font-size: 14px; color: var(--muted); }
+
+/* ---------- Quick links ---------- */
+.links { padding: 0 0 104px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+.linkGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.linkCard { padding: 26px; }
+.linkTitle { font: 600 17px var(--font-sans); margin-top: 4px; }
+.linkText { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.linkCta { margin-top: auto; font-size: 14px; }
+.linkCard:hover .linkCta { background-size: calc(100% - 22px) 1px; }
+.linkCard:hover .linkCta svg { transform: translateX(3px); }
+
+/* ---------- Newsletter ---------- */
+.newsletter { padding: 104px 0; }
+.newsBox {
+  border: 1px solid var(--line); border-radius: 20px; padding: clamp(28px, 5vw, 48px);
+  display: flex; flex-wrap: wrap; gap: 28px; align-items: center; justify-content: space-between;
+}
+.newsText { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
+.newsTitle { font: 400 clamp(24px, 2.8vw, 32px)/1.15 var(--font-serif); letter-spacing: -0.015em; }
+.newsSub { font-size: 16px; color: var(--muted); }
+.form { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 360px; min-width: 0; max-width: 480px; }
+.formField { flex: 1 1 220px; min-width: 0; display: flex; }
+.formField input { flex: 1; min-width: 0; }
+.submit { flex: none; }
+@media (max-width: 640px) {
+  .newsletter { padding: 80px 0; }
+  .form { flex-basis: 100%; }
+  .submit { flex: 1 1 100%; }
+}

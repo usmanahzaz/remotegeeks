@@ -1,0 +1,66 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
+import sharp from 'sharp';
+import { buildConfig, type GlobalConfig } from 'payload';
+import { postgresAdapter } from '@payloadcms/db-postgres';
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer';
+import { Users } from './cms/collections/Users';
+import { Customers } from './cms/collections/Customers';
+import { Organisations } from './cms/collections/Organisations';
+import { Memberships } from './cms/collections/Memberships';
+import { Media } from './cms/collections/Media';
+import { ContactSubmissions } from './cms/collections/ContactSubmissions';
+import { AuditLog } from './cms/collections/AuditLog';
+import { everyone, staff } from './cms/access';
+import { PAGES } from './lib/cms/pages';
+import { fieldsFor } from './lib/cms/schema';
+import { revalidateSite } from './cms/revalidate';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/** One global per website page; edits go live by re-rendering the affected page. */
+const pageGlobals: GlobalConfig[] = Object.entries(PAGES).map(([slug, page]) => ({
+  slug,
+  label: page.label,
+  admin: { group: 'Website pages' },
+  access: { read: everyone, update: staff('content', 'admin') },
+  fields: fieldsFor(page.defaults as Record<string, unknown>),
+  hooks: {
+    afterChange: [
+      ({ doc }) => {
+        revalidateSite(page.path, slug === 'site-settings');
+        return doc;
+      },
+    ],
+  },
+}));
+
+export default buildConfig({
+  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || '',
+  secret: process.env.PAYLOAD_SECRET || '',
+  cookiePrefix: 'rg',
+  admin: {
+    user: Users.slug,
+    meta: { titleSuffix: ' — RemoteGeeks' },
+    importMap: { baseDir: dirname },
+  },
+  collections: [Customers, Organisations, Memberships, ContactSubmissions, Media, Users, AuditLog],
+  globals: pageGlobals,
+  db: postgresAdapter({
+    pool: { connectionString: process.env.DATABASE_URI || '' },
+    // Development auto-syncs the schema. Production applies /migrations explicitly
+    // as a deploy step (`npm run deploy:build` → payload migrate, then next build).
+  }),
+  email: nodemailerAdapter({
+    defaultFromAddress: process.env.EMAIL_FROM_ADDRESS || 'no-reply@example.com',
+    defaultFromName: process.env.EMAIL_FROM_NAME || 'RemoteGeeks',
+    transportOptions: {
+      host: process.env.SMTP_HOST || '127.0.0.1',
+      port: Number(process.env.SMTP_PORT || 1025),
+      secure: Number(process.env.SMTP_PORT) === 465,
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+    },
+  }),
+  sharp,
+  typescript: { outputFile: path.resolve(dirname, 'cms/payload-types.ts') },
+});

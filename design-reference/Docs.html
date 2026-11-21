@@ -1,0 +1,123 @@
+</helmet>
+<div style="min-height: 100vh; background: #FAF9F5; display: flex; flex-direction: column">
+<header style="position: sticky; top: 0; z-index: 50; background: rgba(250,249,245,0.86); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid #E8E6DC">
+<div class="px-wrap" style="height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<a href="Main.dc.html" aria-label="RemoteGeeks home" style="display: flex"><img src="a8234f81-780c-4cc7-a576-9500e89eef09" alt="RemoteGeeks" style="height: 24px; width: auto; display: block"></a>
+<nav class="px-desk" aria-label="Primary" style="align-items: center; gap: 2px; flex: 1; justify-content: center">
+<div style="position: relative" sc-camel-on-mouse-enter="{{openMenu}}" sc-camel-on-mouse-leave="{{closeMenu}}">
+<button class="px-link" sc-camel-on-click="{{toggleMenu}}" aria-expanded="{{menuOpen}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font: 500 14px Geist, system-ui, sans-serif; color: #3D3D3A; cursor: pointer">Hosting<svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; top: 40px; left: 50%; transform: translateX(-50%); padding-top: 10px">
+<div class="px-drop" style="width: 620px; background: #FFFFFF; border: 1px solid #D1CFC5; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,20,19,.06), 0 30px 60px -30px rgba(20,20,19,.35); overflow: hidden">
+<div style="padding: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px">
+<a href="WebHosting.dc.html" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 10px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600; color: #141413">Web Hosting</span><span style="font-size: 13px; line-height: 1.45; color: #5E5D59">Websites, WordPress, business email and domains on cPanel.</span></span></a>
+<a href="CloudHosting.dc.html" class="px-link" style="display: flex; gap: 14px; padding: 16px; border-radius: 10px"><span style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: #F5E8E0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A9502F" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"></path></svg></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600; color: #141413">Cloud Hosting</span><span style="font-size: 13px; line-height: 1.45; color: #5E5D59">Apps, containers, databases and AI projects from GitHub.</span></span></a>
+</div>
+<div style="padding: 12px 24px; background: #F0EEE6; border-top: 1px solid #E8E6DC; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #5E5D59"><span>Not sure which one you need?</span><a href="Main.dc.html#compare" style="color: #A9502F; font-weight: 600">Compare products →</a></div>
+</div>
+</div>
+</sc-if>
+</div>
+<a href="Main.dc.html#pricing" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Pricing</a><a href="Docs.dc.html" class="px-link" aria-current="page" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A; background: #F0EEE6; color: #141413;">Documentation</a><a href="Resources.dc.html" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Resources</a><a href="Contact.dc.html" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Contact</a>
+</nav>
+<div class="px-desk" style="align-items: center; gap: 6px"><a href="#" class="px-link" style="height: 36px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #3D3D3A;">Login</a><a href="#" class="px-btn" style="height: 36px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 600; background: #141413; color: #FFFFFF">Get Started</a></div>
+<button class="px-mob" sc-camel-on-click="{{toggleMobile}}" aria-label="Open menu" aria-expanded="{{mobileOpen}}" style="width: 44px; height: 44px; align-items: center; justify-content: center; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF; color: #141413; cursor: pointer"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"></path></svg></button>
+</div>
+<sc-if value="{{mobileOpen}}" hint-placeholder-val="{{ false }}">
+<div class="px-mob px-drop" style="flex-direction: column; padding: 8px 20px 24px; border-top: 1px solid #E8E6DC; background: #FAF9F5">
+<a href="WebHosting.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Web Hosting</a><a href="CloudHosting.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Cloud Hosting</a><a href="Main.dc.html#pricing" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Pricing</a><a href="Docs.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Documentation</a><a href="Resources.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Resources</a><a href="Contact.dc.html" style="padding: 14px 2px; font-size: 16px; font-weight: 500; border-bottom: 1px solid #E8E6DC">Contact</a>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px"><a href="#" style="height: 48px; border-radius: 10px; border: 1px solid #D1CFC5; display: flex; align-items: center; justify-content: center; font-weight: 500">Login</a><a href="#" style="height: 48px; border-radius: 10px; background: #141413; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">Get Started</a></div>
+</div>
+</sc-if>
+</header>
+<main style="display: flex; flex-direction: column">
+<section style="border-bottom: 1px solid #E8E6DC; background: #F0EEE6">
+<div class="px-wrap" style="padding-top: 56px; padding-bottom: 44px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font: 600 14px Geist, system-ui, sans-serif; color: #A9502F">Documentation</span><h1 class="px-in" style="margin: 0; font: 400 clamp(38px, 4.8vw, 60px)/1.04 Newsreader, Georgia, serif; letter-spacing: -0.015em">Build, deploy and host. <span class="px-gtext">Step by step.</span></h1></div>
+<label style="flex: 0 1 380px; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1px solid #D1CFC5; border-radius: 10px; background: #FFFFFF"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#5E5D59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search documentation</span><input type="search" placeholder="Search the docs…" style="flex: 1; border: 0; background: transparent; font: 15px Geist, system-ui, sans-serif; color: #141413; outline: none; min-width: 0"><span style="font: 12px 'JetBrains Mono', monospace; color: #5E5D59; border: 1px solid #D1CFC5; border-radius: 6px; padding: 2px 6px">/</span></label>
+</div></section>
+<section style="padding: 40px 0 104px"><div class="px-wrap" style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+<nav aria-label="Docs" style="flex: 1 1 220px; max-width: 260px; display: flex; flex-direction: column; gap: 22px; font-size: 14px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5E5D59; padding: 0 10px 6px">{{g.name}}</span>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3"><button sc-camel-on-click="{{it.pick}}" aria-current="{{it.current}}" style="text-align: left; height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: {{it.bg}}; color: {{it.fg}}; font: {{it.weight}} 14px Geist, system-ui, sans-serif; cursor: pointer">{{it.label}}</button></sc-for>
+</div></sc-for></nav>
+<article style="flex: 999 1 560px; min-width: 0; max-width: 760px; display: flex; flex-direction: column; gap: 18px">
+<span style="font-size: 13px; color: #5E5D59">Docs / {{section}}</span>
+<h1 style="margin: 0; font: 400 40px/1.1 Newsreader, Georgia, serif; letter-spacing: -0.015em">{{title}}</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #5E5D59">{{lede}}</p>
+<sc-if value="{{isCloud}}" hint-placeholder-val="{{ true }}"><div class="px-in" style="display: flex; flex-direction: column; gap: 18px"><h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">1. Connect GitHub</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">From your dashboard choose <strong>New service → Deploy from GitHub</strong> and authorise RemoteGeeks. You can limit access to specific repositories.</p>
+<h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">2. Select a repository</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">Pick the repository and branch. We detect Node.js, Python, PHP, React and Dockerfiles automatically.</p>
+<pre style="margin: 0; background: #141413; color: #D1CFC5; border-radius: 12px; padding: 18px 20px; font: 13.5px/1.85 'JetBrains Mono', monospace; overflow-x: auto; white-space: pre"><code><span style="color: #87867F"># detected settings</span>
+runtime:  node 22
+build:    npm run build
+start:    npm start</code></pre>
+<h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">3. Add environment variables</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">Add secrets and connection strings under <strong>Variables</strong>. Linked databases inject their URL for you.</p>
+<pre style="margin: 0; background: #141413; color: #D1CFC5; border-radius: 12px; padding: 18px 20px; font: 13.5px/1.85 'JetBrains Mono', monospace; overflow-x: auto; white-space: pre"><code>DATABASE_URL=<span style="color: #E8A587">ref(postgres.URL)</span>
+NODE_ENV=production</code></pre>
+<div style="display: flex; gap: 12px; padding: 16px 18px; border-radius: 12px; background: #F5E8E0; border: 1px solid #EBCFC2; font-size: 15px; line-height: 1.6"><span style="font-weight: 600; color: #A9502F">Tip</span><span style="color: #3D3D3A">Every push to your selected branch triggers a new deploy. Turn this off under Settings → Deploys.</span></div>
+<h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">4. Add a custom domain</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">Open <strong>Domains</strong>, add your domain and create the CNAME record shown. SSL is issued automatically.</p></div></sc-if>
+<sc-if value="{{isWeb}}" hint-placeholder-val="{{ false }}"><div class="px-in" style="display: flex; flex-direction: column; gap: 18px"><h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">1. Choose a plan and domain</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">Pick a Web Hosting plan and register a new domain or connect one you already own.</p>
+<h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">2. Open cPanel</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">Sign in to your RemoteGeeks dashboard and click <strong>Open cPanel</strong>. You're signed in automatically.</p>
+<h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">3. Install WordPress or upload your site</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">Use the one-click WordPress installer, or upload files with the File Manager or FTP.</p>
+<pre style="margin: 0; background: #141413; color: #D1CFC5; border-radius: 12px; padding: 18px 20px; font: 13.5px/1.85 'JetBrains Mono', monospace; overflow-x: auto; white-space: pre"><code>Host:      ftp.yourdomain.com
+Username:  [cPanel username]
+Port:      21</code></pre>
+<h2 style="margin: 14px 0 0; font: 400 24px Newsreader, Georgia, serif; letter-spacing: -0.015em">4. Create business email</h2><p style="margin: 0; font-size: 16px; line-height: 1.7; color: #3D3D3A">In cPanel go to <strong>Email Accounts → Create</strong>. Connect the mailbox to any mail app with IMAP and SMTP.</p>
+<div style="display: flex; gap: 12px; padding: 16px 18px; border-radius: 12px; background: #F5E8E0; border: 1px solid #EBCFC2; font-size: 15px; line-height: 1.6"><span style="font-weight: 600; color: #A9502F">Tip</span><span style="color: #3D3D3A">Moving from another host? Request a free migration and our team will move your files, databases and email.</span></div></div></sc-if>
+<div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid #E8E6DC; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px; color: #5E5D59"><span>Was this page helpful? <button type="button" style="margin-left: 8px; height: 32px; padding: 0 12px; border: 1px solid #D1CFC5; border-radius: 7px; background: #FFFFFF; cursor: pointer; font: 500 13px Geist, system-ui, sans-serif; color: #141413">Yes</button> <button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #D1CFC5; border-radius: 7px; background: #FFFFFF; cursor: pointer; font: 500 13px Geist, system-ui, sans-serif; color: #141413">No</button></span><a href="Contact.dc.html" style="font-weight: 600; color: #A9502F">Still stuck? Contact support →</a></div>
+</article>
+<aside class="px-hide-md" style="flex: 0 0 200px; position: sticky; top: 96px; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+<span style="font-weight: 600">On this page</span>
+<sc-for list="{{toc}}" as="t" hint-placeholder-count="4"><span style="color: #5E5D59; padding-left: 12px; border-left: 2px solid #E8E6DC">{{t}}</span></sc-for>
+</aside></div></section>
+</main>
+<footer style="border-top: 1px solid #E8E6DC; padding: 72px 0 40px; background: #FAF9F5">
+<div class="px-wrap" style="display: flex; flex-direction: column; gap: 56px">
+<div style="display: flex; flex-wrap: wrap; gap: 48px; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 16px; max-width: 300px"><img src="a8234f81-780c-4cc7-a576-9500e89eef09" alt="RemoteGeeks" style="height: 22px; width: auto; align-self: flex-start"><span style="font-size: 14px; line-height: 1.6; color: #5E5D59">Web hosting and cloud infrastructure for websites, applications and AI projects.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 64px; font-size: 14px">
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font-weight: 600; color: #141413">Products</span><a href="WebHosting.dc.html" style="color: #5E5D59">Web Hosting</a><a href="WebHosting.dc.html" style="color: #5E5D59">WordPress Hosting</a><a href="WebHosting.dc.html" style="color: #5E5D59">Business Email</a><a href="CloudHosting.dc.html" style="color: #5E5D59">Cloud Hosting</a><a href="CloudHosting.dc.html" style="color: #5E5D59">Databases</a></div>
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font-weight: 600; color: #141413">Resources</span><a href="Docs.dc.html" style="color: #5E5D59">Documentation</a><a href="Resources.dc.html" style="color: #5E5D59">Guides &amp; tutorials</a><a href="Main.dc.html#pricing" style="color: #5E5D59">Pricing</a><a href="WebHosting.dc.html#migration" style="color: #5E5D59">Migration</a><a href="#" style="color: #5E5D59">System status</a></div>
+<div style="display: flex; flex-direction: column; gap: 12px"><span style="font-weight: 600; color: #141413">Company</span><a href="About.dc.html" style="color: #5E5D59">About</a><a href="Contact.dc.html" style="color: #5E5D59">Contact</a><a href="#" style="color: #5E5D59">Terms</a><a href="#" style="color: #5E5D59">Privacy</a></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 24px; border-top: 1px solid #E8E6DC; font-size: 13px; color: #5E5D59"><span>© 2026 RemoteGeeks. All rights reserved.</span><span>Build, deploy and host.</span></div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:2500}}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = Object.assign({ menuOpen: false, mobileOpen: false, open: 0 }, { page: 'cloudQuick', item: 'g1' });
+  }
+  renderVals() {
+    const mkFaq = (defs) => defs.map((d, i) => ({ q: d[0], a: d[1], open: this.state.open === i, rot: this.state.open === i ? '45deg' : '0deg',
+      toggle: () => this.setState({ open: this.state.open === i ? -1 : i }) }));
+    const pages = {
+      cloudQuick: { section: 'Cloud Hosting', title: 'Deploy your first app', lede: 'Go from a GitHub repository to a live URL with SSL in four steps.', cloud: true, toc: ['Connect GitHub', 'Select a repository', 'Environment variables', 'Custom domain'] },
+      webQuick: { section: 'Web Hosting', title: 'Launch your first website', lede: 'Get a website and business email online with Web Hosting and cPanel.', cloud: false, toc: ['Plan and domain', 'Open cPanel', 'WordPress or upload', 'Business email'] }
+    };
+    const sel = this.state.item;
+    const mk = (label, key, pk) => ({ label, current: key === sel ? 'page' : 'false', bg: key === sel ? '#F5E8E0' : 'transparent', fg: key === sel ? '#A9502F' : '#3D3D3A', weight: key === sel ? '600' : '400', pick: () => this.setState({ item: key, page: pk }) });
+    const groups = [
+      { name: 'Getting started', items: [mk('Deploy your first app', 'g1', 'cloudQuick'), mk('Launch your first website', 'g2', 'webQuick')] },
+      { name: 'Web Hosting', items: [mk('cPanel basics', 'w1', 'webQuick'), mk('WordPress', 'w2', 'webQuick'), mk('Business email', 'w3', 'webQuick')] },
+      { name: 'Cloud Hosting', items: [mk('GitHub deploys', 'c1', 'cloudQuick'), mk('Docker', 'c2', 'cloudQuick'), mk('Databases', 'c3', 'cloudQuick'), mk('Scaling', 'c4', 'cloudQuick')] },
+      { name: 'Domains & SSL', items: [mk('Custom domains', 'd1', 'cloudQuick'), mk('SSL certificates', 'd2', 'webQuick')] }
+    ];
+    const pg = pages[this.state.page];
+    return {
+      menuOpen: this.state.menuOpen, mobileOpen: this.state.mobileOpen,
+      openMenu: () => this.setState({ menuOpen: true }), closeMenu: () => this.setState({ menuOpen: false }),
+      toggleMenu: () => this.setState({ menuOpen: !this.state.menuOpen }), toggleMobile: () => this.setState({ mobileOpen: !this.state.mobileOpen }),
+      groups, section: pg.section, title: pg.title, lede: pg.lede, toc: pg.toc, isCloud: pg.cloud, isWeb: !pg.cloud
+    };
+  }
+}
+</script>
+
+
+</body></html>

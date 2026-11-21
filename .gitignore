@@ -1,0 +1,19 @@
+# dependencies & builds
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets — copy .env.example to .env
+.env
+.env.*
+!.env.example
+
+# local data (database volume lives in Docker; uploads in media/)
+data/
+media/
+
+# OS / editor
+.DS_Store
+.claude/settings.local.json

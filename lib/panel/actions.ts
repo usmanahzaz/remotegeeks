@@ -1,0 +1,252 @@
+'use server';
+
+import crypto from 'crypto';
+import { redirect } from 'next/navigation';
+import { LockedAuth, UnverifiedEmail } from 'payload';
+import { audit } from '@/cms/audit';
+import { verifyEmailHtml } from '@/cms/emails';
+import { clearSessionCookie, getCustomer, getPayloadClient, requestMeta, requirePanel, setSessionCookie } from './session';
+
+/**
+ * Customer account actions, called from the panel's forms.
+ * Each returns a FormState the form renders; success paths usually redirect.
+ */
+export type FormState = {
+  ok?: boolean;
+  message?: string;
+  errors?: Record<string, string>;
+  values?: Record<string, string>;
+  code?: 'unverified' | 'locked';
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD = 10;
+const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
+const safeNext = (v: string) => (v.startsWith('/panel') && !v.startsWith('//') ? v : '/panel');
+
+function passwordProblem(pw: string) {
+  if (pw.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  if (pw.length > 200) return 'That password is too long.';
+  return undefined;
+}
+
+/* ---------------- Sign up ---------------- */
+export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
+  const values = { name: str(fd, 'name'), email: str(fd, 'email').toLowerCase(), company: str(fd, 'company') };
+  const password = String(fd.get('password') ?? '');
+  const errors: Record<string, string> = {};
+  if (!values.name) errors.name = 'Enter your name.';
+  if (!EMAIL_RE.test(values.email)) errors.email = 'Enter a valid email address.';
+  const pwErr = passwordProblem(password);
+  if (pwErr) errors.password = pwErr;
+  if (fd.get('terms') !== 'on') errors.terms = 'Please accept the terms to continue.';
+  if (Object.keys(errors).length) return { errors, values };
+
+  const payload = await getPayloadClient();
+  const meta = await requestMeta();
+
+  const existing = await payload.count({ collection: 'customers', where: { email: { equals: values.email } }, overrideAccess: true });
+  if (existing.totalDocs > 0) {
+    // Don't reveal more than necessary; point them to sign-in / reset.
+    return { errors: { email: 'An account with this email already exists. Try signing in or resetting your password.' }, values };
+  }
+
+  let customerId: number | string | undefined;
+  try {
+    // Creating the customer sends the verification email (auth.verify)
+    const customer = await payload.create({
+      collection: 'customers',
+      overrideAccess: true,
+      data: { name: values.name, email: values.email, password },
+    });
+    customerId = customer.id;
+    const org = await payload.create({
+      collection: 'organisations',
+      overrideAccess: true,
+      data: { name: values.company || `${values.name}'s account`, billingEmail: values.email },
+    });
+    await payload.create({
+      collection: 'memberships',
+      overrideAccess: true,
+      data: { customer: customer.id, organisation: org.id, role: 'owner' },
+    });
+    await audit(payload, { action: 'customer.signup', actorType: 'customer', actorId: String(customer.id), actorEmail: values.email, entity: 'customers', entityId: String(customer.id), ...meta });
+  } catch (err) {
+    payload.logger.error({ err }, 'signup failed');
+    if (customerId) await payload.delete({ collection: 'customers', id: customerId, overrideAccess: true }).catch(() => {});
+    return { message: 'We couldn’t create your account. Please try again.', values };
+  }
+
+  redirect(`/panel/check-email?email=${encodeURIComponent(values.email)}`);
+}
+
+/* ---------------- Log in / out ---------------- */
+export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
+  const email = str(fd, 'email').toLowerCase();
+  const password = String(fd.get('password') ?? '');
+  const next = safeNext(str(fd, 'next'));
+  if (!EMAIL_RE.test(email) || !password) return { message: 'Enter your email and password.', values: { email } };
+
+  const payload = await getPayloadClient();
+  const meta = await requestMeta();
+  try {
+    const result = await payload.login({ collection: 'customers', data: { email, password } });
+    if (!result.token || !result.user) throw new Error('no token');
+    await setSessionCookie(result.token);
+    await payload.update({ collection: 'customers', id: result.user.id, data: { lastLoginAt: new Date().toISOString() }, overrideAccess: true, context: { skipAudit: true } });
+    await audit(payload, { action: 'auth.login', actorType: 'customer', actorId: String(result.user.id), actorEmail: email, entity: 'customers', entityId: String(result.user.id), ...meta });
+  } catch (err) {
+    if (err instanceof UnverifiedEmail) {
+      return { code: 'unverified', message: 'Please confirm your email first. We can send the link again.', values: { email } };
+    }
+    if (err instanceof LockedAuth) {
+      await audit(payload, { action: 'auth.locked', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
+      return { code: 'locked', message: 'Too many attempts. Your account is locked for 15 minutes — or reset your password.', values: { email } };
+    }
+    await audit(payload, { action: 'auth.login_failed', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
+    return { message: 'That email and password don’t match.', values: { email } };
+  }
+  redirect(next);
+}
+
+export async function logOut() {
+  const customer = await getCustomer();
+  await clearSessionCookie();
+  if (customer) {
+    const payload = await getPayloadClient();
+    await audit(payload, { action: 'auth.logout', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'customers', entityId: String(customer.id), ...(await requestMeta()) });
+  }
+  redirect('/panel/login?signed-out=1');
+}
+
+/* ---------------- Email verification ---------------- */
+export async function resendVerification(_: FormState, fd: FormData): Promise<FormState> {
+  const email = str(fd, 'email').toLowerCase();
+  const generic: FormState = { ok: true, message: 'If that account needs confirming, a new link is on its way.', values: { email } };
+  if (!EMAIL_RE.test(email)) return { message: 'Enter a valid email address.', values: { email } };
+
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({ collection: 'customers', where: { email: { equals: email } }, limit: 1, overrideAccess: true, showHiddenFields: true });
+  const customer = docs[0] as (typeof docs)[number] & { _verified?: boolean };
+  if (!customer || customer._verified) return generic;
+
+  const token = crypto.randomBytes(20).toString('hex');
+  await payload.update({ collection: 'customers', id: customer.id, data: { _verificationToken: token } as never, overrideAccess: true, context: { skipAudit: true } });
+  await payload.sendEmail({ to: email, subject: 'Confirm your RemoteGeeks email', html: verifyEmailHtml(token, customer.name) });
+  return generic;
+}
+
+/** Returns true when the token was valid (or already used for a verified account). */
+export async function verifyEmail(token: string): Promise<boolean> {
+  if (!token) return false;
+  const payload = await getPayloadClient();
+  try {
+    await payload.verifyEmail({ collection: 'customers', token });
+    await audit(payload, { action: 'customer.email_verified', actorType: 'customer', entity: 'customers', ...(await requestMeta()) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------------- Password reset ---------------- */
+export async function requestPasswordReset(_: FormState, fd: FormData): Promise<FormState> {
+  const email = str(fd, 'email').toLowerCase();
+  if (!EMAIL_RE.test(email)) return { message: 'Enter a valid email address.', values: { email } };
+  const payload = await getPayloadClient();
+  try {
+    await payload.forgotPassword({ collection: 'customers', data: { email } });
+  } catch (err) {
+    payload.logger.warn({ err }, 'forgotPassword');
+  }
+  await audit(payload, { action: 'auth.password_reset_requested', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...(await requestMeta()) });
+  // Same answer whether or not the account exists
+  return { ok: true, message: 'If an account exists for that email, a reset link is on its way. It works for one hour.', values: { email } };
+}
+
+export async function resetPassword(_: FormState, fd: FormData): Promise<FormState> {
+  const token = str(fd, 'token');
+  const password = String(fd.get('password') ?? '');
+  const confirm = String(fd.get('confirm') ?? '');
+  const errors: Record<string, string> = {};
+  const pwErr = passwordProblem(password);
+  if (pwErr) errors.password = pwErr;
+  else if (password !== confirm) errors.confirm = 'The passwords don’t match.';
+  if (Object.keys(errors).length) return { errors };
+
+  const payload = await getPayloadClient();
+  try {
+    const result = await payload.resetPassword({ collection: 'customers', data: { token, password }, overrideAccess: true });
+    if (result.token) await setSessionCookie(result.token);
+    await audit(payload, { action: 'auth.password_reset', actorType: 'customer', actorId: String(result.user?.id ?? ''), entity: 'customers', entityId: String(result.user?.id ?? ''), ...(await requestMeta()) });
+  } catch {
+    return { message: 'This reset link is invalid or has expired. Request a new one.' };
+  }
+  redirect('/panel?welcome=password-reset');
+}
+
+/* ---------------- Settings ---------------- */
+export async function updateProfile(_: FormState, fd: FormData): Promise<FormState> {
+  const customer = await getCustomer();
+  if (!customer) redirect('/panel/login');
+  const name = str(fd, 'name');
+  if (!name) return { errors: { name: 'Enter your name.' }, values: { name } };
+  const payload = await getPayloadClient();
+  await payload.update({ collection: 'customers', id: customer.id, data: { name }, user: customer, overrideAccess: false });
+  return { ok: true, message: 'Profile saved.', values: { name } };
+}
+
+export async function updateOrganisation(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await requirePanel();
+  const values = {
+    name: str(fd, 'name'), billingEmail: str(fd, 'billingEmail').toLowerCase(), line1: str(fd, 'line1'), line2: str(fd, 'line2'),
+    city: str(fd, 'city'), postalCode: str(fd, 'postalCode'), country: str(fd, 'country').toUpperCase(), taxId: str(fd, 'taxId'),
+  };
+  if (!['owner', 'billing'].includes(ctx.role)) return { message: 'Only owners and billing members can change these details.', values };
+  const errors: Record<string, string> = {};
+  if (!values.name) errors.name = 'Enter a name.';
+  if (values.billingEmail && !EMAIL_RE.test(values.billingEmail)) errors.billingEmail = 'Enter a valid email address.';
+  if (values.country && !/^[A-Z]{2}$/.test(values.country)) errors.country = 'Use a two-letter code, e.g. GB.';
+  if (Object.keys(errors).length) return { errors, values };
+
+  const payload = await getPayloadClient();
+  await payload.update({
+    collection: 'organisations',
+    id: ctx.organisation.id,
+    user: ctx.customer,
+    overrideAccess: false, // access rules re-check the member's role
+    data: {
+      name: values.name,
+      billingEmail: values.billingEmail || null,
+      taxId: values.taxId || null,
+      billingAddress: { line1: values.line1, line2: values.line2, city: values.city, postalCode: values.postalCode, country: values.country },
+    },
+  });
+  return { ok: true, message: 'Organisation details saved.', values };
+}
+
+export async function changePassword(_: FormState, fd: FormData): Promise<FormState> {
+  const customer = await getCustomer();
+  if (!customer) redirect('/panel/login');
+  const current = String(fd.get('current') ?? '');
+  const password = String(fd.get('password') ?? '');
+  const errors: Record<string, string> = {};
+  if (!current) errors.current = 'Enter your current password.';
+  const pwErr = passwordProblem(password);
+  if (pwErr) errors.password = pwErr;
+  else if (password === current) errors.password = 'Choose a password you haven’t used here.';
+  if (Object.keys(errors).length) return { errors };
+
+  const payload = await getPayloadClient();
+  try {
+    await payload.login({ collection: 'customers', data: { email: customer.email, password: current } });
+  } catch {
+    return { errors: { current: 'That isn’t your current password.' } };
+  }
+  await payload.update({ collection: 'customers', id: customer.id, data: { password }, user: customer, overrideAccess: false });
+  // Fresh session after a password change
+  const result = await payload.login({ collection: 'customers', data: { email: customer.email, password } });
+  if (result.token) await setSessionCookie(result.token);
+  await audit(payload, { action: 'auth.password_changed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'customers', entityId: String(customer.id), ...(await requestMeta()) });
+  return { ok: true, message: 'Password changed.' };
+}

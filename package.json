@@ -1,0 +1,40 @@
+{
+  "name": "remotegeeks-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "payload": "payload",
+    "generate:importmap": "payload generate:importmap",
+    "generate:types": "payload generate:types",
+    "seed": "tsx --env-file=.env scripts/seed.ts",
+    "db:up": "docker compose up -d",
+    "migrate": "payload migrate",
+    "migrate:create": "payload migrate:create",
+    "deploy:build": "payload migrate && next build"
+  },
+  "dependencies": {
+    "@payloadcms/db-postgres": "^3.94.1",
+    "@payloadcms/email-nodemailer": "^3.94.1",
+    "@payloadcms/next": "^3.94.1",
+    "@payloadcms/ui": "^3.94.1",
+    "graphql": "^16.11.0",
+    "next": "^15.4.11",
+    "payload": "^3.94.1",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "server-only": "^0.0.1",
+    "sharp": "^0.34.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.6",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "sass": "^1.93.2",
+    "tsx": "^4.20.6",
+    "typescript": "5.9.2"
+  }
+}
