@@ -1,9 +1,21 @@
 import * as migration_20261121_012154_initial from './20261121_012154_initial';
+import * as migration_20261121_095904_remove_page_plan_lists from './20261121_095904_remove_page_plan_lists';
+import * as migration_20261121_095911_billing from './20261121_095911_billing';
 
 export const migrations = [
   {
     up: migration_20261121_012154_initial.up,
     down: migration_20261121_012154_initial.down,
-    name: '20261121_012154_initial'
+    name: '20261121_012154_initial',
+  },
+  {
+    up: migration_20261121_095904_remove_page_plan_lists.up,
+    down: migration_20261121_095904_remove_page_plan_lists.down,
+    name: '20261121_095904_remove_page_plan_lists',
+  },
+  {
+    up: migration_20261121_095911_billing.up,
+    down: migration_20261121_095911_billing.down,
+    name: '20261121_095911_billing'
   },
 ];

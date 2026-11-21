@@ -71,6 +71,10 @@ export interface Config {
     customers: Customer;
     organisations: Organisation;
     memberships: Membership;
+    services: Service;
+    plans: Plan;
+    invoices: Invoice;
+    'stripe-events': StripeEvent;
     'contact-submissions': ContactSubmission;
     media: Media;
     users: User;
@@ -92,6 +96,10 @@ export interface Config {
     customers: CustomersSelect<false> | CustomersSelect<true>;
     organisations: OrganisationsSelect<false> | OrganisationsSelect<true>;
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
+    services: ServicesSelect<false> | ServicesSelect<true>;
+    plans: PlansSelect<false> | PlansSelect<true>;
+    invoices: InvoicesSelect<false> | InvoicesSelect<true>;
+    'stripe-events': StripeEventsSelect<false> | StripeEventsSelect<true>;
     'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -252,6 +260,135 @@ export interface Organisation {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  /**
+   * Domain for websites, project name for cloud
+   */
+  label: string;
+  organisation: number | Organisation;
+  plan: number | Plan;
+  product: 'web' | 'cloud';
+  status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
+  interval?: ('month' | 'year') | null;
+  domain?: string | null;
+  currentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean | null;
+  /**
+   * When the service was first set up and running (set by provisioning, or by staff for now).
+   */
+  activatedAt?: string | null;
+  stripeSubscriptionId?: string | null;
+  stripeCheckoutSessionId?: string | null;
+  staffNotes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Prices are in US dollars. Saving a plan updates the website and Stripe.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plans".
+ */
+export interface Plan {
+  id: number;
+  name: string;
+  /**
+   * Used in checkout links, e.g. web-business
+   */
+  slug: string;
+  product: 'web' | 'cloud';
+  /**
+   * Lower shows first
+   */
+  sortOrder?: number | null;
+  blurb: string;
+  /**
+   * USD per month, billed monthly
+   */
+  monthlyPrice: number;
+  /**
+   * USD per year, billed yearly. Leave empty for monthly only.
+   */
+  yearlyPrice?: number | null;
+  /**
+   * Shows “+ usage” after the price (Cloud). Metered usage billing arrives in milestone 6.
+   */
+  usageBased?: boolean | null;
+  cta: string;
+  featured?: boolean | null;
+  /**
+   * Inactive plans are hidden and can’t be bought
+   */
+  active?: boolean | null;
+  features?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Used when services are created automatically (milestones 2 and 5).
+   */
+  provisioning?: {
+    whmPackage?: string | null;
+    cloudSize?: string | null;
+  };
+  stripeProductId?: string | null;
+  stripeMonthlyPriceId?: string | null;
+  stripeYearlyPriceId?: string | null;
+  stripeSyncedAt?: string | null;
+  stripeSyncError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices".
+ */
+export interface Invoice {
+  id: number;
+  number?: string | null;
+  organisation: number | Organisation;
+  stripeInvoiceId: string;
+  stripeSubscriptionId?: string | null;
+  status?: ('draft' | 'open' | 'paid' | 'void' | 'uncollectible') | null;
+  currency?: string | null;
+  /**
+   * In cents
+   */
+  total?: number | null;
+  /**
+   * In cents
+   */
+  amountDue?: number | null;
+  /**
+   * In cents
+   */
+  tax?: number | null;
+  hostedInvoiceUrl?: string | null;
+  invoicePdf?: string | null;
+  issuedAt?: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stripe-events".
+ */
+export interface StripeEvent {
+  id: number;
+  eventId: string;
+  type?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-submissions".
  */
 export interface ContactSubmission {
@@ -383,6 +520,22 @@ export interface PayloadLockedDocument {
         value: number | Membership;
       } | null)
     | ({
+        relationTo: 'services';
+        value: number | Service;
+      } | null)
+    | ({
+        relationTo: 'plans';
+        value: number | Plan;
+      } | null)
+    | ({
+        relationTo: 'invoices';
+        value: number | Invoice;
+      } | null)
+    | ({
+        relationTo: 'stripe-events';
+        value: number | StripeEvent;
+      } | null)
+    | ({
         relationTo: 'contact-submissions';
         value: number | ContactSubmission;
       } | null)
@@ -509,6 +662,95 @@ export interface MembershipsSelect<T extends boolean = true> {
   customer?: T;
   organisation?: T;
   role?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services_select".
+ */
+export interface ServicesSelect<T extends boolean = true> {
+  label?: T;
+  organisation?: T;
+  plan?: T;
+  product?: T;
+  status?: T;
+  interval?: T;
+  domain?: T;
+  currentPeriodEnd?: T;
+  cancelAtPeriodEnd?: T;
+  activatedAt?: T;
+  stripeSubscriptionId?: T;
+  stripeCheckoutSessionId?: T;
+  staffNotes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plans_select".
+ */
+export interface PlansSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  product?: T;
+  sortOrder?: T;
+  blurb?: T;
+  monthlyPrice?: T;
+  yearlyPrice?: T;
+  usageBased?: T;
+  cta?: T;
+  featured?: T;
+  active?: T;
+  features?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  provisioning?:
+    | T
+    | {
+        whmPackage?: T;
+        cloudSize?: T;
+      };
+  stripeProductId?: T;
+  stripeMonthlyPriceId?: T;
+  stripeYearlyPriceId?: T;
+  stripeSyncedAt?: T;
+  stripeSyncError?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices_select".
+ */
+export interface InvoicesSelect<T extends boolean = true> {
+  number?: T;
+  organisation?: T;
+  stripeInvoiceId?: T;
+  stripeSubscriptionId?: T;
+  status?: T;
+  currency?: T;
+  total?: T;
+  amountDue?: T;
+  tax?: T;
+  hostedInvoiceUrl?: T;
+  invoicePdf?: T;
+  issuedAt?: T;
+  periodStart?: T;
+  periodEnd?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stripe-events_select".
+ */
+export interface StripeEventsSelect<T extends boolean = true> {
+  eventId?: T;
+  type?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1028,23 +1270,6 @@ export interface Home {
             label?: string | null;
             href?: string | null;
           };
-          plans?:
-            | {
-                name?: string | null;
-                blurb?: string | null;
-                price?: string | null;
-                unit?: string | null;
-                cta?: string | null;
-                features?:
-                  | {
-                      value?: string | null;
-                      id?: string | null;
-                    }[]
-                  | null;
-                featured?: boolean | null;
-                id?: string | null;
-              }[]
-            | null;
           id?: string | null;
         }[]
       | null;
@@ -1170,23 +1395,7 @@ export interface WebHosting {
         }[]
       | null;
     defaultBilling?: string | null;
-    items?:
-      | {
-          name?: string | null;
-          blurb?: string | null;
-          price?: string | null;
-          unit?: string | null;
-          cta?: string | null;
-          features?:
-            | {
-                value?: string | null;
-                id?: string | null;
-              }[]
-            | null;
-          featured?: boolean | null;
-          id?: string | null;
-        }[]
-      | null;
+    note?: string | null;
   };
   performance?: {
     eyebrow?: string | null;
@@ -1588,23 +1797,7 @@ export interface CloudHosting {
     eyebrow?: string | null;
     title?: string | null;
     lead?: string | null;
-    plans?:
-      | {
-          name?: string | null;
-          blurb?: string | null;
-          price?: string | null;
-          unit?: string | null;
-          cta?: string | null;
-          features?:
-            | {
-                value?: string | null;
-                id?: string | null;
-              }[]
-            | null;
-          featured?: boolean | null;
-          id?: string | null;
-        }[]
-      | null;
+    unit?: string | null;
   };
   faq?: {
     eyebrow?: string | null;
@@ -2427,23 +2620,6 @@ export interface HomeSelect<T extends boolean = true> {
                     label?: T;
                     href?: T;
                   };
-              plans?:
-                | T
-                | {
-                    name?: T;
-                    blurb?: T;
-                    price?: T;
-                    unit?: T;
-                    cta?: T;
-                    features?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    featured?: T;
-                    id?: T;
-                  };
               id?: T;
             };
       };
@@ -2556,23 +2732,7 @@ export interface WebHostingSelect<T extends boolean = true> {
               id?: T;
             };
         defaultBilling?: T;
-        items?:
-          | T
-          | {
-              name?: T;
-              blurb?: T;
-              price?: T;
-              unit?: T;
-              cta?: T;
-              features?:
-                | T
-                | {
-                    value?: T;
-                    id?: T;
-                  };
-              featured?: T;
-              id?: T;
-            };
+        note?: T;
       };
   performance?:
     | T
@@ -2852,23 +3012,7 @@ export interface CloudHostingSelect<T extends boolean = true> {
         eyebrow?: T;
         title?: T;
         lead?: T;
-        plans?:
-          | T
-          | {
-              name?: T;
-              blurb?: T;
-              price?: T;
-              unit?: T;
-              cta?: T;
-              features?:
-                | T
-                | {
-                    value?: T;
-                    id?: T;
-                  };
-              featured?: T;
-              id?: T;
-            };
+        unit?: T;
       };
   faq?:
     | T

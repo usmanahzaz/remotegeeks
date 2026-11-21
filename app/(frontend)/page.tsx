@@ -5,12 +5,16 @@ import { Reveal } from '@/components/Reveal';
 import { SectionHead, FeatureGrid, CheckList, ArrowLink, ButtonLink, CtaBanner } from '@/components/ui';
 import { Faq, TabbedPricing } from '@/components/interactive';
 import { HeroDashboard } from '@/components/home/HeroDashboard';
+import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { DeploySteps } from '@/components/home/DeploySteps';
 import s from '@/components/home/home.module.css';
 
 export default async function HomePage() {
   const home = await getContent('home');
   const { hero, stack, products, compare, customers, ai, infrastructure, pricing, faq, cta } = home;
+  const pricingTabs = await Promise.all(
+    pricing.tabs.map(async (t) => ({ ...t, plans: (await plansFor(t.value)).map((p) => toDisplay(p, 'month')) })),
+  );
 
   return (
     <>
@@ -189,7 +193,7 @@ db_url = os.environ[<span style={{ color: '#A8C686' }}>&quot;DATABASE_URL&quot;<
       <section id="pricing" className="section section--tint" style={{ borderBottom: 0 }}>
         <div className="wrap stack" style={{ gap: 36, alignItems: 'center' }}>
           <SectionHead center eyebrow={pricing.eyebrow} title={pricing.title} lead={pricing.lead} />
-          <TabbedPricing tabs={pricing.tabs} />
+          <TabbedPricing tabs={pricingTabs} />
         </div>
       </section>
 

@@ -47,7 +47,10 @@ export type PanelContext = {
 /** For panel pages: the customer and their current organisation, or redirect to login. */
 export const requirePanel = cache(async (): Promise<PanelContext> => {
   const customer = await getCustomer();
-  if (!customer) redirect('/panel/login');
+  if (!customer) {
+    const here = (await headers()).get('x-url');
+    redirect(here && here !== '/panel' ? `/panel/login?next=${encodeURIComponent(here)}` : '/panel/login');
+  }
   const payload = await getPayloadClient();
   const { docs } = await payload.find({
     collection: 'memberships',

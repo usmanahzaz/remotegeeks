@@ -1,4 +1,8 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { StatusPill } from '@/components/panel/StatusPill';
+import { formatMoney } from '@/lib/billing/stripe';
+import type { Plan } from '@/cms/payload-types';
 import { Icon, type IconName } from '@/components/Icon';
 import { Notice } from '@/components/panel/forms';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
@@ -17,6 +21,9 @@ const ACTIVITY: Record<string, string> = {
   'organisations.update': 'Organisation details updated',
   'organisations.create': 'Organisation created',
   'memberships.create': 'Joined organisation',
+  'billing.checkout_started': 'Started an order',
+  'billing.portal_opened': 'Opened billing settings',
+  'billing.service_purchased': 'Ordered a service',
 };
 
 const timeAgo = (iso: string) => {
@@ -29,7 +36,7 @@ const timeAgo = (iso: string) => {
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
-  const { customer, organisation } = await requirePanel();
+  const { customer, organisation, role } = await requirePanel();
   const payload = await getPayloadClient();
 
   const { docs: events } = await payload.find({
@@ -41,11 +48,21 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     depth: 0,
   });
 
+  const [{ docs: services }, { docs: openInvoices }] = await Promise.all([
+    payload.find({ collection: 'services', where: { organisation: { equals: organisation.id }, status: { not_equals: 'cancelled' } }, sort: '-createdAt', depth: 1, limit: 20, user: customer, overrideAccess: false }),
+    role === 'owner' || role === 'billing'
+      ? payload.find({ collection: 'invoices', where: { organisation: { equals: organisation.id }, status: { equals: 'open' } }, limit: 50, user: customer, overrideAccess: false })
+      : Promise.resolve({ docs: [] as { amountDue?: number | null }[] }),
+  ]);
+  const balance = openInvoices.reduce((sum, i) => sum + (i.amountDue ?? 0), 0);
+  const intent = (await cookies()).get('rg-intent')?.value;
+  const intentPlan = intent?.startsWith('/panel/checkout') ? new URLSearchParams(intent.split('?')[1]).get('plan') : null;
+
   const hasBilling = !!(organisation.billingAddress?.line1 && organisation.billingAddress?.country);
   const steps: { title: string; text: string; done: boolean; href?: string; icon: IconName }[] = [
     { title: 'Create your account', text: 'Signed up and email confirmed.', done: true, icon: 'check' },
     { title: 'Add billing details', text: 'Address and tax ID appear on your invoices.', done: hasBilling, href: '/panel/settings#organisation', icon: 'briefcase' },
-    { title: 'Order your first service', text: 'Web Hosting or Cloud Hosting — ordering opens soon.', done: false, href: '/#pricing', icon: 'rocket' },
+    { title: 'Order your first service', text: 'Pick a Web Hosting or Cloud Hosting plan.', done: services.length > 0, href: '/#pricing', icon: 'rocket' },
     { title: 'Invite your team', text: 'Add developers or a billing contact (coming soon).', done: false, icon: 'code' },
   ];
   const done = steps.filter((x) => x.done).length;
@@ -54,6 +71,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   return (
     <>
       {welcome === 'password-reset' && <Notice tone="ok">Your password has been changed and you&apos;re signed in.</Notice>}
+      {intentPlan && services.length === 0 && (
+        <div className={`enter ${s.intent}`}>
+          <span style={{ fontSize: 15 }}>You were about to order a plan. Pick up where you left off?</span>
+          <Link href={intent!} className="btn btn--accent btn--sm">Finish your order</Link>
+        </div>
+      )}
       <div className={`enter ${s.pageHead}`}>
         <div>
           <h1 className={s.pageTitle}>Good to see you, {first}.</h1>
@@ -63,9 +86,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
       <div className={`reveal-stagger is-visible ${s.stats}`}>
         {[
-          { label: 'Active services', value: '0', sub: 'Websites and cloud apps', icon: 'server' as IconName },
+          { label: 'Active services', value: String(services.length), sub: services.some((x) => x.status === 'provisioning') ? 'Some are still being set up' : 'Websites and cloud apps', icon: 'server' as IconName },
           { label: 'Open tickets', value: '0', sub: 'Support replies appear here', icon: 'headset' as IconName },
-          { label: 'Balance due', value: '—', sub: 'No invoices yet', icon: 'briefcase' as IconName },
+          { label: 'Balance due', value: role === 'owner' || role === 'billing' ? formatMoney(balance) : '—', sub: balance ? 'See Billing to pay' : 'You’re all paid up', icon: 'briefcase' as IconName },
         ].map((st) => (
           <div key={st.label} className={`card ${s.stat}`}>
             <span className={s.statLabel}><Icon name={st.icon} size={15} />{st.label}</span>
@@ -78,12 +101,27 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <div className={s.grid2}>
         <section className={`card enter ${s.panelCard}`} style={{ ['--delay' as string]: '120ms' }}>
           <div className={s.cardHead}><span className={s.cardTitle}>Services</span></div>
+          {services.length === 0 ? (
           <div className={s.empty}>
             <span className={`float ${s.emptyIcon}`}><Icon name="layers" size={20} stroke="var(--accent)" /></span>
             <strong style={{ fontWeight: 600 }}>No services yet</strong>
             <p>When you order Web Hosting or Cloud Hosting, your websites and apps show up here with their status and quick actions.</p>
             <Link href="/#pricing" className="btn btn--light btn--sm">Browse plans</Link>
           </div>
+          ) : (
+            <div className={s.rows}>
+              {services.map((svc) => (
+                <div key={svc.id} className={s.row}>
+                  <span className="icon-tile icon-tile--accent"><Icon name={svc.product === 'web' ? 'globe' : 'cloud'} stroke="var(--accent)" /></span>
+                  <span className={s.rowMain}>
+                    <span className={s.rowTitle}>{svc.label}</span>
+                    <span className={s.rowSub}>{svc.product === 'web' ? 'Web Hosting' : 'Cloud Hosting'} · {(svc.plan as Plan).name}{svc.status === 'provisioning' ? ' · we’ll email you when it’s ready' : ''}</span>
+                  </span>
+                  <StatusPill status={svc.status} />
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

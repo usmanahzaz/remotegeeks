@@ -23,7 +23,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   {
     label: 'Account',
     items: [
-      { label: 'Billing', icon: 'briefcase', soon: 'M1' },
+      { label: 'Billing', href: '/panel/billing', icon: 'briefcase' },
       { label: 'Support', icon: 'headset', soon: 'M3' },
       { label: 'Team', icon: 'code', soon: 'M7' },
       { label: 'Settings', href: '/panel/settings', icon: 'sliders' },

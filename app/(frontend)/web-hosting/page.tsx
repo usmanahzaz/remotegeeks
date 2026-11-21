@@ -4,6 +4,7 @@ import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { SectionHead, FeatureGrid, ButtonLink, CtaBanner } from '@/components/ui';
 import { BillingPlans } from '@/components/hosting/BillingPlans';
+import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { ShowcaseCard, FaqSection } from '@/components/hosting/sections';
 import s from '@/components/hosting/hosting.module.css';
 
@@ -15,6 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function WebHostingPage() {
   const webHosting = await getContent('web-hosting');
   const { hero, plans, performance, wordpress, email, management, migration, faq, cta } = webHosting;
+  const webPlans = await plansFor('web');
+  const units = { month: plans.billing.find((b) => b.value === 'month')?.unit, year: plans.billing.find((b) => b.value === 'year')?.unit };
   const { panel } = hero;
 
   return (
@@ -72,7 +75,13 @@ export default async function WebHostingPage() {
       <section id="plans" className="section section--tint">
         <div className={`wrap ${s.stackCenter}`}>
           <SectionHead center eyebrow={plans.eyebrow} title={plans.title} lead={plans.lead} />
-          <BillingPlans plans={plans.items} billing={plans.billing} defaultValue={plans.defaultBilling} label={plans.billingLabel} />
+          <BillingPlans
+            plansByInterval={{ year: webPlans.map((p) => toDisplay(p, 'year', units)), month: webPlans.map((p) => toDisplay(p, 'month', units)) }}
+            billing={plans.billing}
+            defaultValue={plans.defaultBilling}
+            label={plans.billingLabel}
+          />
+          <p className="muted" style={{ fontSize: 14 }}>{plans.note}</p>
         </div>
       </section>
 

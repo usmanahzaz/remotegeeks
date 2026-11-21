@@ -1,6 +1,6 @@
 import type { IconName } from '@/components/Icon';
 import type { Feature } from '@/components/ui';
-import type { Plan, FaqItem } from '@/components/interactive';
+import type { FaqItem } from '@/components/interactive';
 
 type Link = { label: string; href: string };
 
@@ -40,15 +40,11 @@ export const webHosting = {
     lead: 'Every plan includes NVMe storage, free SSL, cPanel and automated backups.',
     billingLabel: 'Billing period',
     billing: [
-      { value: 'yearly', label: 'Yearly', unit: '/mo, billed yearly' },
-      { value: 'monthly', label: 'Monthly', unit: '/mo' },
-    ] as { value: 'yearly' | 'monthly'; label: string; unit: string }[],
-    defaultBilling: 'yearly' as 'yearly' | 'monthly',
-    items: [
-      { name: 'Starter', blurb: 'For a personal site, portfolio or landing page.', price: '[PRICE]', unit: '/mo', cta: 'Choose Starter', features: ['1 website', '[N] GB NVMe storage', 'Free SSL certificate', 'cPanel control panel', '[N] email accounts', 'Weekly backups'] },
-      { name: 'Business', blurb: 'For growing businesses and WordPress sites.', price: '[PRICE]', unit: '/mo', cta: 'Choose Business', featured: true, features: ['[N] websites', '[N] GB NVMe storage', 'One-click WordPress + staging', '[N] business email accounts', 'Daily backups', 'Free website migration'] },
-      { name: 'Agency', blurb: 'For agencies managing many client websites.', price: '[PRICE]', unit: '/mo', cta: 'Choose Agency', features: ['[N] websites', '[N] GB NVMe storage', 'Unlimited SSL certificates', '[N] business email accounts', 'Daily backups', 'Priority technical support'] },
-    ] as Plan[],
+      { value: 'year', label: 'Yearly', unit: '/mo, billed yearly' },
+      { value: 'month', label: 'Monthly', unit: '/mo' },
+    ] as { value: 'year' | 'month'; label: string; unit: string }[],
+    defaultBilling: 'year' as 'year' | 'month',
+    note: 'Prices in US dollars. Tax is added at checkout where it applies.',
   },
 
   performance: {

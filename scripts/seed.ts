@@ -11,6 +11,7 @@ import { getPayload } from 'payload';
 import config from '@payload-config';
 import { PAGES } from '../lib/cms/pages';
 import { toCms } from '../lib/cms/schema';
+import { PLAN_SEEDS } from '../content/plans';
 
 const force = process.argv.includes('--force');
 const imagesDir = path.resolve(process.cwd(), 'public/images');
@@ -45,6 +46,21 @@ for (const [slug, page] of Object.entries(PAGES)) {
     data: toCms(defaults, defaults, (p) => mediaIds.get(p)) as never,
   });
   payload.logger.info(`Seeded ${page.label}`);
+}
+
+// 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
+const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
+if (existingPlans.totalDocs === 0) {
+  for (const [i, p] of PLAN_SEEDS.entries()) {
+    await payload.create({
+      collection: 'plans',
+      overrideAccess: true,
+      data: { ...p, sortOrder: i, active: true, features: p.features.map((text) => ({ text })) },
+    });
+  }
+  payload.logger.info(`Seeded ${PLAN_SEEDS.length} plans (example prices — set real ones in the admin)`);
+} else {
+  payload.logger.info('Skipped plans (already in the CMS)');
 }
 
 process.exit(0);

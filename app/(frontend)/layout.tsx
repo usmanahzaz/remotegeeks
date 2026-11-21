@@ -5,6 +5,9 @@ import { getContent } from '@/lib/cms/get-content';
 import { fontVars } from '@/lib/fonts';
 import '../styles/globals.css';
 
+// Pages render on request from the CMS, so builds don't need a database connection.
+export const dynamic = 'force-dynamic';
+
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getContent('site-settings');

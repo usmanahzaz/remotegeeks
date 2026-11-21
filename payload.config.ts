@@ -11,6 +11,10 @@ import { Memberships } from './cms/collections/Memberships';
 import { Media } from './cms/collections/Media';
 import { ContactSubmissions } from './cms/collections/ContactSubmissions';
 import { AuditLog } from './cms/collections/AuditLog';
+import { Plans } from './cms/collections/Plans';
+import { Services } from './cms/collections/Services';
+import { Invoices } from './cms/collections/Invoices';
+import { StripeEvents } from './cms/collections/StripeEvents';
 import { everyone, staff } from './cms/access';
 import { PAGES } from './lib/cms/pages';
 import { fieldsFor } from './lib/cms/schema';
@@ -44,12 +48,13 @@ export default buildConfig({
     meta: { titleSuffix: ' — RemoteGeeks' },
     importMap: { baseDir: dirname },
   },
-  collections: [Customers, Organisations, Memberships, ContactSubmissions, Media, Users, AuditLog],
+  collections: [Customers, Organisations, Memberships, Services, Plans, Invoices, StripeEvents, ContactSubmissions, Media, Users, AuditLog],
   globals: pageGlobals,
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },
-    // Development auto-syncs the schema. Production applies /migrations explicitly
-    // as a deploy step (`npm run deploy:build` → payload migrate, then next build).
+    // Schema changes always go through /migrations (dev and production alike):
+    //   npm run migrate:create -- <name>  →  npm run migrate
+    push: false,
   }),
   email: nodemailerAdapter({
     defaultFromAddress: process.env.EMAIL_FROM_ADDRESS || 'no-reply@example.com',

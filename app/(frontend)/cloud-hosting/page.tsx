@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { SectionHead, ButtonLink, CtaBanner } from '@/components/ui';
 import { PlanGrid } from '@/components/interactive';
+import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { ServiceCanvas } from '@/components/hosting/ServiceCanvas';
 import { ShowcaseCard, FaqSection } from '@/components/hosting/sections';
 import s from '@/components/hosting/hosting.module.css';
@@ -36,6 +37,7 @@ function Extra({ extra }: { extra: InfraExtra }) {
 
 export default async function CloudHostingPage() {
   const cloudHosting = await getContent('cloud-hosting');
+  const cloudPlans = await plansFor('cloud');
   const { hero, canvas, github, languages, infrastructure, pricing, faq, cta } = cloudHosting;
 
   return (
@@ -112,7 +114,7 @@ export default async function CloudHostingPage() {
       <section id="pricing" className="section">
         <div className={`wrap ${s.stackCenter}`}>
           <SectionHead center eyebrow={pricing.eyebrow} title={pricing.title} lead={pricing.lead} />
-          <Reveal style={{ width: '100%' }}><PlanGrid plans={pricing.plans} /></Reveal>
+          <Reveal style={{ width: '100%' }}><PlanGrid plans={cloudPlans.map((p) => toDisplay(p, 'month', { month: pricing.unit }))} /></Reveal>
         </div>
       </section>
 

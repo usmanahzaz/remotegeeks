@@ -1,0 +1,59 @@
+import type { CollectionConfig } from 'payload';
+import { anyStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
+import { auditHooks } from '../audit';
+import { customerOrgIds } from './Organisations';
+
+export const SERVICE_STATUSES = [
+  { label: 'Awaiting payment', value: 'pending_payment' },
+  { label: 'Setting up', value: 'provisioning' },
+  { label: 'Active', value: 'active' },
+  { label: 'Payment overdue', value: 'past_due' },
+  { label: 'Suspended', value: 'suspended' },
+  { label: 'Cancelled', value: 'cancelled' },
+  { label: 'Setup failed', value: 'failed' },
+] as const;
+
+/** One per purchased plan. Created by checkout fulfilment; status follows the Stripe subscription. */
+export const Services: CollectionConfig = {
+  slug: 'services',
+  admin: { group: 'Customers', useAsTitle: 'label', defaultColumns: ['label', 'organisation', 'plan', 'status', 'currentPeriodEnd'] },
+  access: {
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    create: staff('support', 'billing'),
+    update: staff('support', 'billing'),
+    delete: ownerOrAdmin,
+  },
+  hooks: auditHooks('services'),
+  fields: [
+    { name: 'label', type: 'text', required: true, admin: { description: 'Domain for websites, project name for cloud' } },
+    {
+      type: 'row',
+      fields: [
+        { name: 'organisation', type: 'relationship', relationTo: 'organisations', required: true, index: true },
+        { name: 'plan', type: 'relationship', relationTo: 'plans', required: true },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'product', type: 'select', required: true, options: [{ label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
+        { name: 'status', type: 'select', required: true, defaultValue: 'pending_payment', index: true, options: SERVICE_STATUSES.map((s) => ({ ...s })) },
+        { name: 'interval', type: 'select', options: [{ label: 'Monthly', value: 'month' }, { label: 'Yearly', value: 'year' }] },
+      ],
+    },
+    { name: 'domain', type: 'text' },
+    { name: 'currentPeriodEnd', type: 'date', label: 'Renews / ends' },
+    { name: 'cancelAtPeriodEnd', type: 'checkbox' },
+    { name: 'activatedAt', type: 'date', admin: { description: 'When the service was first set up and running (set by provisioning, or by staff for now).' } },
+    {
+      type: 'collapsible',
+      label: 'Stripe',
+      admin: { position: 'sidebar' },
+      fields: [
+        { name: 'stripeSubscriptionId', type: 'text', unique: true, index: true, admin: { readOnly: true } },
+        { name: 'stripeCheckoutSessionId', type: 'text', unique: true, index: true, admin: { readOnly: true } },
+      ],
+    },
+    { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },
+  ],
+};

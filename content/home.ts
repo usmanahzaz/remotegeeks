@@ -1,6 +1,6 @@
 import type { IconName } from '@/components/Icon';
 import type { Feature } from '@/components/ui';
-import type { Plan, FaqItem } from '@/components/interactive';
+import type { FaqItem } from '@/components/interactive';
 
 /** Homepage content. [PRICE] / [N] / [REGION] are placeholders from the design, to be filled in the CMS. */
 export const home = {
@@ -150,20 +150,10 @@ export const home = {
     lead: 'Pick a product, then a plan. Upgrade or downgrade anytime.',
     tabs: [
       {
-        value: 'web', label: 'Web Hosting', link: { label: 'Compare every Web Hosting feature', href: '/web-hosting#plans' },
-        plans: [
-          { name: 'Starter', blurb: 'For a personal site, portfolio or landing page.', price: '[PRICE]', unit: '/mo', cta: 'Choose Starter', features: ['1 website', '[N] GB NVMe storage', 'Free SSL certificate', 'cPanel control panel', '[N] email accounts', 'Weekly backups'] },
-          { name: 'Business', blurb: 'For growing businesses and WordPress sites.', price: '[PRICE]', unit: '/mo', cta: 'Choose Business', featured: true, features: ['[N] websites', '[N] GB NVMe storage', 'One-click WordPress + staging', '[N] business email accounts', 'Daily backups', 'Free website migration'] },
-          { name: 'Agency', blurb: 'For agencies managing many client websites.', price: '[PRICE]', unit: '/mo', cta: 'Choose Agency', features: ['[N] websites', '[N] GB NVMe storage', 'Unlimited SSL certificates', '[N] business email accounts', 'Daily backups', 'Priority technical support'] },
-        ] as Plan[],
+        value: 'web' as 'web' | 'cloud', label: 'Web Hosting', link: { label: 'Compare every Web Hosting feature', href: '/web-hosting#plans' },
       },
       {
-        value: 'cloud', label: 'Cloud Hosting', link: { label: 'Compare every Cloud Hosting feature', href: '/cloud-hosting#pricing' },
-        plans: [
-          { name: 'Hobby', blurb: 'For side projects, prototypes and experiments.', price: '[PRICE]', unit: '/mo + usage', cta: 'Start building', features: ['Deploy from GitHub', 'Node.js, Python, PHP, React', 'Custom domains + SSL', '[N] vCPU · [N] GB RAM per service', 'Community support'] },
-          { name: 'Pro', blurb: 'For production apps, APIs and AI workloads.', price: '[PRICE]', unit: '/mo + usage', cta: 'Choose Pro', featured: true, features: ['Everything in Hobby', 'Docker deployments', 'Managed PostgreSQL + MySQL', 'Horizontal scaling', 'Automated database backups'] },
-          { name: 'Team', blurb: 'For teams shipping many services together.', price: '[PRICE]', unit: '/mo + usage', cta: 'Choose Team', features: ['Everything in Pro', 'Shared team workspace', '[N] vCPU · [N] GB RAM per service', 'Usage alerts and limits', 'Priority technical support'] },
-        ] as Plan[],
+        value: 'cloud' as 'web' | 'cloud', label: 'Cloud Hosting', link: { label: 'Compare every Cloud Hosting feature', href: '/cloud-hosting#pricing' },
       },
     ],
   },

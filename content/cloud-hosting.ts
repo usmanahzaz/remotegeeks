@@ -1,5 +1,5 @@
 import type { IconName } from '@/components/Icon';
-import type { Plan, FaqItem } from '@/components/interactive';
+import type { FaqItem } from '@/components/interactive';
 
 type Link = { label: string; href: string };
 
@@ -103,11 +103,7 @@ export const cloudHosting = {
     eyebrow: 'Pricing',
     title: 'A base plan, plus what you use.',
     lead: 'Your plan covers the platform. CPU, memory and storage your services use are billed on top.',
-    plans: [
-      { name: 'Hobby', blurb: 'For side projects, prototypes and experiments.', price: '[PRICE]', unit: '/mo + usage', cta: 'Start building', features: ['Deploy from GitHub', 'Node.js, Python, PHP, React', 'Custom domains + SSL', '[N] vCPU · [N] GB RAM per service', 'Community support'] },
-      { name: 'Pro', blurb: 'For production apps, APIs and AI workloads.', price: '[PRICE]', unit: '/mo + usage', cta: 'Choose Pro', featured: true, features: ['Everything in Hobby', 'Docker deployments', 'Managed PostgreSQL + MySQL', 'Horizontal scaling', 'Automated database backups'] },
-      { name: 'Team', blurb: 'For teams shipping many services together.', price: '[PRICE]', unit: '/mo + usage', cta: 'Choose Team', features: ['Everything in Pro', 'Shared team workspace', '[N] vCPU · [N] GB RAM per service', 'Usage alerts and limits', 'Priority technical support'] },
-    ] as Plan[],
+    unit: '/mo + usage',
   },
 
   faq: {
