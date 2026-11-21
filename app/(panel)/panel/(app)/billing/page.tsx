@@ -34,6 +34,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   ]);
   const due = invoices.filter((i) => i.status === 'open').reduce((sum, i) => sum + (i.amountDue ?? 0), 0);
   const portalReady = isStripeConfigured() && !!organisation.stripeCustomerId;
+  const nextRenewal = services.filter((x) => x.currentPeriodEnd && !x.cancelAtPeriodEnd && x.status !== 'cancelled').map((x) => x.currentPeriodEnd!).sort()[0];
 
   return (
     <>
@@ -55,7 +56,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <div className={`reveal-stagger is-visible ${s.stats}`}>
         <div className={`card ${s.stat}`}><span className={s.statLabel}>Balance due</span><span className={s.statValue}>{due ? formatMoney(due) : formatMoney(0)}</span><span className={s.statSub}>{due ? 'Pay from the invoice below' : 'You’re all paid up'}</span></div>
         <div className={`card ${s.stat}`}><span className={s.statLabel}>Subscriptions</span><span className={s.statValue}>{services.filter((x) => x.status !== 'cancelled').length}</span><span className={s.statSub}>Active and in setup</span></div>
-        <div className={`card ${s.stat}`}><span className={s.statLabel}>Next renewal</span><span className={s.statValue} style={{ fontSize: 24, paddingTop: 6 }}>{date(services.filter((x) => x.currentPeriodEnd && !x.cancelAtPeriodEnd && x.status !== 'cancelled').map((x) => x.currentPeriodEnd!).sort()[0])}</span><span className={s.statSub}>Charged to your saved card</span></div>
+        <div className={`card ${s.stat}`}><span className={s.statLabel}>Next renewal</span><span className={s.statValue} style={{ fontSize: 24, paddingTop: 6 }}>{date(nextRenewal)}</span><span className={s.statSub}>{nextRenewal ? 'Charged to your saved card' : 'Nothing to renew yet'}</span></div>
       </div>
 
       <section className={`card enter ${s.panelCard}`} style={{ ['--delay' as string]: '100ms' }}>
