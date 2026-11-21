@@ -28,9 +28,10 @@ export async function clearSessionCookie() {
 
 /** The signed-in customer, or null (staff sessions don't count as customers). */
 export const getCustomer = cache(async (): Promise<Customer | null> => {
+  const requestHeaders = await headers(); // read the request first: marks the page dynamic before any DB work
   const payload = await getPayloadClient();
   try {
-    const { user } = await payload.auth({ headers: await headers() });
+    const { user } = await payload.auth({ headers: requestHeaders });
     return user && user.collection === 'customers' ? (user as Customer) : null;
   } catch {
     return null;

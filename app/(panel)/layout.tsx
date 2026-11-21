@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { fontVars } from '@/lib/fonts';
 import '../styles/globals.css';
 
+// Every panel page depends on who is signed in — never prerender.
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: { default: 'Panel — RemoteGeeks', template: '%s — RemoteGeeks' },
   icons: { icon: '/images/mark.png' },
