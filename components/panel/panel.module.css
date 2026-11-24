@@ -14,8 +14,8 @@
 .authLead { font-size: 15px; line-height: 1.55; color: var(--muted); margin-top: -12px; }
 .authFoot { font-size: 14px; color: var(--muted); text-align: center; }
 .authLegal { font-size: 12px; color: var(--faint); }
-.authArt { position: relative; overflow: hidden; margin: 12px; border-radius: 24px; background: var(--ink); display: flex; align-items: flex-end; }
-.authArt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.9; }
+.authArt { position: relative; overflow: hidden; margin: 12px; border-radius: 24px; background: #a9502f; display: flex; align-items: flex-start; }
+.authArt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
 .authArtCard {
   position: relative; margin: 40px; padding: 24px; max-width: 420px; border-radius: 16px;
   background: rgba(20, 20, 19, 0.72); color: var(--line); border: 1px solid rgba(255, 255, 255, 0.1);

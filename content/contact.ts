@@ -57,7 +57,7 @@ export const contact = {
     },
   },
 
-  image: { src: '/images/contact.jpg', alt: 'Warm ceramic and frosted glass shapes in clay, oat and olive' },
+  image: { src: '/images/contact.jpg', alt: 'A beige rotary telephone and a cream envelope on a soft peach background' },
 
   channels: [
     { icon: 'briefcase', title: 'Sales', text: '[sales email]', href: '#' },

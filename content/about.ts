@@ -9,7 +9,7 @@ export const about = {
     title: 'We build the place where',
     titleAccent: 'ideas go online.',
     lead: "Hosting a website and shipping an application shouldn't need two companies, two dashboards and a pile of tickets. So we built one platform for both.",
-    image: { src: '/images/about.jpg', alt: 'Warm ceramic and frosted glass shapes in clay, oat and olive' },
+    image: { src: '/images/about.jpg', alt: 'A small rack of beige servers beside a ceramic mug and an olive plant' },
   },
 
   mission: {

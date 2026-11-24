@@ -59,7 +59,7 @@ export default async function CloudHostingPage() {
           <div className={s.cloudStage}>
             <div aria-hidden="true" className={s.stageBg}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="pan" src="/images/hero-bg.jpg" alt="" />
+              <img src="/images/cloud-blocks.jpg" alt="" />
             </div>
             <div className={`enter ${s.cloudStageInner}`} style={{ ['--delay' as string]: '260ms' }}>
               <ServiceCanvas canvas={cloudHosting.canvas} />

@@ -25,7 +25,7 @@ export const resources = {
     lead: 'Guides, tutorials and advice to bring your idea to life, from your first website to your first production deploy.',
     primary: { label: 'Read the guides', href: '#articles' },
     secondary: { label: 'Documentation', href: '/docs' },
-    image: { src: '/images/resources.jpg', alt: 'Warm ceramic and frosted glass shapes in clay, oat and olive' },
+    image: { src: '/images/resources.jpg', alt: 'A small retro computer on a stack of cream and terracotta books' },
     backdrop: '/images/hero-bg.jpg',
   },
 

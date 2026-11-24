@@ -140,6 +140,10 @@ export default async function WebHostingPage() {
       <section id="migration" className="section">
         <div className="wrap">
           <Reveal className={s.migration}>
+            <div className={s.migrationMedia}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/migration.jpg" alt="" loading="lazy" />
+            </div>
             <div className={s.migrationText}>
               <span className="eyebrow">{migration.eyebrow}</span>
               <h2>{migration.title}</h2>

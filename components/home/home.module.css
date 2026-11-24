@@ -74,6 +74,9 @@
 .products { padding: 112px 0 96px; }
 .productGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; }
 .product { border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
+.productMedia { aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+.productMedia img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.001); transition: transform 900ms var(--ease-out); }
+.product:hover .productMedia img { transform: scale(1.04); }
 .productBody { padding: 36px 36px 28px; display: flex; flex-direction: column; gap: 20px; flex: 1; }
 .productLabel { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
 .productFoot { border-top: 1px solid var(--line); background: var(--bg-2); padding: 24px 36px; }

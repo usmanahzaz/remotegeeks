@@ -69,6 +69,10 @@ export default async function HomePage() {
           <Reveal stagger className={s.productGrid}>
             {[products.web, products.cloud].map((p, i) => (
               <article key={p.label} className={`card card--hover ${s.product}`}>
+                <div className={s.productMedia}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={i === 0 ? '/images/product-web.jpg' : '/images/product-cloud.jpg'} alt="" loading="lazy" />
+                </div>
                 <div className={s.productBody}>
                   <span className={s.productLabel}>
                     <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name={i === 0 ? 'globe' : 'cloud'} stroke="var(--accent)" /></span>

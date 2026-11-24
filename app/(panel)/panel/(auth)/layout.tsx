@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
       <aside className={s.authArt} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="pan" src="/images/hero-bg.jpg" alt="" />
+        <img src="/images/signin.jpg" alt="" />
         <div className={`enter ${s.authArtCard}`} style={{ ['--delay' as string]: '200ms' }}>
           <p>Websites and applications, one account.</p>
           <ul>

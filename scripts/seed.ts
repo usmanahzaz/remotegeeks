@@ -7,6 +7,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import sharp from 'sharp';
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import { PAGES } from '../lib/cms/pages';
@@ -17,17 +18,27 @@ const force = process.argv.includes('--force');
 const imagesDir = path.resolve(process.cwd(), 'public/images');
 
 const payload = await getPayload({ config });
+const mediaDir = payload.collections.media.config.upload?.staticDir;
 
 // 1. Media: one document per image file, reused on re-runs
 const mediaIds = new Map<string, number | string>();
 for (const file of fs.readdirSync(imagesDir).filter((f) => /\.(png|jpe?g|webp|svg|gif)$/i.test(f))) {
   const existing = await payload.find({ collection: 'media', where: { filename: { equals: file } }, limit: 1 });
+  const localPath = path.join(imagesDir, file);
+  const current = existing.docs[0];
+  // The image in the repo was replaced: swap the stored file in place so pages keep pointing at it
+  if (current && current.filesize !== fs.statSync(localPath).size && mediaDir) {
+    fs.copyFileSync(localPath, path.join(mediaDir, file));
+    const meta = await sharp(localPath).metadata();
+    await payload.update({ collection: 'media', id: current.id, data: { filesize: fs.statSync(localPath).size, width: meta.width, height: meta.height } as never });
+    payload.logger.info(`Refreshed image ${file}`);
+  }
   const doc =
-    existing.docs[0] ??
+    current ??
     (await payload.create({
       collection: 'media',
       data: { alt: file.replace(/\.[^.]+$/, '').replace(/-/g, ' ') },
-      filePath: path.join(imagesDir, file),
+      filePath: localPath,
     }));
   mediaIds.set(`/images/${file}`, doc.id);
 }
