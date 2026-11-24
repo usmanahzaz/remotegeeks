@@ -113,7 +113,7 @@
 .aiBg { position: absolute; inset: 0; opacity: 0.35; overflow: hidden; }
 .aiBg img { width: 100%; height: 100%; object-fit: cover; }
 .aiText { position: relative; flex: 1 1 420px; padding: clamp(32px, 5vw, 64px); display: flex; flex-direction: column; gap: 18px; }
-.aiText h2 { font: 400 clamp(32px, 4vw, 48px)/1.06 var(--font-serif); letter-spacing: -0.015em; color: #fff; }
+.aiText h2 { font: 400 clamp(32px, 4vw, 48px)/1.06 var(--font-display); letter-spacing: -0.04em; color: #fff; }
 .aiText p { font-size: 17px; line-height: 1.6; color: var(--line-2); }
 .aiText :global(.check-list) li { color: var(--line); }
 .aiBtn { align-self: flex-start; margin-top: 8px; }

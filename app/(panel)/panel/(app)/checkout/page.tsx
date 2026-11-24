@@ -45,7 +45,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           <div className={s.summaryHead}>
             <div>
               <span className="eyebrow">{productName}</span>
-              <h2 style={{ font: '400 28px/1.15 var(--font-serif)', marginTop: 6 }}>{plan.name}</h2>
+              <h2 style={{ font: '400 28px/1.15 var(--font-display)', letterSpacing: '-0.02em', marginTop: 6 }}>{plan.name}</h2>
               <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>{plan.blurb}</p>
             </div>
             {plan.featured && <span className="badge">Most popular</span>}

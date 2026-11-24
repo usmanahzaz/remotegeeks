@@ -107,7 +107,7 @@ export function CtaBanner({
       </div>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(20,20,19,0.5), rgba(20,20,19,0.78))' }} />
       <Reveal className="wrap" style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 22 }}>
-        <h2 style={{ maxWidth: 820, font: '400 clamp(40px, 5.6vw, 72px)/1.02 var(--font-serif)', letterSpacing: '-0.015em', color: '#fff' }}>{title}</h2>
+        <h2 style={{ maxWidth: 820, font: '400 clamp(40px, 5.6vw, 72px)/1.02 var(--font-display)', letterSpacing: '-0.045em', color: '#fff' }}>{title}</h2>
         <p style={{ fontSize: 19, color: 'rgba(255,255,255,0.84)' }}>{text}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
           <ButtonLink href={primary.href} variant="white" size="lg" arrow>{primary.label}</ButtonLink>

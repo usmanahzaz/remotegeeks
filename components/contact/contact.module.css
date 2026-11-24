@@ -60,7 +60,7 @@
 /* ---------- Success ---------- */
 .success { min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; }
 .successIcon { width: 56px; height: 56px; border-radius: 14px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; }
-.successTitle { font: 400 26px var(--font-serif); letter-spacing: -0.015em; }
+.successTitle { font: 400 26px var(--font-display); letter-spacing: -0.02em; }
 .successText { max-width: 380px; font-size: 16px; line-height: 1.55; color: var(--muted); }
 
 /* ---------- Aside ---------- */

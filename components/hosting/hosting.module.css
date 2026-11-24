@@ -16,7 +16,7 @@
 .heroGlow img, .stageBg img { width: 100%; height: 100%; object-fit: cover; }
 .heroGrid { position: relative; display: flex; flex-wrap: wrap; gap: 56px; align-items: center; }
 .heroText { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
-.heroTitle { font: 400 clamp(44px, 5.6vw, 76px)/1.03 var(--font-serif); letter-spacing: -0.015em; color: var(--ink); }
+.heroTitle { font: 400 clamp(44px, 5.6vw, 76px)/1.03 var(--font-display); letter-spacing: -0.045em; color: var(--ink); }
 .heroLead { max-width: 560px; font-size: 19px; line-height: 1.6; color: var(--muted); }
 .heroCtas { display: flex; flex-wrap: wrap; gap: 12px; }
 .heroVisual { flex: 1 1 480px; min-width: 0; }
@@ -89,7 +89,7 @@
 /* ---------- Migration ---------- */
 .migration { border: 1px solid var(--line); border-radius: 24px; overflow: hidden; display: flex; flex-wrap: wrap; background: var(--surface); }
 .migrationText { flex: 1 1 420px; min-width: 0; padding: clamp(32px, 5vw, 56px); display: flex; flex-direction: column; gap: 18px; }
-.migrationText h2 { font: 400 clamp(30px, 3.4vw, 42px)/1.08 var(--font-serif); letter-spacing: -0.015em; }
+.migrationText h2 { font: 400 clamp(30px, 3.4vw, 42px)/1.08 var(--font-display); letter-spacing: -0.04em; }
 .migrationText p { font-size: 17px; line-height: 1.6; color: var(--muted); }
 /* The 1px shadows draw a left divider when side by side and a top divider when stacked;
    the off-edge one is clipped by the container. */
@@ -118,7 +118,7 @@
 /* ---------- Cloud hero ---------- */
 .cloudHero { padding: 88px 0 0; position: relative; }
 .cloudHeroText { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; }
-.cloudTitle { max-width: 960px; font: 400 clamp(46px, 6.4vw, 88px)/1.02 var(--font-serif); letter-spacing: -0.015em; }
+.cloudTitle { max-width: 960px; font: 400 clamp(46px, 6.4vw, 88px)/1.02 var(--font-display); letter-spacing: -0.045em; }
 .cloudLead { max-width: 620px; font-size: 20px; line-height: 1.55; color: var(--muted); }
 .cloudCtas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .cloudStageWrap { margin-top: 64px; }
