@@ -36,7 +36,7 @@ export const cloudHosting = {
   },
 
   canvas: {
-    workspace: 'acme',
+    workspace: 'RemoteGeeks',
     project: 'production',
     tabs: ['Architecture', 'Observability', 'Logs', 'Settings'],
     newService: '+ New service',

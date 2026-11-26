@@ -13,7 +13,7 @@ export function ServiceCanvas({ canvas: c }: { canvas: typeof CloudContent.canva
     <div className={`window ${s.canvas}`}>
       <div className={s.canvasBar}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/mark.png" alt="" />
+        <img src="/images/mark-dark.png" alt="" />
         <span>{c.workspace}</span>
         <span>/</span>
         <b>{c.project}</b>

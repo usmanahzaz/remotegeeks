@@ -59,6 +59,13 @@ for (const [slug, page] of Object.entries(PAGES)) {
   payload.logger.info(`Seeded ${page.label}`);
 }
 
+// 2b. One-off content fixes: replace old placeholder values only if nobody changed them
+const cloudPage = (await payload.findGlobal({ slug: 'cloud-hosting' })) as { canvas?: { workspace?: string } };
+if (cloudPage.canvas?.workspace === 'acme') {
+  await payload.updateGlobal({ slug: 'cloud-hosting', data: { canvas: { ...cloudPage.canvas, workspace: 'RemoteGeeks' } } as never });
+  payload.logger.info('Renamed the Cloud Hosting demo workspace to RemoteGeeks');
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

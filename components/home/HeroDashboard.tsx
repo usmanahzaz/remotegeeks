@@ -16,8 +16,8 @@ export function HeroDashboard({ dashboard: d }: { dashboard: typeof HomeContent.
     <div className={`window ${s.dash}`}>
       <div className={s.dashBar}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/mark.png" alt="" width={16} height={16} />
-        <span>acme</span>
+        <img src="/images/mark-dark.png" alt="" width={16} height={16} />
+        <span>RemoteGeeks</span>
         <span>/</span>
         <span key={view} className={`fade-in ${s.dashCrumb}`}>{view === 'cloud' ? 'production' : d.website.domain}</span>
         <div style={{ marginLeft: 'auto' }}>
