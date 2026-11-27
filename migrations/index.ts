@@ -4,6 +4,7 @@ import * as migration_20261121_095911_billing from './20261121_095911_billing';
 import * as migration_20261127_082401_coming_soon from './20261127_082401_coming_soon';
 import * as migration_20261127_233027_service_products from './20261127_233027_service_products';
 import * as migration_20261127_233802_pricing from './20261127_233802_pricing';
+import * as migration_20261127_235430_orders_suppliers from './20261127_235430_orders_suppliers';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261127_233802_pricing.up,
     down: migration_20261127_233802_pricing.down,
-    name: '20261127_233802_pricing'
+    name: '20261127_233802_pricing',
+  },
+  {
+    up: migration_20261127_235430_orders_suppliers.up,
+    down: migration_20261127_235430_orders_suppliers.down,
+    name: '20261127_235430_orders_suppliers'
   },
 ];

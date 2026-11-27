@@ -20,6 +20,11 @@ import { Tlds } from './cms/collections/Tlds';
 import { EmailPlans } from './cms/collections/EmailPlans';
 import { PriceHistory } from './cms/collections/PriceHistory';
 import { PricingSettings } from './cms/globals/PricingSettings';
+import { SupplierSettings } from './cms/globals/SupplierSettings';
+import { Orders } from './cms/collections/Orders';
+import { OrderItems } from './cms/collections/OrderItems';
+import { Domains } from './cms/collections/Domains';
+import { SupplierTransactions } from './cms/collections/SupplierTransactions';
 import { everyone, staff } from './cms/access';
 import { PAGES } from './lib/cms/pages';
 import { fieldsFor } from './lib/cms/schema';
@@ -53,8 +58,8 @@ export default buildConfig({
     meta: { titleSuffix: ' — RemoteGeeks', icons: [{ rel: 'icon', type: 'image/png', url: '/images/mark-dark.png' }] },
     importMap: { baseDir: dirname },
   },
-  collections: [Customers, Organisations, Memberships, Services, Plans, Invoices, StripeEvents, Tlds, EmailPlans, PriceHistory, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
-  globals: [PricingSettings, ...pageGlobals],
+  collections: [Customers, Organisations, Memberships, Services, Domains, Orders, OrderItems, Plans, Invoices, StripeEvents, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
+  globals: [PricingSettings, SupplierSettings, ...pageGlobals],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },
     // Schema changes always go through /migrations (dev and production alike):

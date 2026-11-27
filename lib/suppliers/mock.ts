@@ -1,0 +1,68 @@
+import { SupplierError, type Availability, type DomainInfo, type Registrar } from './types';
+
+/**
+ * Stand-in registrar for local development and staging (never allowed on the live site).
+ * Rules so every path can be tried: names containing "taken" are unavailable, "slow" fails twice
+ * with a temporary error, "nofunds" fails for low balance, "broken" fails permanently.
+ */
+const domains = new Map<string, DomainInfo>();
+const attempts = new Map<string, number>();
+const yearFrom = (iso: string | null, years: number) => {
+  const d = iso ? new Date(iso) : new Date();
+  d.setFullYear(d.getFullYear() + years);
+  return d.toISOString();
+};
+
+function behave(domain: string) {
+  if (domain.includes('broken')) throw new SupplierError('fatal', 'Mock: this order cannot be completed');
+  if (domain.includes('nofunds')) throw new SupplierError('funds', 'Mock: insufficient funds in reseller account');
+  if (domain.includes('slow')) {
+    const n = (attempts.get(domain) ?? 0) + 1;
+    attempts.set(domain, n);
+    if (n <= 2) throw new SupplierError('retry', `Mock: temporary error (attempt ${n})`);
+  }
+}
+
+export class MockRegistrar implements Registrar {
+  readonly name = 'mock' as const;
+  async checkAvailability(names: string[]): Promise<Availability[]> {
+    return names.map((domain) => ({ domain, status: domain.includes('taken') || domains.has(domain) ? 'taken' : 'available', productKey: `mock-${domain.split('.').slice(1).join('-')}` }));
+  }
+  async ensureCustomer(i: { reference: string }) { return `mock-customer-${i.reference}`; }
+  async createContact(customerId: string) { return `${customerId}-contact`; }
+  async register(i: { domain: string; years: number; nameservers: string[]; privacy: boolean; customerId: string }) {
+    behave(i.domain);
+    if (i.domain.includes('taken') || domains.has(i.domain)) throw new SupplierError('fatal', 'Mock: domain is not available');
+    const orderId = `mock-${Date.now()}`;
+    domains.set(i.domain, { orderId, domain: i.domain, status: 'active', supplierStatus: 'Active', expiresAt: yearFrom(null, i.years), nameservers: i.nameservers, locked: true, privacy: i.privacy, customerId: i.customerId });
+    return { orderId, complete: true, supplierStatus: 'Success' };
+  }
+  async transfer(i: { domain: string; privacy: boolean; customerId: string }) {
+    behave(i.domain);
+    const orderId = `mock-${Date.now()}`;
+    domains.set(i.domain, { orderId, domain: i.domain, status: 'pending_transfer', supplierStatus: 'PendingTransfer', expiresAt: null, nameservers: [], locked: false, privacy: i.privacy, customerId: i.customerId });
+    return { orderId, complete: false, supplierStatus: 'PendingTransfer' };
+  }
+  async renew(i: { orderId: string; years: number; currentExpiry: string }) {
+    const d = [...domains.values()].find((x) => x.orderId === i.orderId);
+    if (d) d.expiresAt = yearFrom(d.expiresAt ?? i.currentExpiry, i.years);
+    return { orderId: i.orderId, complete: true, supplierStatus: 'Success' };
+  }
+  async findDomain(domain: string) {
+    const d = domains.get(domain) ?? null;
+    if (d?.status === 'pending_transfer') { d.status = 'active'; d.supplierStatus = 'Active'; d.expiresAt = yearFrom(null, 1); } // next sync sees it done
+    return d;
+  }
+  async setNameservers(orderId: string, ns: string[]) { const d = [...domains.values()].find((x) => x.orderId === orderId); if (d) d.nameservers = ns; }
+  async setLock(orderId: string, locked: boolean) { const d = [...domains.values()].find((x) => x.orderId === orderId); if (d) d.locked = locked; }
+  async setPrivacy(orderId: string, on: boolean) { const d = [...domains.values()].find((x) => x.orderId === orderId); if (d) d.privacy = on; }
+  async getAuthCode() { return 'MOCK-AUTH-CODE'; }
+  async getBalance() { return 500; }
+  async getCostPrices() { return [{ productKey: 'mock-com', register: 9.5, renew: 11, transfer: 9.5, restore: 80 }, { productKey: 'mock-net', register: 11.2, renew: 12.5, transfer: 11.2, restore: 80 }]; }
+  async getEmailPlanCosts() {
+    return [
+      { productKey: 'titanmailglobal', planId: 'mock-starter', name: 'Business Starter', monthly: 1, yearly: 10 },
+      { productKey: 'titanmailglobal', planId: 'mock-pro', name: 'Business Professional', monthly: 2, yearly: 20 },
+    ];
+  }
+}

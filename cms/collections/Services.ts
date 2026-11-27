@@ -30,7 +30,7 @@ export const Services: CollectionConfig = {
       type: 'row',
       fields: [
         { name: 'organisation', type: 'relationship', relationTo: 'organisations', required: true, index: true },
-        { name: 'plan', type: 'relationship', relationTo: 'plans', required: true },
+        { name: 'plan', type: 'relationship', relationTo: 'plans', admin: { description: 'Hosting plans only; domains and email have none' } },
       ],
     },
     {

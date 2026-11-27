@@ -217,6 +217,26 @@ automated tests.
 
 ---
 
+## 8b. Milestone 4 notes — ResellerClub connection
+
+**How pricing works (decided 2026-11-28):** every cost comes from ResellerClub. Staff only set the profit:
+a domain profit % and minimum, and an email profit % and minimum (Pricing → Pricing settings). The nightly
+sync (or "Sync prices now") adds every extension and Titan plan ResellerClub offers, already priced, and on
+sale if "Sell new extensions and plans automatically" is ticked.
+
+**Built:** Suppliers → ResellerClub settings (mode Off/Demo/Live/Mock, encrypted API key, connection test,
+sync on demand, balance, low-balance alert), supplier log, orders + order items, domains, the order engine
+(atomic lock per item, check-before-buy, retries with backoff, waits for funds/access, staff alerts), and a
+worker started with the server (`instrumentation.ts`) that runs every minute.
+
+**To confirm with the demo account before going live** (parsing is defensive, but unverified):
+- `products/reseller-cost-price.json` domain shape and the product key → extension mapping (we map through
+  `domains/available.json` "classkey")
+- Titan: plan names from `products/plan-details.json` and costs under the `titanmail*` keys (tenure 1 and 12)
+- `billing/reseller-balance.json` field name for the available balance
+- `customers/details.json` "not found" response, `domains/details-by-name.json` fields (`endtime`, `ns1…`,
+  `orderstatus`, `isprivacyprotected`)
+
 ## 9. Needed from you (before the matching milestone)
 
 1. **ResellerClub reseller account** with demo/test API access: reseller ID and API key (milestone 4).

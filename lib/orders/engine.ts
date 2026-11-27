@@ -1,0 +1,252 @@
+import type { Payload } from 'payload';
+import { sql } from '@payloadcms/db-postgres';
+import { decrypt, isEncrypted } from '../crypto';
+import { getRegistrar, supplierLogger } from '../suppliers';
+import { SupplierError, type Contact, type DomainInfo, type Registrar } from '../suppliers/types';
+import { notifyStaff } from './notify';
+import type { OrderItem, Organisation } from '@/cms/payload-types';
+
+/**
+ * The order engine. Every paid item is bought from the supplier by a background worker, never inside a
+ * web request. Safe to run repeatedly and on several servers at once:
+ *  - an item is claimed with an atomic database lock before anything happens
+ *  - before buying, we ask the supplier whether it's already done (so a retry never buys twice)
+ *  - an order only becomes "completed" when the supplier has confirmed every item
+ */
+const DUE = ['paid', 'provisioning', 'waiting_funds', 'waiting_supplier', 'waiting_customer'] as const;
+const BACKOFF_MIN = [1, 5, 15, 60, 180, 360]; // minutes after attempt 1, 2, 3…
+const MAX_ATTEMPTS = 8;
+const LOCK_MINUTES = 5;
+const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+type Details = {
+  nameservers?: string[];
+  privacy?: boolean;
+  contact?: Contact;
+  authCodeEncrypted?: string;
+  domainId?: number;
+  priorExpiry?: string;
+};
+
+/** Atomically take an item for up to 5 minutes. Returns false if another worker has it. */
+async function claim(payload: Payload, id: number): Promise<boolean> {
+  const db = (payload.db as unknown as { drizzle: { execute: (q: unknown) => Promise<{ rows: unknown[] }> } }).drizzle;
+  const res = await db.execute(sql`UPDATE order_items SET locked_until = now() + (${LOCK_MINUTES} || ' minutes')::interval WHERE id = ${id} AND (locked_until IS NULL OR locked_until < now()) RETURNING id`);
+  return res.rows.length === 1;
+}
+
+async function update(payload: Payload, id: number, data: Partial<OrderItem>) {
+  return payload.update({ collection: 'order-items', id, data: data as never, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+}
+
+/** Process every item that's due now. Called by the worker every minute and right after a payment. */
+export async function processDueItems(payload: Payload, limit = 20) {
+  const now = new Date().toISOString();
+  const { docs } = await payload.find({
+    collection: 'order-items',
+    where: { and: [{ status: { in: [...DUE] } }, { or: [{ nextAttemptAt: { exists: false } }, { nextAttemptAt: { less_than_equal: now } }] }] },
+    sort: 'createdAt',
+    limit,
+    depth: 0,
+    overrideAccess: true,
+  });
+  for (const item of docs) await processItem(payload, item.id);
+  return docs.length;
+}
+
+export async function processItem(payload: Payload, id: number) {
+  if (!(await claim(payload, id))) return;
+  let item = await payload.findByID({ collection: 'order-items', id, depth: 0, overrideAccess: true });
+  try {
+    if (!DUE.includes(item.status as (typeof DUE)[number])) return;
+
+    if (item.kind === 'email_new') {
+      await update(payload, id, { status: 'waiting_supplier', statusNote: 'Premium Email setup is being finished', lastError: 'Titan provisioning arrives in milestone 6', nextAttemptAt: minutesFromNow(60) });
+      return;
+    }
+
+    const supplier = await getRegistrar(payload, supplierLogger(payload, id));
+    if (!supplier) {
+      await update(payload, id, { status: 'waiting_supplier', lastError: 'Supplier connection is off or not configured (Suppliers → ResellerClub)', nextAttemptAt: minutesFromNow(10) });
+      return;
+    }
+
+    const attempts = (item.attempts ?? 0) + 1;
+    item = await update(payload, id, { status: item.status === 'waiting_customer' ? 'waiting_customer' : 'provisioning', attempts });
+    const org = await payload.findByID({ collection: 'organisations', id: item.organisation as number, depth: 0, overrideAccess: true });
+    const details = (item.details ?? {}) as Details;
+    const r = supplier.registrar;
+
+    if (item.kind === 'domain_register') await doRegister(payload, item, org, details, r, supplier.mode);
+    else if (item.kind === 'domain_transfer') await doTransfer(payload, item, org, details, r, supplier.mode);
+    else if (item.kind === 'domain_renew') await doRenew(payload, item, details, r);
+  } catch (err) {
+    await handleError(payload, item, err);
+  } finally {
+    await update(payload, id, { lockedUntil: null });
+    await refreshOrderStatus(payload, item.order as number);
+  }
+}
+
+// ---------- Supplier customer + contact (created once per organisation) ----------
+
+async function supplierAccount(payload: Payload, org: Organisation, details: Details, r: Registrar) {
+  const contact = details.contact;
+  if (!contact) throw new SupplierError('fatal', 'Registrant contact details are missing from this order');
+  let customerId = org.supplier?.customerId ?? null;
+  let contactId = org.supplier?.contactId ?? null;
+  if (!customerId) {
+    customerId = await r.ensureCustomer({ reference: String(org.id), email: org.billingEmail || contact.email, name: contact.name, company: org.name, contact });
+  }
+  if (!contactId) contactId = await r.createContact(customerId, contact);
+  if (customerId !== org.supplier?.customerId || contactId !== org.supplier?.contactId) {
+    await payload.update({ collection: 'organisations', id: org.id, data: { supplier: { customerId, contactId } }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  }
+  return { customerId, contactId };
+}
+
+async function defaultNameservers(payload: Payload, details: Details) {
+  if (details.nameservers?.length) return details.nameservers;
+  const s = await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true });
+  return (s.defaultNameservers ?? []).map((n) => n.host);
+}
+
+// ---------- Actions ----------
+
+async function doRegister(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, mode: string) {
+  const domain = item.label.toLowerCase();
+  const { customerId, contactId } = await supplierAccount(payload, org, details, r);
+
+  // Already done? (a previous attempt may have succeeded before we could record it)
+  const existing = await r.findDomain(domain);
+  if (existing) {
+    if (existing.customerId && existing.customerId !== customerId && existing.orderId !== item.supplierOrderId) throw new SupplierError('fatal', `${domain} is already registered to someone else`);
+    return finishDomain(payload, item, existing, mode);
+  }
+
+  const result = await r.register({ domain, years: item.years ?? 1, customerId, contactId, nameservers: await defaultNameservers(payload, details), privacy: details.privacy ?? true });
+  await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
+  const info = await r.findDomain(domain);
+  if (result.complete && info) return finishDomain(payload, item, info, mode);
+  // Accepted but not finished yet: check again shortly
+  await update(payload, item.id, { statusNote: 'Registration submitted — confirming with the registry', nextAttemptAt: minutesFromNow(10) });
+}
+
+async function doTransfer(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, mode: string) {
+  const domain = item.label.toLowerCase();
+  const { customerId, contactId } = await supplierAccount(payload, org, details, r);
+  const existing = await r.findDomain(domain);
+  if (existing && (existing.customerId === customerId || existing.orderId === item.supplierOrderId)) {
+    if (existing.status === 'active') return finishDomain(payload, item, existing, mode);
+    await upsertDomain(payload, item, existing, mode);
+    await update(payload, item.id, { status: 'waiting_customer', statusNote: 'Transfer in progress — approve the email from the registry if you receive one', nextAttemptAt: minutesFromNow(60) });
+    return;
+  }
+  if (!details.authCodeEncrypted || !isEncrypted(details.authCodeEncrypted)) throw new SupplierError('fatal', 'The transfer (auth) code is missing');
+  const result = await r.transfer({ domain, authCode: decrypt(details.authCodeEncrypted), customerId, contactId, privacy: details.privacy ?? true });
+  await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus, status: 'waiting_customer', statusNote: 'Transfer started — this usually takes 5–7 days', nextAttemptAt: minutesFromNow(60) });
+  await upsertDomain(payload, item, { orderId: result.orderId, domain, status: 'pending_transfer', supplierStatus: result.supplierStatus, expiresAt: null, nameservers: [], locked: false, privacy: details.privacy ?? true }, mode);
+}
+
+async function doRenew(payload: Payload, item: OrderItem, details: Details, r: Registrar) {
+  const domain = item.label.toLowerCase();
+  const info = await r.findDomain(domain);
+  if (!info) throw new SupplierError('fatal', `${domain} is not in our ResellerClub account`);
+  // Already renewed? The supplier's expiry is past the one we saw when the renewal was ordered
+  const prior = details.priorExpiry ? new Date(details.priorExpiry) : null;
+  if (prior && info.expiresAt && new Date(info.expiresAt) > new Date(prior.getTime() + 30 * 86_400_000)) return finishDomain(payload, item, info, 'resellerclub');
+  const result = await r.renew({ orderId: info.orderId, years: item.years ?? 1, currentExpiry: info.expiresAt ?? details.priorExpiry ?? new Date().toISOString() });
+  await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
+  const after = await r.findDomain(domain);
+  if (after) return finishDomain(payload, item, after, 'resellerclub');
+}
+
+// ---------- Recording results ----------
+
+const domainStatus = (s: DomainInfo['status']): 'active' | 'pending_transfer' | 'expired' | 'suspended' | 'gone' | 'pending' => (s === 'active' ? 'active' : s === 'pending_transfer' ? 'pending_transfer' : s === 'expired' ? 'expired' : s === 'suspended' ? 'suspended' : s === 'deleted' ? 'gone' : 'pending');
+
+async function upsertDomain(payload: Payload, item: OrderItem, info: DomainInfo, mode: string) {
+  const data = {
+    name: info.domain.toLowerCase(),
+    organisation: item.organisation as number,
+    status: domainStatus(info.status),
+    expiresAt: info.expiresAt,
+    nameservers: info.nameservers.map((host) => ({ host })),
+    locked: info.locked,
+    privacy: info.privacy,
+    supplier: (mode === 'mock' ? 'mock' : 'resellerclub') as 'mock' | 'resellerclub',
+    supplierOrderId: info.orderId,
+    supplierStatus: info.supplierStatus,
+    lastSyncedAt: new Date().toISOString(),
+  };
+  const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: data.name } }, limit: 1, depth: 0, overrideAccess: true });
+  return docs[0]
+    ? payload.update({ collection: 'domains', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
+    : payload.create({ collection: 'domains', data, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+}
+
+async function finishDomain(payload: Payload, item: OrderItem, info: DomainInfo, mode: string) {
+  const domain = await upsertDomain(payload, item, info, mode);
+  const serviceData = {
+    label: domain.name,
+    organisation: item.organisation as number,
+    product: 'domain' as const,
+    status: 'active' as const,
+    interval: 'year' as const,
+    domain: domain.name,
+    currentPeriodEnd: info.expiresAt,
+    activatedAt: new Date().toISOString(),
+  };
+  const serviceId = (domain.service as number | null) ?? null;
+  const service = serviceId
+    ? await payload.update({ collection: 'services', id: serviceId, data: { status: 'active', currentPeriodEnd: info.expiresAt }, overrideAccess: true, depth: 0, context: { skipAudit: true } })
+    : await payload.create({ collection: 'services', data: serviceData, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  if (!serviceId) await payload.update({ collection: 'domains', id: domain.id, data: { service: service.id }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, domain: domain.id, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus });
+}
+
+async function handleError(payload: Payload, item: OrderItem, err: unknown) {
+  const e = err instanceof SupplierError ? err : new SupplierError('retry', err instanceof Error ? err.message : String(err));
+  const attempts = item.attempts ?? 1;
+  payload.logger.warn({ item: item.id, kind: e.kind, msg: e.message }, 'order item failed');
+  if (e.kind === 'funds') {
+    if (item.status !== 'waiting_funds') await notifyStaff(payload, 'ResellerClub balance too low', `An order for ${item.label} is waiting because the ResellerClub balance is too low. Add funds; it will continue automatically.`, { item: item.id });
+    await update(payload, item.id, { status: 'waiting_funds', lastError: e.message, statusNote: 'Setting up', nextAttemptAt: minutesFromNow(15) });
+  } else if (e.kind === 'auth') {
+    if (item.status !== 'waiting_supplier') await notifyStaff(payload, 'ResellerClub refused our API access', `Orders are waiting: ${e.message}. Check the reseller ID, API key and IP whitelist.`, { item: item.id });
+    await update(payload, item.id, { status: 'waiting_supplier', lastError: e.message, statusNote: 'Setting up', nextAttemptAt: minutesFromNow(15) });
+  } else if (e.kind === 'fatal' || attempts >= MAX_ATTEMPTS) {
+    await notifyStaff(payload, `Order item failed: ${item.label}`, `${item.label} could not be completed: ${e.message}. Review it in Orders; retry or refund the customer.`, { item: item.id });
+    await update(payload, item.id, { status: 'failed', lastError: e.message, statusNote: 'We hit a problem and our team has been told', nextAttemptAt: null });
+  } else {
+    await update(payload, item.id, { lastError: e.message, nextAttemptAt: minutesFromNow(BACKOFF_MIN[Math.min(attempts - 1, BACKOFF_MIN.length - 1)]) });
+  }
+}
+
+/** The order's status follows its items. */
+export async function refreshOrderStatus(payload: Payload, orderId: number) {
+  const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true });
+  const { docs: items } = await payload.find({ collection: 'order-items', where: { order: { equals: orderId } }, limit: 100, depth: 0, overrideAccess: true });
+  const s = items.map((i) => i.status);
+  const done = (x: string) => ['completed', 'cancelled', 'refunded'].includes(x);
+  const status =
+    order.status === 'cancelled' || order.status === 'refunded' ? order.status
+    : s.length && s.every(done) ? 'completed'
+    : s.includes('failed') ? 'attention'
+    : s.every((x) => x === 'awaiting_payment') ? 'awaiting_payment'
+    : 'processing';
+  if (status !== order.status) {
+    await payload.update({ collection: 'orders', id: orderId, data: { status, ...(status === 'completed' ? { completedAt: new Date().toISOString() } : {}) }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  }
+}
+
+/** Payment confirmed (Stripe webhook): queue every item. Safe to call twice. */
+export async function markOrderPaid(payload: Payload, orderId: number, stripe: { sessionId?: string; paymentIntentId?: string } = {}) {
+  const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true });
+  if (order.paidAt) return false;
+  await payload.update({ collection: 'orders', id: orderId, data: { paidAt: new Date().toISOString(), status: 'processing', stripePaymentIntentId: stripe.paymentIntentId }, overrideAccess: true, depth: 0 });
+  const { docs } = await payload.find({ collection: 'order-items', where: { order: { equals: orderId }, status: { equals: 'awaiting_payment' } }, limit: 100, depth: 0, overrideAccess: true });
+  for (const i of docs) await update(payload, i.id, { status: 'paid', nextAttemptAt: null, statusNote: 'Payment received' });
+  void processDueItems(payload).catch((err) => payload.logger.error({ err }, 'processing after payment failed'));
+  return true;
+}

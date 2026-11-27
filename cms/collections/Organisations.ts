@@ -51,6 +51,17 @@ export const Organisations: CollectionConfig = {
       access: { update: () => false }, // set by billing code only (milestone 1)
       admin: { position: 'sidebar', readOnly: true },
     },
+    {
+      name: 'supplier',
+      type: 'group',
+      label: 'ResellerClub',
+      access: { read: ({ req }) => !isCustomerUser(req.user) },
+      admin: { position: 'sidebar', description: 'Created automatically with the first order.' },
+      fields: [
+        { name: 'customerId', type: 'text', admin: { readOnly: true } },
+        { name: 'contactId', type: 'text', label: 'Default contact ID', admin: { readOnly: true } },
+      ],
+    },
     { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },
     { name: 'members', type: 'join', collection: 'memberships', on: 'organisation' },
   ],

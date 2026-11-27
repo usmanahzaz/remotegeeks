@@ -1,0 +1,187 @@
+import crypto from 'crypto';
+import type { Payload, PayloadRequest } from 'payload';
+import { getRegistrar, supplierLogger } from '../suppliers';
+import { SupplierError, type Registrar, type TldCosts } from '../suppliers/types';
+import { pricingSettings } from '../../cms/pricing';
+import { notifyStaff } from './notify';
+import { processDueItems } from './engine';
+
+/**
+ * Keeping our catalogue and domains in step with ResellerClub:
+ *  - prices: every domain extension and Titan plan with its cost; customer prices follow from the profit
+ *    rules in Pricing settings; new ones are added (on sale if "Sell new … automatically" is ticked)
+ *  - domains: status, expiry, nameservers, lock and privacy for every domain we manage
+ *  - balance: refreshed hourly, staff warned when it drops below the alert level
+ */
+const HOUR = 3_600_000;
+const iso = () => new Date().toISOString();
+const setStatus = (payload: Payload, data: Record<string, unknown>, req?: PayloadRequest) =>
+  payload.updateGlobal({ slug: 'supplier-settings', data, overrideAccess: true, req, context: { skipActions: true, skipAudit: true } });
+
+export async function testConnection(payload: Payload, req?: PayloadRequest): Promise<string> {
+  const supplier = await getRegistrar(payload, supplierLogger(payload), req);
+  const when = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+  if (!supplier) return `${when} — not configured: choose Demo or Live and enter the reseller ID and API key.`;
+  try {
+    const balance = await supplier.registrar.getBalance();
+    return `${when} — connected (${supplier.mode})${balance != null ? `, balance $${balance.toFixed(2)}` : ''}.`;
+  } catch (err) {
+    return `${when} — failed: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+// ---------- Prices ----------
+
+/** Work out which extension each ResellerClub product key belongs to. */
+async function mapProductKeys(payload: Payload, r: Registrar, costs: TldCosts[]) {
+  const map = new Map<string, string>(); // productKey → ".ext"
+  const { docs } = await payload.find({ collection: 'tlds', limit: 5000, depth: 0, overrideAccess: true });
+  for (const d of docs) if (d.supplierProductKey) map.set(d.supplierProductKey, d.extension);
+
+  // Candidates: our own extensions without a key, plus a guess from the key itself ("dotxyz" → .xyz)
+  const known = new Set(map.values());
+  const guesses = new Set<string>(docs.filter((d) => !d.supplierProductKey).map((d) => d.extension.slice(1)));
+  for (const c of costs) if (!map.has(c.productKey) && /^dot[a-z]{2,}$/.test(c.productKey)) guesses.add(c.productKey.slice(3));
+  for (const g of [...guesses]) if (known.has(`.${g}`) && docs.find((d) => d.extension === `.${g}`)?.supplierProductKey) guesses.delete(g);
+
+  // Ask the supplier: availability results carry the product key ("classkey") for each extension
+  const probe = `rgcheck${crypto.randomBytes(4).toString('hex')}`;
+  const list = [...guesses];
+  for (let i = 0; i < list.length; i += 25) {
+    const batch = list.slice(i, i + 25);
+    const tryNames = async (tlds: string[]) => {
+      try {
+        for (const a of await r.checkAvailability(tlds.map((t) => `${probe}.${t}`))) if (a.productKey) map.set(a.productKey, `.${a.domain.split('.').slice(1).join('.')}`);
+      } catch (err) {
+        if (tlds.length > 1 && err instanceof SupplierError && err.kind === 'fatal') for (const t of tlds) await tryNames([t]); // one unknown extension spoils the batch
+        else if (!(err instanceof SupplierError && err.kind === 'fatal')) throw err;
+      }
+    };
+    await tryNames(batch);
+  }
+  return map;
+}
+
+export async function syncPrices(payload: Payload) {
+  const supplier = await getRegistrar(payload, supplierLogger(payload));
+  if (!supplier) return 'Skipped — supplier connection is off or not configured';
+  const r = supplier.registrar;
+  const settings = await pricingSettings(payload);
+  const now = iso();
+
+  // Domains
+  const costs = await r.getCostPrices();
+  const keys = await mapProductKeys(payload, r, costs);
+  let updated = 0, added = 0, unmapped = 0;
+  const seen = new Set<string>();
+  for (const c of costs) {
+    const extension = keys.get(c.productKey);
+    if (!extension) { unmapped++; continue; }
+    seen.add(extension);
+    const data = { costRegister: c.register ?? null, costRenew: c.renew ?? null, costTransfer: c.transfer ?? null, costRestore: c.restore ?? null, costSource: 'resellerclub' as const, costSyncedAt: now, supplierAvailable: true, supplierProductKey: c.productKey };
+    const { docs } = await payload.find({ collection: 'tlds', where: { extension: { equals: extension } }, limit: 1, depth: 0, overrideAccess: true });
+    if (docs[0]) {
+      // Extensions that were waiting for a price go on sale once priced, if new items are sold automatically
+      const enable = settings.autoEnableNew && docs[0].priceRegister == null && !docs[0].enabled && docs[0].costSource !== 'resellerclub' && c.register != null && c.renew != null;
+      await payload.update({ collection: 'tlds', id: docs[0].id, data: { ...data, ...(enable ? { enabled: true } : {}) }, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+      updated++;
+    } else {
+      const enable = settings.autoEnableNew && c.register != null && c.renew != null;
+      await payload.create({ collection: 'tlds', data: { extension, enabled: enable, priceMode: 'auto', ...data }, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+      added++;
+    }
+  }
+  // No longer offered by the supplier → stop selling
+  let withdrawn = 0;
+  if (seen.size) {
+    const { docs } = await payload.find({ collection: 'tlds', where: { and: [{ costSource: { equals: 'resellerclub' } }, { supplierAvailable: { equals: true } }] }, limit: 5000, depth: 0, overrideAccess: true });
+    for (const d of docs.filter((d) => !seen.has(d.extension))) {
+      await payload.update({ collection: 'tlds', id: d.id, data: { supplierAvailable: false, enabled: false }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+      withdrawn++;
+    }
+  }
+
+  // Titan email plans
+  let plansUpdated = 0, plansAdded = 0;
+  for (const p of await r.getEmailPlanCosts()) {
+    const data = { costMonthly: p.monthly ?? null, costYearly: p.yearly ?? null, costSyncedAt: now, providerPlanId: `${p.productKey}:${p.planId}` };
+    const { docs } = await payload.find({ collection: 'email-plans', where: { providerPlanId: { equals: data.providerPlanId } }, limit: 1, depth: 0, overrideAccess: true });
+    if (docs[0]) {
+      await payload.update({ collection: 'email-plans', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+      plansUpdated++;
+    } else {
+      const slug = `email-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${p.planId}`.slice(0, 60);
+      await payload.create({ collection: 'email-plans', data: { name: p.name, slug, enabled: settings.autoEnableNew && p.monthly != null, priceMode: 'auto', ...data }, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+      plansAdded++;
+    }
+  }
+  return `Domains: ${updated} updated, ${added} added, ${withdrawn} withdrawn${unmapped ? `, ${unmapped} not matched` : ''}. Email plans: ${plansUpdated} updated, ${plansAdded} added.`;
+}
+
+// ---------- Domains ----------
+
+export async function syncDomains(payload: Payload) {
+  const supplier = await getRegistrar(payload, supplierLogger(payload));
+  if (!supplier) return 0;
+  const { docs } = await payload.find({ collection: 'domains', where: { status: { not_equals: 'gone' } }, limit: 5000, depth: 0, overrideAccess: true });
+  let n = 0;
+  for (const d of docs) {
+    try {
+      const info = await supplier.registrar.findDomain(d.name);
+      const now = iso();
+      if (!info) {
+        await payload.update({ collection: 'domains', id: d.id, data: { status: 'gone', lastSyncedAt: now }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+        continue;
+      }
+      const status = info.status === 'active' ? 'active' : info.status === 'pending_transfer' ? 'pending_transfer' : info.status === 'expired' ? 'expired' : info.status === 'suspended' ? 'suspended' : info.status === 'deleted' ? 'gone' : d.status;
+      await payload.update({ collection: 'domains', id: d.id, data: { status, expiresAt: info.expiresAt ?? d.expiresAt, nameservers: info.nameservers.map((host) => ({ host })), locked: info.locked, privacy: info.privacy, supplierStatus: info.supplierStatus, lastSyncedAt: now }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+      if (d.service && info.expiresAt) await payload.update({ collection: 'services', id: d.service as number, data: { currentPeriodEnd: info.expiresAt }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+      n++;
+    } catch (err) {
+      payload.logger.warn({ err, domain: d.name }, 'domain sync failed');
+    }
+  }
+  return n;
+}
+
+export async function refreshBalance(payload: Payload) {
+  const supplier = await getRegistrar(payload, supplierLogger(payload));
+  if (!supplier) return null;
+  const balance = await supplier.registrar.getBalance().catch(() => null);
+  const s = await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true });
+  await setStatus(payload, { balance, balanceCheckedAt: iso() });
+  if (balance != null && s.lowBalanceAlert != null && balance < s.lowBalanceAlert && (s.balance == null || s.balance >= s.lowBalanceAlert)) {
+    await notifyStaff(payload, 'ResellerClub balance is low', `The ResellerClub balance is $${balance.toFixed(2)}, below your alert level of $${s.lowBalanceAlert}. Add funds so orders don't wait.`);
+  }
+  return balance;
+}
+
+// ---------- The worker's minute-by-minute job ----------
+
+let running = false;
+export async function tick(payload: Payload) {
+  if (running) return; // one tick at a time in this server
+  running = true;
+  try {
+    await processDueItems(payload);
+    const s = await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true });
+    if (s.mode === 'off' || !s.mode) return;
+    const age = (d?: string | null) => (d ? Date.now() - new Date(d).getTime() : Infinity);
+
+    if (s.syncRequestedAt || age(s.lastSyncAt) > 24 * HOUR) {
+      const started = iso();
+      let summary: string;
+      try { summary = await syncPrices(payload); } catch (err) { summary = `Failed: ${err instanceof Error ? err.message : String(err)}`; }
+      await setStatus(payload, { lastSync: `${new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC — ${summary}`, lastSyncAt: started, syncRequestedAt: null });
+    }
+    if (age(s.lastDomainSyncAt) > 24 * HOUR) {
+      await syncDomains(payload);
+      await setStatus(payload, { lastDomainSyncAt: iso() });
+    }
+    if (age(s.balanceCheckedAt) > HOUR) await refreshBalance(payload);
+  } catch (err) {
+    payload.logger.error({ err }, 'supplier worker tick failed');
+  } finally {
+    running = false;
+  }
+}

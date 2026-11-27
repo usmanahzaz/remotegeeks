@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { Notice } from '@/components/panel/forms';
 import { StatusPill } from '@/components/panel/StatusPill';
+import { PRODUCT_LABEL } from '@/components/panel/ui';
 import { openBillingPortal } from '@/lib/billing/actions';
 import { formatMoney, isStripeConfigured, toCents } from '@/lib/billing/stripe';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
@@ -66,14 +67,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ) : (
           <div className={s.rows}>
             {services.map((svc) => {
-              const plan = svc.plan as Plan;
-              const price = svc.interval === 'year' && plan.yearlyPrice ? `${formatMoney(toCents(plan.yearlyPrice))}/yr` : `${formatMoney(toCents(plan.monthlyPrice))}/mo`;
+              const plan = (svc.plan && typeof svc.plan === 'object' ? svc.plan : null) as Plan | null;
+              const price = !plan ? null : svc.interval === 'year' && plan.yearlyPrice ? `${formatMoney(toCents(plan.yearlyPrice))}/yr` : `${formatMoney(toCents(plan.monthlyPrice))}/mo`;
               const live = svc.status !== 'cancelled' && !!svc.stripeSubscriptionId;
               return (
                 <div key={svc.id} className={s.row}>
                   <span className={s.rowMain}>
                     <span className={s.rowTitle}>{svc.label}</span>
-                    <span className={s.rowSub}>{svc.product === 'web' ? 'Web Hosting' : 'Cloud Hosting'} · {plan.name} · {price}</span>
+                    <span className={s.rowSub}>{[PRODUCT_LABEL[svc.product] ?? svc.product, plan?.name, price].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className={s.rowSub} style={{ minWidth: 150 }}>
                     {svc.status === 'cancelled' ? 'Ended' : svc.cancelAtPeriodEnd ? `Ends ${date(svc.currentPeriodEnd)}` : `Renews ${date(svc.currentPeriodEnd)}`}

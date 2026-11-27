@@ -1,0 +1,80 @@
+import type { CollectionConfig } from 'payload';
+import { anyStaff, isCustomerUser, nobody, staff } from '../access';
+import { auditHooks } from '../audit';
+import { customerOrgIds } from './Organisations';
+
+export const ITEM_STATUSES = [
+  { label: 'Awaiting payment', value: 'awaiting_payment' },
+  { label: 'Paid — queued', value: 'paid' },
+  { label: 'Setting up', value: 'provisioning' },
+  { label: 'Waiting for supplier funds', value: 'waiting_funds' },
+  { label: 'Waiting for supplier access', value: 'waiting_supplier' },
+  { label: 'Waiting for the customer / registry', value: 'waiting_customer' },
+  { label: 'Completed', value: 'completed' },
+  { label: 'Failed', value: 'failed' },
+  { label: 'Cancelled', value: 'cancelled' },
+  { label: 'Refunded', value: 'refunded' },
+] as const;
+
+export const ITEM_KINDS = [
+  { label: 'Register domain', value: 'domain_register' },
+  { label: 'Transfer domain', value: 'domain_transfer' },
+  { label: 'Renew domain', value: 'domain_renew' },
+  { label: 'New Premium Email', value: 'email_new' },
+] as const;
+
+/**
+ * One thing to buy from the supplier. The order engine moves it through ITEM_STATUSES; staff can set a
+ * failed item back to "Paid — queued" to retry it. `lockedUntil` stops two workers handling it at once.
+ */
+export const OrderItems: CollectionConfig = {
+  slug: 'order-items',
+  labels: { singular: 'Order item', plural: 'Order items' },
+  admin: { group: 'Orders', useAsTitle: 'label', defaultColumns: ['label', 'kind', 'status', 'attempts', 'lastError', 'nextAttemptAt'] },
+  defaultSort: '-createdAt',
+  access: {
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    create: staff('admin', 'billing'),
+    update: staff('admin', 'billing', 'support'),
+    delete: nobody,
+  },
+  hooks: auditHooks('order-items'),
+  fields: [
+    { type: 'row', fields: [
+      { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
+      { name: 'organisation', type: 'relationship', relationTo: 'organisations', required: true, index: true },
+    ] },
+    { type: 'row', fields: [
+      { name: 'kind', type: 'select', required: true, options: ITEM_KINDS.map((k) => ({ ...k })) },
+      { name: 'label', type: 'text', required: true, admin: { description: 'The domain, e.g. example.com' } },
+    ] },
+    { type: 'row', fields: [
+      { name: 'years', type: 'number', min: 1, max: 10, defaultValue: 1 },
+      { name: 'quantity', type: 'number', min: 1, defaultValue: 1, admin: { description: 'Mailboxes, for email' } },
+      { name: 'amount', type: 'number', required: true, min: 0, admin: { step: 0.01, description: 'What the customer paid for this item (USD)' } },
+    ] },
+    { type: 'row', fields: [
+      { name: 'status', type: 'select', required: true, defaultValue: 'awaiting_payment', index: true, options: ITEM_STATUSES.map((s) => ({ ...s })) },
+      { name: 'attempts', type: 'number', defaultValue: 0, admin: { readOnly: true } },
+      { name: 'nextAttemptAt', type: 'date', index: true, admin: { date: { pickerAppearance: 'dayAndTime' }, description: 'Clear it to retry now' } },
+    ] },
+    { name: 'lastError', type: 'textarea', admin: { readOnly: true } },
+    { name: 'statusNote', type: 'text', admin: { description: 'Shown to the customer while it is in progress' } },
+    {
+      name: 'details',
+      type: 'json',
+      access: { read: ({ req }) => !isCustomerUser(req.user) },
+      admin: { description: 'Nameservers, privacy, registrant contact, plan. The transfer code is stored encrypted.' },
+    },
+    { type: 'row', fields: [
+      { name: 'supplierOrderId', type: 'text', index: true, admin: { readOnly: true } },
+      { name: 'supplierStatus', type: 'text', admin: { readOnly: true } },
+    ] },
+    { type: 'row', fields: [
+      { name: 'service', type: 'relationship', relationTo: 'services', admin: { readOnly: true } },
+      { name: 'domain', type: 'relationship', relationTo: 'domains', admin: { readOnly: true } },
+    ] },
+    { name: 'lockedUntil', type: 'date', admin: { hidden: true } },
+    { name: 'completedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+  ],
+};

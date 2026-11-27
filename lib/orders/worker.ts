@@ -1,0 +1,15 @@
+import { getPayload } from 'payload';
+import config from '@payload-config';
+import { tick } from './sync';
+
+/** Background worker: every minute, process due orders and run supplier syncs. Started from instrumentation.ts. */
+export function startWorker() {
+  const g = globalThis as { __rgWorker?: NodeJS.Timeout };
+  if (g.__rgWorker) return; // dev hot-reload / double registration
+  const run = async () => {
+    try { await tick(await getPayload({ config })); } catch (err) { console.error('[worker] tick failed', err); }
+  };
+  g.__rgWorker = setInterval(run, 60_000);
+  setTimeout(run, 15_000); // first run shortly after start-up
+  console.log('[worker] order and supplier worker started');
+}

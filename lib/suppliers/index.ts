@@ -1,0 +1,40 @@
+import type { Payload, PayloadRequest } from 'payload';
+import { decrypt, isEncrypted } from '../crypto';
+import { MockRegistrar } from './mock';
+import { ResellerClubRegistrar } from './resellerclub/registrar';
+import type { Registrar, SupplierLogger } from './types';
+
+export type SupplierMode = 'off' | 'test' | 'live' | 'mock';
+
+/** The registrar to use right now, or null when ordering from the supplier is switched off / not configured. */
+export async function getRegistrar(payload: Payload, log?: SupplierLogger, req?: PayloadRequest): Promise<{ registrar: Registrar; mode: SupplierMode } | null> {
+  const s = (await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true, req })) as { mode?: SupplierMode; resellerId?: string | null; apiKeyEncrypted?: string | null };
+  const mode = s.mode ?? 'off';
+  if (mode === 'mock') return process.env.ALLOW_MOCK_SUPPLIER === 'true' ? { registrar: new MockRegistrar(), mode } : null;
+  if (mode === 'test' || mode === 'live') {
+    if (!s.resellerId || !s.apiKeyEncrypted || !isEncrypted(s.apiKeyEncrypted)) return null;
+    return { registrar: new ResellerClubRegistrar({ resellerId: s.resellerId, apiKey: decrypt(s.apiKeyEncrypted), test: mode === 'test' }, log), mode };
+  }
+  return null;
+}
+
+/** Writes each supplier request to the supplier log (secrets were already removed by the client). */
+export const supplierLogger =
+  (payload: Payload, orderItem?: number | string): SupplierLogger =>
+  async (e) => {
+    try {
+      await payload.create({
+        collection: 'supplier-transactions',
+        overrideAccess: true,
+        data: { provider: 'resellerclub', action: e.action, ok: e.ok, error: e.error, durationMs: e.durationMs, request: e.request, response: truncate(e.response), orderItem: orderItem ? Number(orderItem) : undefined },
+      });
+    } catch (err) {
+      payload.logger.error({ err }, 'supplier log write failed');
+    }
+  };
+
+/** Keep the log readable: big responses (price lists) are cut down. */
+function truncate(v: unknown): Record<string, unknown> | unknown[] | string | number | boolean | null {
+  const s = JSON.stringify(v ?? null);
+  return s.length > 20_000 ? { truncated: true, preview: s.slice(0, 20_000) } : ((v ?? null) as Record<string, unknown> | null);
+}

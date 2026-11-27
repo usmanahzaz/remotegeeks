@@ -26,7 +26,7 @@ export const EmailPlans: CollectionConfig = {
         if (operation === 'read') req.context.minMarginPercent = (await pricingSettings(req.payload, req)).minMarginPercent;
       },
     ],
-    beforeChange: [autoPriceHook(EMAIL_KINDS, EMAIL_KINDS.slice(0, 1), 'this plan')],
+    beforeChange: [autoPriceHook('email-plans', EMAIL_KINDS, EMAIL_KINDS.slice(0, 1), 'this plan')],
     afterChange: [...auditHooks('email-plans').afterChange, priceHistoryHook('email-plans', EMAIL_KINDS, 'name')],
     afterDelete: auditHooks('email-plans').afterDelete,
   },

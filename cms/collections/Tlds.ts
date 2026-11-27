@@ -42,7 +42,7 @@ export const Tlds: CollectionConfig = {
         return data;
       },
     ],
-    beforeChange: [autoPriceHook(TLD_KINDS, REQUIRED, 'this extension')],
+    beforeChange: [autoPriceHook('tlds', TLD_KINDS, REQUIRED, 'this extension')],
     afterChange: [...auditHooks('tlds').afterChange, priceHistoryHook('tlds', TLD_KINDS, 'extension')],
     afterDelete: auditHooks('tlds').afterDelete,
   },
@@ -98,6 +98,7 @@ export const Tlds: CollectionConfig = {
       admin: { position: 'sidebar' },
       fields: [
         { name: 'costSource', type: 'select', defaultValue: 'manual', options: [{ label: 'Typed in', value: 'manual' }, { label: 'ResellerClub sync', value: 'resellerclub' }], admin: { readOnly: true } },
+        { name: 'supplierProductKey', type: 'text', label: 'ResellerClub product key', admin: { readOnly: true } },
         { name: 'costSyncedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
         { name: 'supplierAvailable', type: 'checkbox', defaultValue: true, admin: { readOnly: true, description: 'Unticked when the supplier stops offering it' } },
       ],

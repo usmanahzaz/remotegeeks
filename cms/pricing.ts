@@ -12,13 +12,17 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const costField = (k: PriceKind) => `cost${cap(k.key)}`;
 export const priceField = (k: PriceKind) => `price${cap(k.key)}`;
 
-export async function pricingSettings(payload: Payload, req?: PayloadRequest): Promise<PricingRule & { minMarginPercent: number }> {
-  const s = (await payload.findGlobal({ slug: 'pricing-settings', req, overrideAccess: true }).catch(() => null)) as Partial<PricingRule & { minMarginPercent: number }> | null;
+export type Catalogue = 'tlds' | 'email-plans';
+type Settings = { markupPercent?: number; minMarkup?: number; emailMarkupPercent?: number; emailMinMarkup?: number; rounding?: PricingRule['rounding']; minMarginPercent?: number; autoEnableNew?: boolean };
+
+export async function pricingSettings(payload: Payload, req?: PayloadRequest) {
+  const s = (await payload.findGlobal({ slug: 'pricing-settings', req, overrideAccess: true }).catch(() => null)) as Settings | null;
+  const rounding = s?.rounding ?? DEFAULT_RULE.rounding;
   return {
-    markupPercent: s?.markupPercent ?? DEFAULT_RULE.markupPercent,
-    minMarkup: s?.minMarkup ?? DEFAULT_RULE.minMarkup,
-    rounding: s?.rounding ?? DEFAULT_RULE.rounding,
+    domain: { markupPercent: s?.markupPercent ?? DEFAULT_RULE.markupPercent, minMarkup: s?.minMarkup ?? DEFAULT_RULE.minMarkup, rounding } as PricingRule,
+    email: { markupPercent: s?.emailMarkupPercent ?? 50, minMarkup: s?.emailMinMarkup ?? 0.5, rounding } as PricingRule,
     minMarginPercent: s?.minMarginPercent ?? DEFAULT_MIN_MARGIN_PERCENT,
+    autoEnableNew: s?.autoEnableNew ?? true,
   };
 }
 
@@ -73,13 +77,16 @@ export function pricingFields(kinds: PriceKind[], unit: string): Field[] {
 
 /** Auto mode: fill prices from costs. Also refuses to enable an item that has no price yet. */
 export const autoPriceHook =
-  (kinds: PriceKind[], required: PriceKind[], label: string): CollectionBeforeChangeHook =>
+  (catalogue: Catalogue, kinds: PriceKind[], required: PriceKind[], label: string): CollectionBeforeChangeHook =>
   async ({ data, originalDoc, req }) => {
     const merged = { ...originalDoc, ...data } as Record<string, unknown>;
     if (merged.priceMode !== 'manual') {
-      const rule = await pricingSettings(req.payload, req);
+      const settings = await pricingSettings(req.payload, req);
+      const rule = catalogue === 'tlds' ? settings.domain : settings.email;
       for (const k of kinds) {
-        const p = priceFromCost(merged[costField(k)] as number | null, rule);
+        // Minimum profit is per month for email; a yearly price gets 12× the minimum
+        const r = k.key === 'yearly' ? { ...rule, minMarkup: rule.minMarkup * 12 } : rule;
+        const p = priceFromCost(merged[costField(k)] as number | null, r);
         if (p != null) data[priceField(k)] = p;
       }
     }

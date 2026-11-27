@@ -72,12 +72,16 @@ export interface Config {
     organisations: Organisation;
     memberships: Membership;
     services: Service;
+    domains: Domain;
+    orders: Order;
+    'order-items': OrderItem;
     plans: Plan;
     invoices: Invoice;
     'stripe-events': StripeEvent;
     tlds: Tld;
     'email-plans': EmailPlan;
     'price-history': PriceHistory;
+    'supplier-transactions': SupplierTransaction;
     'contact-submissions': ContactSubmission;
     'early-access': EarlyAccess;
     media: Media;
@@ -95,18 +99,25 @@ export interface Config {
     organisations: {
       members: 'memberships';
     };
+    orders: {
+      items: 'order-items';
+    };
   };
   collectionsSelect: {
     customers: CustomersSelect<false> | CustomersSelect<true>;
     organisations: OrganisationsSelect<false> | OrganisationsSelect<true>;
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
     services: ServicesSelect<false> | ServicesSelect<true>;
+    domains: DomainsSelect<false> | DomainsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     'stripe-events': StripeEventsSelect<false> | StripeEventsSelect<true>;
     tlds: TldsSelect<false> | TldsSelect<true>;
     'email-plans': EmailPlansSelect<false> | EmailPlansSelect<true>;
     'price-history': PriceHistorySelect<false> | PriceHistorySelect<true>;
+    'supplier-transactions': SupplierTransactionsSelect<false> | SupplierTransactionsSelect<true>;
     'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
     'early-access': EarlyAccessSelect<false> | EarlyAccessSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -123,6 +134,7 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     'pricing-settings': PricingSetting;
+    'supplier-settings': SupplierSetting;
     'site-settings': SiteSetting;
     home: Home;
     'web-hosting': WebHosting;
@@ -135,6 +147,7 @@ export interface Config {
   };
   globalsSelect: {
     'pricing-settings': PricingSettingsSelect<false> | PricingSettingsSelect<true>;
+    'supplier-settings': SupplierSettingsSelect<false> | SupplierSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
     'web-hosting': WebHostingSelect<false> | WebHostingSelect<true>;
@@ -261,6 +274,13 @@ export interface Organisation {
   };
   taxId?: string | null;
   stripeCustomerId?: string | null;
+  /**
+   * Created automatically with the first order.
+   */
+  supplier?: {
+    customerId?: string | null;
+    contactId?: string | null;
+  };
   staffNotes?: string | null;
   members?: {
     docs?: (number | Membership)[];
@@ -281,7 +301,10 @@ export interface Service {
    */
   label: string;
   organisation: number | Organisation;
-  plan: number | Plan;
+  /**
+   * Hosting plans only; domains and email have none
+   */
+  plan?: (number | null) | Plan;
   product: 'domain' | 'email' | 'web' | 'cloud';
   status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
   interval?: ('month' | 'year') | null;
@@ -353,6 +376,129 @@ export interface Plan {
   stripeYearlyPriceId?: string | null;
   stripeSyncedAt?: string | null;
   stripeSyncError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "domains".
+ */
+export interface Domain {
+  id: number;
+  name: string;
+  organisation: number | Organisation;
+  status: 'pending' | 'pending_transfer' | 'active' | 'expired' | 'suspended' | 'gone';
+  expiresAt?: string | null;
+  autoRenew?: boolean | null;
+  nameservers?:
+    | {
+        host: string;
+        id?: string | null;
+      }[]
+    | null;
+  locked?: boolean | null;
+  privacy?: boolean | null;
+  dnsMode?: ('supplier' | 'cloudflare' | 'custom') | null;
+  service?: (number | null) | Service;
+  supplier?: ('resellerclub' | 'mock') | null;
+  supplierOrderId?: string | null;
+  supplierStatus?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  /**
+   * Shown to the customer, e.g. RG-7K2M9Q
+   */
+  reference: string;
+  organisation: number | Organisation;
+  customer?: (number | null) | Customer;
+  status: 'awaiting_payment' | 'processing' | 'completed' | 'attention' | 'cancelled' | 'refunded';
+  /**
+   * USD
+   */
+  total: number;
+  currency?: string | null;
+  paidAt?: string | null;
+  completedAt?: string | null;
+  items?: {
+    docs?: (number | OrderItem)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  stripeCheckoutSessionId?: string | null;
+  stripePaymentIntentId?: string | null;
+  staffNotes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-items".
+ */
+export interface OrderItem {
+  id: number;
+  order: number | Order;
+  organisation: number | Organisation;
+  kind: 'domain_register' | 'domain_transfer' | 'domain_renew' | 'email_new';
+  /**
+   * The domain, e.g. example.com
+   */
+  label: string;
+  years?: number | null;
+  /**
+   * Mailboxes, for email
+   */
+  quantity?: number | null;
+  /**
+   * What the customer paid for this item (USD)
+   */
+  amount: number;
+  status:
+    | 'awaiting_payment'
+    | 'paid'
+    | 'provisioning'
+    | 'waiting_funds'
+    | 'waiting_supplier'
+    | 'waiting_customer'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+    | 'refunded';
+  attempts?: number | null;
+  /**
+   * Clear it to retry now
+   */
+  nextAttemptAt?: string | null;
+  lastError?: string | null;
+  /**
+   * Shown to the customer while it is in progress
+   */
+  statusNote?: string | null;
+  /**
+   * Nameservers, privacy, registrant contact, plan. The transfer code is stored encrypted.
+   */
+  details?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  supplierOrderId?: string | null;
+  supplierStatus?: string | null;
+  service?: (number | null) | Service;
+  domain?: (number | null) | Domain;
+  lockedUntil?: string | null;
+  completedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -492,6 +638,7 @@ export interface Tld {
   minYears?: number | null;
   maxYears?: number | null;
   costSource?: ('manual' | 'resellerclub') | null;
+  supplierProductKey?: string | null;
   costSyncedAt?: string | null;
   /**
    * Unticked when the supplier stops offering it
@@ -592,6 +739,39 @@ export interface PriceHistory {
   newValue?: number | null;
   source: 'staff' | 'rule' | 'supplier' | 'system';
   changedBy?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "supplier-transactions".
+ */
+export interface SupplierTransaction {
+  id: number;
+  provider: string;
+  action: string;
+  ok?: boolean | null;
+  durationMs?: number | null;
+  error?: string | null;
+  orderItem?: (number | null) | OrderItem;
+  request?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  response?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -753,6 +933,18 @@ export interface PayloadLockedDocument {
         value: number | Service;
       } | null)
     | ({
+        relationTo: 'domains';
+        value: number | Domain;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'order-items';
+        value: number | OrderItem;
+      } | null)
+    | ({
         relationTo: 'plans';
         value: number | Plan;
       } | null)
@@ -775,6 +967,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'price-history';
         value: number | PriceHistory;
+      } | null)
+    | ({
+        relationTo: 'supplier-transactions';
+        value: number | SupplierTransaction;
       } | null)
     | ({
         relationTo: 'contact-submissions';
@@ -894,6 +1090,12 @@ export interface OrganisationsSelect<T extends boolean = true> {
       };
   taxId?: T;
   stripeCustomerId?: T;
+  supplier?:
+    | T
+    | {
+        customerId?: T;
+        contactId?: T;
+      };
   staffNotes?: T;
   members?: T;
   updatedAt?: T;
@@ -928,6 +1130,80 @@ export interface ServicesSelect<T extends boolean = true> {
   stripeSubscriptionId?: T;
   stripeCheckoutSessionId?: T;
   staffNotes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "domains_select".
+ */
+export interface DomainsSelect<T extends boolean = true> {
+  name?: T;
+  organisation?: T;
+  status?: T;
+  expiresAt?: T;
+  autoRenew?: T;
+  nameservers?:
+    | T
+    | {
+        host?: T;
+        id?: T;
+      };
+  locked?: T;
+  privacy?: T;
+  dnsMode?: T;
+  service?: T;
+  supplier?: T;
+  supplierOrderId?: T;
+  supplierStatus?: T;
+  lastSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  reference?: T;
+  organisation?: T;
+  customer?: T;
+  status?: T;
+  total?: T;
+  currency?: T;
+  paidAt?: T;
+  completedAt?: T;
+  items?: T;
+  stripeCheckoutSessionId?: T;
+  stripePaymentIntentId?: T;
+  staffNotes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-items_select".
+ */
+export interface OrderItemsSelect<T extends boolean = true> {
+  order?: T;
+  organisation?: T;
+  kind?: T;
+  label?: T;
+  years?: T;
+  quantity?: T;
+  amount?: T;
+  status?: T;
+  attempts?: T;
+  nextAttemptAt?: T;
+  lastError?: T;
+  statusNote?: T;
+  details?: T;
+  supplierOrderId?: T;
+  supplierStatus?: T;
+  service?: T;
+  domain?: T;
+  lockedUntil?: T;
+  completedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1031,6 +1307,7 @@ export interface TldsSelect<T extends boolean = true> {
   minYears?: T;
   maxYears?: T;
   costSource?: T;
+  supplierProductKey?: T;
   costSyncedAt?: T;
   supplierAvailable?: T;
   updatedAt?: T;
@@ -1080,6 +1357,22 @@ export interface PriceHistorySelect<T extends boolean = true> {
   newValue?: T;
   source?: T;
   changedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "supplier-transactions_select".
+ */
+export interface SupplierTransactionsSelect<T extends boolean = true> {
+  provider?: T;
+  action?: T;
+  ok?: T;
+  durationMs?: T;
+  error?: T;
+  orderItem?: T;
+  request?: T;
+  response?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1213,7 +1506,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * Auto prices = supplier cost + markup (at least the minimum markup), rounded up. Saving updates every auto-priced item.
+ * Customer price = ResellerClub cost + your profit (at least the minimum), rounded up. Saving updates every auto-priced item straight away.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pricing-settings".
@@ -1229,14 +1522,70 @@ export interface PricingSetting {
    */
   markupPercent: number;
   /**
-   * Never earn less than this per item
+   * Never earn less than this per year
    */
   minMarkup: number;
+  /**
+   * Added on top of the supplier cost per mailbox
+   */
+  emailMarkupPercent: number;
+  /**
+   * Per mailbox per month (12× for yearly)
+   */
+  emailMinMarkup: number;
+  /**
+   * When the ResellerClub sync finds an extension or Titan plan we don’t have yet, add it already priced and on sale. Untick to review new ones first.
+   */
+  autoEnableNew?: boolean | null;
   rounding: 'cents99' | 'whole' | 'none';
   /**
    * Items under this margin are marked LOW in the price lists
    */
   minMarginPercent: number;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Domains and Titan email are bought from ResellerClub through its API. Our server’s IP address must be on ResellerClub’s API whitelist.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "supplier-settings".
+ */
+export interface SupplierSetting {
+  id: number;
+  /**
+   * Mock only works where ALLOW_MOCK_SUPPLIER=true (local and staging). Live and Demo need the reseller ID and API key.
+   */
+  mode: 'off' | 'test' | 'live' | 'mock';
+  /**
+   * ResellerClub → Settings → Personal Information (or API)
+   */
+  resellerId?: string | null;
+  /**
+   * Paste to set or replace the key. It is encrypted on save and never shown again.
+   */
+  newApiKey?: string | null;
+  apiKeyLast4?: string | null;
+  apiKeyEncrypted?: string | null;
+  /**
+   * Used when a customer doesn’t choose their own. Leave empty to use ResellerClub’s defaults.
+   */
+  defaultNameservers?:
+    | {
+        host: string;
+        id?: string | null;
+      }[]
+    | null;
+  lowBalanceAlert?: number | null;
+  runTest?: boolean | null;
+  runSync?: boolean | null;
+  lastTest?: string | null;
+  balance?: number | null;
+  balanceCheckedAt?: string | null;
+  lastSync?: string | null;
+  syncRequestedAt?: string | null;
+  lastSyncAt?: string | null;
+  lastDomainSyncAt?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2740,8 +3089,41 @@ export interface PricingSettingsSelect<T extends boolean = true> {
   currency?: T;
   markupPercent?: T;
   minMarkup?: T;
+  emailMarkupPercent?: T;
+  emailMinMarkup?: T;
+  autoEnableNew?: T;
   rounding?: T;
   minMarginPercent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "supplier-settings_select".
+ */
+export interface SupplierSettingsSelect<T extends boolean = true> {
+  mode?: T;
+  resellerId?: T;
+  newApiKey?: T;
+  apiKeyLast4?: T;
+  apiKeyEncrypted?: T;
+  defaultNameservers?:
+    | T
+    | {
+        host?: T;
+        id?: T;
+      };
+  lowBalanceAlert?: T;
+  runTest?: T;
+  runSync?: T;
+  lastTest?: T;
+  balance?: T;
+  balanceCheckedAt?: T;
+  lastSync?: T;
+  syncRequestedAt?: T;
+  lastSyncAt?: T;
+  lastDomainSyncAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -1,0 +1,202 @@
+import crypto from 'crypto';
+import { RcClient, type RcConfig } from './client';
+import { SupplierError, type Availability, type EmailPlanCost, type Contact, type DomainInfo, type OrderResult, type Registrar, type SupplierLogger, type TldCosts } from '../types';
+
+/**
+ * Domains through ResellerClub's HTTP API. Response fields follow ResellerClub's documented examples;
+ * parsing is defensive and must be confirmed against the demo account before going live.
+ * We bill customers ourselves, so orders use invoice-option=NoInvoice (debits our prepaid balance).
+ */
+const split = (domain: string) => {
+  const i = domain.indexOf('.');
+  return { name: domain.slice(0, i), tld: domain.slice(i + 1) };
+};
+const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
+const epochToIso = (v: unknown) => (num(v) ? new Date(Number(v) * 1000).toISOString() : null);
+
+function orderResult(r: Record<string, unknown>): OrderResult {
+  const actionStatus = String(r.actionstatus ?? r.status ?? '');
+  if (!r.entityid && String(r.status).toLowerCase() !== 'success') throw new SupplierError('fatal', String(r.actionstatusdesc ?? r.message ?? 'Order was not accepted'));
+  return {
+    orderId: String(r.entityid ?? ''),
+    complete: actionStatus.toLowerCase() === 'success',
+    supplierStatus: actionStatus || 'unknown',
+    description: r.actionstatusdesc ? String(r.actionstatusdesc) : undefined,
+  };
+}
+
+export class ResellerClubRegistrar implements Registrar {
+  readonly name = 'resellerclub' as const;
+  private rc: RcClient;
+  constructor(cfg: RcConfig, log?: SupplierLogger) {
+    this.rc = new RcClient(cfg, log);
+  }
+
+  async checkAvailability(domains: string[]): Promise<Availability[]> {
+    // One call per name, all requested extensions at once: available.json?domain-name=x&tlds=com&tlds=net
+    const byName = new Map<string, string[]>();
+    for (const d of domains) {
+      const { name, tld } = split(d.toLowerCase());
+      byName.set(name, [...(byName.get(name) ?? []), tld]);
+    }
+    const out: Availability[] = [];
+    for (const [name, tlds] of byName) {
+      const r = await this.rc.call<Record<string, { status?: string; classkey?: string }>>('GET', 'domains/available.json', { 'domain-name': name, tlds }, 'domains.available');
+      for (const tld of tlds) {
+        const domain = `${name}.${tld}`;
+        const hit = r?.[domain];
+        const s = String(hit?.status ?? '').toLowerCase();
+        out.push({ domain, status: s === 'available' ? 'available' : s.startsWith('regthrough') ? 'taken' : 'unknown', productKey: hit?.classkey });
+      }
+    }
+    return out;
+  }
+
+  private contactParams(c: Contact) {
+    return {
+      name: c.name, company: c.company || 'N/A', email: c.email, 'address-line-1': c.address1, city: c.city,
+      state: c.state || c.city, country: c.country.toUpperCase(), zipcode: c.zipcode, 'phone-cc': c.phoneCc.replace(/\D/g, ''), phone: c.phone.replace(/\D/g, ''),
+    };
+  }
+
+  async ensureCustomer(input: { reference: string; email: string; name: string; company?: string; contact: Contact }): Promise<string> {
+    try {
+      const found = await this.rc.call<Record<string, unknown>>('GET', 'customers/details.json', { username: input.email }, 'customers.details');
+      if (found?.customerid) return String(found.customerid);
+    } catch (err) {
+      if (!(err instanceof SupplierError) || err.kind !== 'fatal') throw err; // "not found" comes back as an error
+    }
+    const c = this.contactParams(input.contact);
+    const id = await this.rc.call<number | string>('POST', 'customers/signup.json', {
+      username: input.email,
+      passwd: `${crypto.randomBytes(12).toString('base64url')}A9!`, // customers never sign in to ResellerClub; not stored
+      name: input.name, company: input.company || c.company, 'address-line-1': c['address-line-1'], city: c.city, state: c.state,
+      country: c.country, zipcode: c.zipcode, 'phone-cc': c['phone-cc'], phone: c.phone, 'lang-pref': 'en',
+    }, 'customers.signup');
+    return String(id);
+  }
+
+  async createContact(customerId: string, contact: Contact): Promise<string> {
+    const id = await this.rc.call<number | string>('POST', 'contacts/add.json', { ...this.contactParams(contact), 'customer-id': customerId, type: 'Contact' }, 'contacts.add');
+    return String(id);
+  }
+
+  async register(i: { domain: string; years: number; customerId: string; contactId: string; nameservers: string[]; privacy: boolean }) {
+    const r = await this.rc.call<Record<string, unknown>>('POST', 'domains/register.json', {
+      'domain-name': i.domain, years: i.years, ns: i.nameservers, 'customer-id': i.customerId,
+      'reg-contact-id': i.contactId, 'admin-contact-id': i.contactId, 'tech-contact-id': i.contactId, 'billing-contact-id': i.contactId,
+      'invoice-option': 'NoInvoice', 'protect-privacy': i.privacy, 'purchase-privacy': i.privacy,
+    }, 'domains.register');
+    return orderResult(r);
+  }
+
+  async transfer(i: { domain: string; authCode: string; customerId: string; contactId: string; privacy: boolean }) {
+    const r = await this.rc.call<Record<string, unknown>>('POST', 'domains/transfer.json', {
+      'domain-name': i.domain, 'auth-code': i.authCode, 'customer-id': i.customerId,
+      'reg-contact-id': i.contactId, 'admin-contact-id': i.contactId, 'tech-contact-id': i.contactId, 'billing-contact-id': i.contactId,
+      'invoice-option': 'NoInvoice', 'protect-privacy': i.privacy, 'purchase-privacy': i.privacy,
+    }, 'domains.transfer');
+    return orderResult(r);
+  }
+
+  async renew(i: { orderId: string; years: number; currentExpiry: string }) {
+    const r = await this.rc.call<Record<string, unknown>>('POST', 'domains/renew.json', {
+      'order-id': i.orderId, years: i.years, 'exp-date': Math.floor(new Date(i.currentExpiry).getTime() / 1000), 'invoice-option': 'NoInvoice',
+    }, 'domains.renew');
+    return orderResult(r);
+  }
+
+  async findDomain(domain: string): Promise<DomainInfo | null> {
+    let d: Record<string, unknown>;
+    try {
+      d = await this.rc.call<Record<string, unknown>>('GET', 'domains/details-by-name.json', { 'domain-name': domain, options: 'All' }, 'domains.details');
+    } catch (err) {
+      if (err instanceof SupplierError && err.kind === 'fatal') return null; // not in our account
+      throw err;
+    }
+    if (!d?.orderid) return null;
+    const current = String(d.currentstatus ?? '').toLowerCase();
+    const flags = (Array.isArray(d.orderstatus) ? d.orderstatus : []).map((x) => String(x).toLowerCase());
+    const ns = Object.keys(d).filter((k) => /^ns\d+$/.test(k)).sort().map((k) => String(d[k])).filter(Boolean);
+    return {
+      orderId: String(d.orderid),
+      domain: String(d.domainname ?? domain),
+      status: current === 'active' ? 'active' : current.includes('transfer') || current === 'pendingtransfer' ? 'pending_transfer' : current === 'expired' ? 'expired' : current === 'suspended' ? 'suspended' : current === 'deleted' ? 'deleted' : 'other',
+      supplierStatus: String(d.currentstatus ?? ''),
+      expiresAt: epochToIso(d.endtime),
+      nameservers: ns,
+      locked: flags.includes('transferlock'),
+      privacy: String(d.isprivacyprotected ?? 'false') === 'true',
+      customerId: d.customerid ? String(d.customerid) : undefined,
+    };
+  }
+
+  async setNameservers(orderId: string, nameservers: string[]) {
+    await this.rc.call('POST', 'domains/modify-ns.json', { 'order-id': orderId, ns: nameservers }, 'domains.modify-ns');
+  }
+
+  async setLock(orderId: string, locked: boolean) {
+    await this.rc.call('POST', locked ? 'domains/enable-theft-protection.json' : 'domains/disable-theft-protection.json', { 'order-id': orderId }, 'domains.lock');
+  }
+
+  async setPrivacy(orderId: string, enabled: boolean) {
+    await this.rc.call('POST', 'domains/modify-privacy-protection.json', { 'order-id': orderId, 'protect-privacy': enabled, reason: 'Customer request' }, 'domains.privacy');
+  }
+
+  async getAuthCode(orderId: string) {
+    const d = await this.rc.call<Record<string, unknown>>('GET', 'domains/details.json', { 'order-id': orderId, options: 'OrderDetails' }, 'domains.auth-code');
+    return d?.domsecret ? String(d.domsecret) : null;
+  }
+
+  async getBalance() {
+    const r = await this.rc.call<Record<string, unknown>>('GET', 'billing/reseller-balance.json', {}, 'billing.balance');
+    return num(r?.availabletocredit ?? r?.sellingcurrencybalance ?? r?.availablebalance) ?? null;
+  }
+
+  async getCostPrices(): Promise<TldCosts[]> {
+    const r = await this.rc.call<Record<string, Record<string, Record<string, string | number>>>>('GET', 'products/reseller-cost-price.json', {}, 'products.cost-price');
+    const out: TldCosts[] = [];
+    for (const [productKey, actions] of Object.entries(r ?? {})) {
+      if (!actions || typeof actions !== 'object' || !('addnewdomain' in actions)) continue; // domains only
+      out.push({ productKey, register: num(actions.addnewdomain?.['1']), renew: num(actions.renewdomain?.['1']), transfer: num(actions.addtransferdomain?.['1']), restore: num(actions.restoredomain?.['1']) });
+    }
+    return out;
+  }
+
+  /**
+   * Titan plans: names from plan-details.json, costs from reseller-cost-price.json under the Titan product keys.
+   * Costs are read as "per mailbox per month" for the 1-month and 12-month tenures (yearly = 12 × the 12-month rate).
+   * Verify the exact shapes against the demo account (see docs/panel-plan.md, milestone 4 notes).
+   */
+  async getEmailPlanCosts(): Promise<EmailPlanCost[]> {
+    const [details, costs] = await Promise.all([
+      this.rc.call<Record<string, Record<string, Record<string, unknown>>>>('GET', 'products/plan-details.json', {}, 'products.plan-details'),
+      this.rc.call<Record<string, Record<string, unknown>>>('GET', 'products/reseller-cost-price.json', {}, 'products.cost-price'),
+    ]);
+    const out: EmailPlanCost[] = [];
+    for (const productKey of Object.keys(costs ?? {}).filter((k) => k.startsWith('titanmail'))) {
+      for (const [planId, plan] of Object.entries(costs[productKey] ?? {})) {
+        const tenures = findTenures(plan);
+        if (!tenures) continue;
+        const info = details?.[productKey]?.[planId] ?? {};
+        const name = String(info.plan_name ?? info.planname ?? info.name ?? `Titan plan ${planId}`);
+        out.push({ productKey, planId, name, monthly: tenures['1'], yearly: tenures['12'] != null ? Math.round(tenures['12'] * 12 * 100) / 100 : undefined });
+      }
+    }
+    return out;
+  }
+}
+
+/** First object of tenure → price (e.g. {"1": 0.9, "12": 0.8}), preferring an "add" branch over "renew". */
+function findTenures(node: unknown, depth = 0): Record<string, number> | null {
+  if (!node || typeof node !== 'object' || depth > 6) return null;
+  const entries = Object.entries(node as Record<string, unknown>);
+  if (entries.length && entries.every(([k, v]) => /^\d+$/.test(k) && num(v) != null)) return Object.fromEntries(entries.map(([k, v]) => [k, num(v)!]));
+  const ordered = [...entries].sort(([a], [b]) => Number(/add/i.test(b)) - Number(/add/i.test(a)));
+  for (const [k, v] of ordered) {
+    if (/renew|restore|delete/i.test(k)) continue;
+    const hit = findTenures(v, depth + 1);
+    if (hit) return hit;
+  }
+  return null;
+}
