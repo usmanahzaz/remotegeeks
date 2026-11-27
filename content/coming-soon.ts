@@ -1,6 +1,7 @@
 /**
  * Coming soon page (/coming-soon). Tick "Enabled" in the CMS to send every visitor here;
  * signed-in staff still see the full site. Sign-ups land in Inbox → Early access.
+ * FORCE_COMING_SOON=true on the server keeps it on whatever the CMS says.
  */
 export const comingSoon = {
   enabled: false,

@@ -1,20 +1,20 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getContent } from '@/lib/cms/get-content';
-import { isStaff } from '@/lib/coming-soon';
+import { comingSoonEnabled, isStaff, robots } from '@/lib/coming-soon';
 import { Icon } from '@/components/Icon';
 import { EarlyAccessForm } from '@/components/soon/EarlyAccessForm';
 import s from '@/components/soon/soon.module.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [site, cs] = await Promise.all([getContent('site-settings'), getContent('coming-soon')]);
-  return { title: `${site.name} — ${cs.eyebrow}`, description: cs.lead, icons: { icon: '/images/mark.png' } };
+  return { title: `${site.name} — ${cs.eyebrow}`, description: cs.lead, icons: { icon: '/images/mark.png' }, robots };
 }
 
 export default async function ComingSoonPage() {
-  const [site, cs] = await Promise.all([getContent('site-settings'), getContent('coming-soon')]);
+  const [site, cs, enabled] = await Promise.all([getContent('site-settings'), getContent('coming-soon'), comingSoonEnabled()]);
   // Switched off: visitors go to the real site; staff may still preview this page
-  if (!cs.enabled && !(await isStaff())) redirect('/');
+  if (!enabled && !(await isStaff())) redirect('/');
 
   return (
     <div className={s.page}>
@@ -26,7 +26,7 @@ export default async function ComingSoonPage() {
       <header className={`wrap ${s.top}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className={s.logo} src={site.logo} alt={site.name} />
-        {!cs.enabled && <span className={s.preview}>Preview, coming soon mode is off</span>}
+        {!enabled && <span className={s.preview}>Preview, coming soon mode is off</span>}
       </header>
 
       <main className={`wrap ${s.grid}`}>
