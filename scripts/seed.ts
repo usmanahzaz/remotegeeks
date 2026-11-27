@@ -81,4 +81,14 @@ if (existingPlans.totalDocs === 0) {
   payload.logger.info('Skipped plans (already in the CMS)');
 }
 
+// 4. Domain extensions: a starting list, disabled and unpriced (costs come from ResellerClub or staff)
+const existingTlds = await payload.count({ collection: 'tlds', overrideAccess: true });
+if (existingTlds.totalDocs === 0) {
+  const starter = ['.com', '.net', '.org', '.io', '.co', '.dev', '.app', '.ai', '.xyz', '.online', '.store', '.tech', '.pk', '.com.pk'];
+  for (const [i, extension] of starter.entries()) {
+    await payload.create({ collection: 'tlds', overrideAccess: true, context: { skipAudit: true }, data: { extension, enabled: false, popular: i < 6, sortOrder: (i + 1) * 10 } });
+  }
+  payload.logger.info(`Added ${starter.length} domain extensions (disabled — add costs and prices in Pricing)`);
+}
+
 process.exit(0);

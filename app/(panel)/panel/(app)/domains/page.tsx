@@ -3,16 +3,18 @@ import { Icon } from '@/components/Icon';
 import { StatusPill } from '@/components/panel/StatusPill';
 import { EmptyState, PageHead, Section, SoonNote, formatDate } from '@/components/panel/ui';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { getDomainPrices } from '@/lib/pricing/catalog';
+import { formatUsd } from '@/lib/pricing/rules';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Domains' };
-
-const POPULAR = ['.com', '.net', '.org', '.io', '.co', '.dev'];
 
 export default async function DomainsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   const { new: start } = await searchParams;
   const { customer, organisation } = await requirePanel();
   const payload = await getPayloadClient();
+  const prices = await getDomainPrices();
+  const suggested = (prices.some((p) => p.popular) ? prices.filter((p) => p.popular) : prices).slice(0, 6);
   const { docs } = await payload.find({ collection: 'services', where: { organisation: { equals: organisation.id }, product: { equals: 'domain' } }, sort: 'label', depth: 0, limit: 200, user: customer, overrideAccess: false });
 
   return (
@@ -29,7 +31,16 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
           </button>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div className={s.tldRow}>{POPULAR.map((t) => <span key={t} className={s.tld}>{t}</span>)}</div>
+          <div className={s.tldRow}>
+            {suggested.map((p) => (
+              <span key={p.extension} className={s.tld}>
+                <strong>{p.extension}</strong>{' '}
+                {start === 'transfer'
+                  ? formatUsd(p.transfer ?? p.renew)
+                  : p.promo != null ? <><s className={s.was}>{formatUsd(p.register)}</s> {formatUsd(p.promo)}</> : formatUsd(p.register)}
+              </span>
+            ))}
+          </div>
           <SoonNote>Live search and checkout open shortly</SoonNote>
         </div>
       </section>

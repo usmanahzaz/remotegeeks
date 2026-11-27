@@ -8,7 +8,7 @@ import s from '@/components/soon/soon.module.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [site, cs] = await Promise.all([getContent('site-settings'), getContent('coming-soon')]);
-  return { title: `${site.name} — ${cs.eyebrow}`, description: cs.lead, icons: { icon: '/images/mark.png' }, robots };
+  return { title: `${site.name} — ${cs.eyebrow}`, description: cs.lead, icons: { icon: '/images/mark-dark.png' }, robots };
 }
 
 export default async function ComingSoonPage() {

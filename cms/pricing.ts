@@ -1,0 +1,134 @@
+import { APIError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook, type Field, type Payload, type PayloadRequest } from 'payload';
+import { DEFAULT_MIN_MARGIN_PERCENT, DEFAULT_RULE, formatUsd, margin, priceFromCost, type PricingRule } from '../lib/pricing/rules';
+
+/**
+ * Shared pieces for priced catalogues (domain extensions, email plans):
+ * supplier cost + selling price per kind, auto pricing from the rule in Pricing settings,
+ * margin columns, and an append-only price history.
+ */
+export type PriceKind = { key: string; label: string; hint: string };
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const costField = (k: PriceKind) => `cost${cap(k.key)}`;
+export const priceField = (k: PriceKind) => `price${cap(k.key)}`;
+
+export async function pricingSettings(payload: Payload, req?: PayloadRequest): Promise<PricingRule & { minMarginPercent: number }> {
+  const s = (await payload.findGlobal({ slug: 'pricing-settings', req, overrideAccess: true }).catch(() => null)) as Partial<PricingRule & { minMarginPercent: number }> | null;
+  return {
+    markupPercent: s?.markupPercent ?? DEFAULT_RULE.markupPercent,
+    minMarkup: s?.minMarkup ?? DEFAULT_RULE.minMarkup,
+    rounding: s?.rounding ?? DEFAULT_RULE.rounding,
+    minMarginPercent: s?.minMarginPercent ?? DEFAULT_MIN_MARGIN_PERCENT,
+  };
+}
+
+/** Cost, price and margin fields for each kind, plus the auto/manual switch. */
+export function pricingFields(kinds: PriceKind[], unit: string): Field[] {
+  const money = (name: string, label: string, description: string): Field => ({ name, label, type: 'number', min: 0, admin: { step: 0.01, description } });
+  return [
+    {
+      name: 'priceMode',
+      type: 'radio',
+      defaultValue: 'auto',
+      options: [
+        { label: 'Auto — cost + markup from Pricing settings', value: 'auto' },
+        { label: 'Manual — I set each price', value: 'manual' },
+      ],
+      admin: { layout: 'horizontal', description: 'Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.' },
+    },
+    {
+      type: 'collapsible',
+      label: `Supplier cost (${unit})`,
+      fields: [{ type: 'row', fields: kinds.map((k) => money(costField(k), `${k.label} cost`, `What we pay — ${k.hint}`)) }],
+    },
+    {
+      type: 'collapsible',
+      label: `Customer price (${unit})`,
+      fields: [{ type: 'row', fields: kinds.map((k) => money(priceField(k), `${k.label} price`, `What customers pay — ${k.hint}`)) }],
+    },
+    {
+      type: 'row',
+      fields: kinds.map(
+        (k): Field => ({
+          name: `margin${cap(k.key)}`,
+          label: `${k.label} margin`,
+          type: 'text',
+          virtual: true,
+          admin: { readOnly: true, description: 'Profit · % of price. LOW = below the minimum in Pricing settings.' },
+          hooks: {
+            afterRead: [
+              async ({ siblingData, req }) => {
+                const m = margin(siblingData?.[priceField(k)], siblingData?.[costField(k)]);
+                if (!m) return '—';
+                const min = req?.context?.minMarginPercent as number | undefined;
+                return `${m.percent < (min ?? DEFAULT_MIN_MARGIN_PERCENT) ? 'LOW · ' : ''}${formatUsd(m.profit)} · ${m.percent}%`;
+              },
+            ],
+          },
+        }),
+      ),
+    },
+  ];
+}
+
+/** Auto mode: fill prices from costs. Also refuses to enable an item that has no price yet. */
+export const autoPriceHook =
+  (kinds: PriceKind[], required: PriceKind[], label: string): CollectionBeforeChangeHook =>
+  async ({ data, originalDoc, req }) => {
+    const merged = { ...originalDoc, ...data } as Record<string, unknown>;
+    if (merged.priceMode !== 'manual') {
+      const rule = await pricingSettings(req.payload, req);
+      for (const k of kinds) {
+        const p = priceFromCost(merged[costField(k)] as number | null, rule);
+        if (p != null) data[priceField(k)] = p;
+      }
+    }
+    const final = { ...merged, ...data };
+    if (final.enabled) {
+      const missing = required.filter((k) => final[priceField(k)] == null).map((k) => k.label.toLowerCase());
+      if (missing.length) throw new APIError(`Set the ${missing.join(' and ')} price before enabling ${label}.`, 400, undefined, true);
+    }
+    return data;
+  };
+
+/** Writes one price-history row per changed cost or price. */
+export const priceHistoryHook =
+  (collection: 'tlds' | 'email-plans', kinds: PriceKind[], titleField: string): CollectionAfterChangeHook =>
+  async ({ doc, previousDoc, operation, req }) => {
+    const fields = kinds.flatMap((k) => [costField(k), priceField(k)]);
+    const source = (req.context?.priceSource as string) ?? (req.user ? 'staff' : 'system');
+    for (const f of fields) {
+      const before = operation === 'create' ? null : (previousDoc?.[f] ?? null);
+      const after = doc[f] ?? null;
+      if (before === after) continue;
+      await req.payload.create({
+        collection: 'price-history',
+        overrideAccess: true,
+        req,
+        data: {
+          item: String(doc[titleField]),
+          catalogue: collection,
+          docId: String(doc.id),
+          field: f,
+          oldValue: before,
+          newValue: after,
+          source: source as 'staff',
+          changedBy: (req.user as { email?: string } | null)?.email,
+        },
+      });
+    }
+    return doc;
+  };
+
+/** Re-save every auto-priced item so it picks up a new pricing rule. */
+export async function reapplyRule(req: PayloadRequest) {
+  let updated = 0;
+  for (const collection of ['tlds', 'email-plans'] as const) {
+    const { docs } = await req.payload.find({ collection, where: { priceMode: { not_equals: 'manual' } }, limit: 2000, depth: 0, overrideAccess: true, req });
+    for (const d of docs) {
+      await req.payload.update({ collection, id: d.id, data: {}, overrideAccess: true, req, context: { priceSource: 'rule' } });
+      updated++;
+    }
+  }
+  return updated;
+}

@@ -3,6 +3,8 @@ import { Icon, type IconName } from '@/components/Icon';
 import { StatusPill } from '@/components/panel/StatusPill';
 import { EmptyState, PageHead, Section, SoonNote, formatDate } from '@/components/panel/ui';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { getEmailPlanPrices } from '@/lib/pricing/catalog';
+import { formatUsd } from '@/lib/pricing/rules';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Premium Email' };
@@ -17,6 +19,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 export default async function EmailPage() {
   const { customer, organisation } = await requirePanel();
   const payload = await getPayloadClient();
+  const plans = await getEmailPlanPrices();
   const { docs } = await payload.find({ collection: 'services', where: { organisation: { equals: organisation.id }, product: { equals: 'email' } }, sort: 'label', depth: 0, limit: 100, user: customer, overrideAccess: false });
 
   return (
@@ -40,6 +43,27 @@ export default async function EmailPage() {
           </div>
         )}
       </Section>
+
+      {plans.length > 0 && (
+        <div className={`reveal-stagger is-visible ${s.plans}`}>
+          {plans.map((p) => (
+            <div key={p.slug} className={`card ${s.plan} ${p.featured ? s.planFeatured : ''}`}>
+              <div className={s.planHead}>
+                <strong>{p.name}</strong>
+                {p.featured && <span className={s.planBadge}>Most popular</span>}
+              </div>
+              {p.blurb && <p className={s.planBlurb}>{p.blurb}</p>}
+              <div className={s.planPrice}>{formatUsd(p.monthly)}<small>per mailbox / month</small></div>
+              {p.yearly != null && <span className={s.planYearly}>or {formatUsd(p.yearly)} per mailbox / year</span>}
+              <ul className={s.planFeatures}>
+                {p.storageGb != null && <li><Icon name="check" size={14} strokeWidth={2.4} />{p.storageGb} GB per mailbox</li>}
+                {p.features.map((f) => <li key={f}><Icon name="check" size={14} strokeWidth={2.4} />{f}</li>)}
+              </ul>
+              <button type="button" className={`btn ${p.featured ? 'btn--dark' : 'btn--light'} btn--sm btn--block`} disabled style={{ opacity: 0.55, cursor: 'not-allowed' }}>Checkout opens shortly</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className={`reveal-stagger is-visible ${s.features}`}>
         {FEATURES.map((f) => (

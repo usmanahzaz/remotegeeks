@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: { default: 'Panel — RemoteGeeks', template: '%s — RemoteGeeks' },
-  icons: { icon: '/images/mark.png' },
+  icons: { icon: '/images/mark-dark.png' },
   robots: { index: false, follow: false },
 };
 

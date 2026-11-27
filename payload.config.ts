@@ -16,6 +16,10 @@ import { Plans } from './cms/collections/Plans';
 import { Services } from './cms/collections/Services';
 import { Invoices } from './cms/collections/Invoices';
 import { StripeEvents } from './cms/collections/StripeEvents';
+import { Tlds } from './cms/collections/Tlds';
+import { EmailPlans } from './cms/collections/EmailPlans';
+import { PriceHistory } from './cms/collections/PriceHistory';
+import { PricingSettings } from './cms/globals/PricingSettings';
 import { everyone, staff } from './cms/access';
 import { PAGES } from './lib/cms/pages';
 import { fieldsFor } from './lib/cms/schema';
@@ -46,11 +50,11 @@ export default buildConfig({
   cookiePrefix: 'rg',
   admin: {
     user: Users.slug,
-    meta: { titleSuffix: ' — RemoteGeeks' },
+    meta: { titleSuffix: ' — RemoteGeeks', icons: [{ rel: 'icon', type: 'image/png', url: '/images/mark-dark.png' }] },
     importMap: { baseDir: dirname },
   },
-  collections: [Customers, Organisations, Memberships, Services, Plans, Invoices, StripeEvents, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
-  globals: pageGlobals,
+  collections: [Customers, Organisations, Memberships, Services, Plans, Invoices, StripeEvents, Tlds, EmailPlans, PriceHistory, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
+  globals: [PricingSettings, ...pageGlobals],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },
     // Schema changes always go through /migrations (dev and production alike):

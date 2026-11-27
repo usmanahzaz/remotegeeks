@@ -75,6 +75,9 @@ export interface Config {
     plans: Plan;
     invoices: Invoice;
     'stripe-events': StripeEvent;
+    tlds: Tld;
+    'email-plans': EmailPlan;
+    'price-history': PriceHistory;
     'contact-submissions': ContactSubmission;
     'early-access': EarlyAccess;
     media: Media;
@@ -101,6 +104,9 @@ export interface Config {
     plans: PlansSelect<false> | PlansSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     'stripe-events': StripeEventsSelect<false> | StripeEventsSelect<true>;
+    tlds: TldsSelect<false> | TldsSelect<true>;
+    'email-plans': EmailPlansSelect<false> | EmailPlansSelect<true>;
+    'price-history': PriceHistorySelect<false> | PriceHistorySelect<true>;
     'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
     'early-access': EarlyAccessSelect<false> | EarlyAccessSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -116,6 +122,7 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
+    'pricing-settings': PricingSetting;
     'site-settings': SiteSetting;
     home: Home;
     'web-hosting': WebHosting;
@@ -127,6 +134,7 @@ export interface Config {
     'coming-soon': ComingSoon;
   };
   globalsSelect: {
+    'pricing-settings': PricingSettingsSelect<false> | PricingSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
     'web-hosting': WebHostingSelect<false> | WebHostingSelect<true>;
@@ -392,6 +400,202 @@ export interface StripeEvent {
   createdAt: string;
 }
 /**
+ * Prices are in US dollars per year. Only enabled extensions can be searched and bought in the portal.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tlds".
+ */
+export interface Tld {
+  id: number;
+  /**
+   * With the dot, e.g. .com or .co.uk
+   */
+  extension: string;
+  /**
+   * Lower shows first in search results
+   */
+  sortOrder?: number | null;
+  /**
+   * Customers can search and buy it
+   */
+  enabled?: boolean | null;
+  /**
+   * Shown as a suggestion under the search box
+   */
+  popular?: boolean | null;
+  /**
+   * Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.
+   */
+  priceMode?: ('auto' | 'manual') | null;
+  /**
+   * What we pay — first year of a new registration
+   */
+  costRegister?: number | null;
+  /**
+   * What we pay — each renewal year
+   */
+  costRenew?: number | null;
+  /**
+   * What we pay — transfer in (includes one year)
+   */
+  costTransfer?: number | null;
+  /**
+   * What we pay — recover after expiry (redemption)
+   */
+  costRestore?: number | null;
+  /**
+   * What customers pay — first year of a new registration
+   */
+  priceRegister?: number | null;
+  /**
+   * What customers pay — each renewal year
+   */
+  priceRenew?: number | null;
+  /**
+   * What customers pay — transfer in (includes one year)
+   */
+  priceTransfer?: number | null;
+  /**
+   * What customers pay — recover after expiry (redemption)
+   */
+  priceRestore?: number | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginRegister?: string | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginRenew?: string | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginTransfer?: string | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginRestore?: string | null;
+  promo?: {
+    /**
+     * Leave empty for no promotion
+     */
+    price?: number | null;
+    /**
+     * Optional
+     */
+    startsAt?: string | null;
+    /**
+     * Optional
+     */
+    endsAt?: string | null;
+  };
+  minYears?: number | null;
+  maxYears?: number | null;
+  costSource?: ('manual' | 'resellerclub') | null;
+  costSyncedAt?: string | null;
+  /**
+   * Unticked when the supplier stops offering it
+   */
+  supplierAvailable?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Prices are in US dollars per mailbox. Only enabled plans are offered in the portal.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-plans".
+ */
+export interface EmailPlan {
+  id: number;
+  /**
+   * Shown to customers, e.g. Business Starter
+   */
+  name: string;
+  /**
+   * Used in links, e.g. email-starter
+   */
+  slug: string;
+  /**
+   * Customers can buy it
+   */
+  enabled?: boolean | null;
+  featured?: boolean | null;
+  sortOrder?: number | null;
+  /**
+   * One or two sentences under the plan name
+   */
+  blurb?: string | null;
+  storageGb?: number | null;
+  minMailboxes?: number | null;
+  features?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.
+   */
+  priceMode?: ('auto' | 'manual') | null;
+  /**
+   * What we pay — per mailbox per month, billed monthly
+   */
+  costMonthly?: number | null;
+  /**
+   * What we pay — per mailbox per year, billed yearly
+   */
+  costYearly?: number | null;
+  /**
+   * What customers pay — per mailbox per month, billed monthly
+   */
+  priceMonthly?: number | null;
+  /**
+   * What customers pay — per mailbox per year, billed yearly
+   */
+  priceYearly?: number | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginMonthly?: string | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginYearly?: string | null;
+  /**
+   * Filled in when the ResellerClub connection is set up (milestone 4)
+   */
+  providerPlanId?: string | null;
+  costSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Every change to a supplier cost or customer price, newest first.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "price-history".
+ */
+export interface PriceHistory {
+  id: number;
+  /**
+   * e.g. .com or Business Starter
+   */
+  item: string;
+  catalogue: 'tlds' | 'email-plans';
+  docId: string;
+  /**
+   * costRegister, priceRenew, priceMonthly…
+   */
+  field: string;
+  oldValue?: number | null;
+  newValue?: number | null;
+  source: 'staff' | 'rule' | 'supplier' | 'system';
+  changedBy?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-submissions".
  */
@@ -559,6 +763,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'stripe-events';
         value: number | StripeEvent;
+      } | null)
+    | ({
+        relationTo: 'tlds';
+        value: number | Tld;
+      } | null)
+    | ({
+        relationTo: 'email-plans';
+        value: number | EmailPlan;
+      } | null)
+    | ({
+        relationTo: 'price-history';
+        value: number | PriceHistory;
       } | null)
     | ({
         relationTo: 'contact-submissions';
@@ -785,6 +1001,90 @@ export interface StripeEventsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tlds_select".
+ */
+export interface TldsSelect<T extends boolean = true> {
+  extension?: T;
+  sortOrder?: T;
+  enabled?: T;
+  popular?: T;
+  priceMode?: T;
+  costRegister?: T;
+  costRenew?: T;
+  costTransfer?: T;
+  costRestore?: T;
+  priceRegister?: T;
+  priceRenew?: T;
+  priceTransfer?: T;
+  priceRestore?: T;
+  marginRegister?: T;
+  marginRenew?: T;
+  marginTransfer?: T;
+  marginRestore?: T;
+  promo?:
+    | T
+    | {
+        price?: T;
+        startsAt?: T;
+        endsAt?: T;
+      };
+  minYears?: T;
+  maxYears?: T;
+  costSource?: T;
+  costSyncedAt?: T;
+  supplierAvailable?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-plans_select".
+ */
+export interface EmailPlansSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  enabled?: T;
+  featured?: T;
+  sortOrder?: T;
+  blurb?: T;
+  storageGb?: T;
+  minMailboxes?: T;
+  features?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  priceMode?: T;
+  costMonthly?: T;
+  costYearly?: T;
+  priceMonthly?: T;
+  priceYearly?: T;
+  marginMonthly?: T;
+  marginYearly?: T;
+  providerPlanId?: T;
+  costSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "price-history_select".
+ */
+export interface PriceHistorySelect<T extends boolean = true> {
+  item?: T;
+  catalogue?: T;
+  docId?: T;
+  field?: T;
+  oldValue?: T;
+  newValue?: T;
+  source?: T;
+  changedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-submissions_select".
  */
 export interface ContactSubmissionsSelect<T extends boolean = true> {
@@ -911,6 +1211,34 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * Auto prices = supplier cost + markup (at least the minimum markup), rounded up. Saving updates every auto-priced item.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pricing-settings".
+ */
+export interface PricingSetting {
+  id: number;
+  /**
+   * More currencies can be added later
+   */
+  currency?: 'USD' | null;
+  /**
+   * Added on top of the supplier cost
+   */
+  markupPercent: number;
+  /**
+   * Never earn less than this per item
+   */
+  minMarkup: number;
+  rounding: 'cents99' | 'whole' | 'none';
+  /**
+   * Items under this margin are marked LOW in the price lists
+   */
+  minMarginPercent: number;
+  updatedAt?: string | null;
+  createdAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2403,6 +2731,20 @@ export interface ComingSoon {
   };
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pricing-settings_select".
+ */
+export interface PricingSettingsSelect<T extends boolean = true> {
+  currency?: T;
+  markupPercent?: T;
+  minMarkup?: T;
+  rounding?: T;
+  minMarginPercent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
