@@ -1,10 +1,12 @@
-# RemoteGeeks Panel — Plan
+# RemoteGeeks Customer Portal — Plan
 
-**Scope (decided 2026-11-21):** a customer panel + a staff area, Stripe billing, real provisioning on
-cPanel/WHM servers and on the Cloud Hosting platform, planned as the full platform.
+**Scope (decided 2026-11-28):** Phase 1 sells **domains** and **Titan Premium Business Email**, both bought
+wholesale from **ResellerClub**, through a premium customer portal at **`portal.remotegeeks.com`**, with
+our own admin for pricing, billing, orders and support. Hosting, cloud and apps are Phase 2. Phase 1 must
+not build them, but nothing in it may make them hard to add.
 
-It is built inside the existing Next.js + Payload app, so the website, CMS, panel and staff tools share one
-codebase, one database and one design system.
+The earlier plan (cPanel/WHM hosting and Cloud first) is replaced by this one. Milestones 0–1 (foundations,
+catalogue and Stripe billing) are done and are reused as they are.
 
 ---
 
@@ -12,190 +14,229 @@ codebase, one database and one design system.
 
 | Area | URL | Who | Built with |
 | --- | --- | --- | --- |
-| Website | `/` | Everyone | Existing site |
-| **Customer panel** | `/panel` | Customers and their team members | New custom UI in the site's design |
-| **Staff area** | `/admin` | Your team (roles: owner, admin, support, billing) | Payload admin, extended with custom views |
-| Content | `/admin → Pages` | Marketing staff | Existing CMS |
+| Website | `remotegeeks.com` | Everyone | Existing site (coming soon mode for now) |
+| **Customer portal** | `portal.remotegeeks.com` | Customers and their team members | Custom UI, same design system as the site |
+| **Admin** | `remotegeeks.com/admin` | Staff (owner, admin, support, billing) | Payload admin + custom dashboards and views |
 
-Why staff use the Payload admin: it already gives search, filters, editing, access control and audit-friendly
-hooks for every collection. We add custom dashboards (revenue, failed provisions, open tickets) instead of
-rebuilding CRUD screens.
-
----
-
-## 2. Customer panel — features
-
-**Account**
-- Sign up, email verification, login, password reset, optional two-factor (TOTP authenticator app)
-- Profile, billing address and tax ID, notification preferences
-- **Teams:** invite members with roles (owner, developer, billing, read-only); one customer account = one organisation
-
-**Dashboard**
-- Overview of every service with status, upcoming renewals, unpaid invoices, open tickets, recent deploys
-
-**Ordering & billing (Stripe)**
-- Browse plans → checkout (Stripe Checkout) → service is provisioned automatically
-- Upgrade/downgrade with proration, cancel at period end, monthly/yearly billing
-- Invoices and receipts, saved cards and payment methods (Stripe Billing Portal)
-- Usage-based billing for Cloud (base plan + metered vCPU/RAM/bandwidth)
-
-**Web Hosting services (cPanel/WHM)**
-- Service page: domain, plan, disk/bandwidth usage, server, nameservers
-- **One-click "Open cPanel"** (single sign-on, no password needed), plus webmail and WordPress admin shortcuts
-- Change primary domain, reset cPanel password, view usage
-- Request a migration (creates a ticket with a structured form)
-- Backups list and restore requests
-
-**Cloud Hosting**
-- Projects → services (apps, workers, databases), matching the architecture view on the website
-- Connect GitHub (GitHub App), pick repo/branch, auto-detected runtime, build and start commands
-- Deploy, redeploy, roll back; live build logs; runtime logs
-- Environment variables (stored encrypted), custom domains with automatic SSL
-- Managed PostgreSQL/MySQL: create, connection details, backups
-- Scale instances / resources; metrics charts (CPU, RAM, requests)
-
-**Domains & DNS**
-- Domain list, DNS records editor for domains pointed to RemoteGeeks, SSL status
-- (Registration and transfers need a registrar API — see open questions)
-
-**Support**
-- Tickets with threaded messages and attachments, linked to a service; email notifications both ways
-- Knowledge-base search (from the Documentation content) before opening a ticket
-
-**Security & activity**
-- Active sessions, login history, API tokens (for automation), activity log of every change
+`portal.remotegeeks.com` is served by the same app: middleware maps the `portal.` host to the existing
+`/panel` routes, so links stay short (`portal.remotegeeks.com/domains`). The portal is open on live even
+while the website shows coming soon, once we decide to let customers in.
 
 ---
 
-## 3. Staff area — features
+## 2. Design rules for the portal
 
-- **Customers:** search, view everything a customer sees, notes, credit balance, suspend/unsuspend
-- **"Log in as customer"** (impersonation) for support — always recorded in the audit log
-- **Services:** manual provision/suspend/terminate/retry, move a cPanel account between servers
-- **Servers:** WHM servers with capacity, health and which plans they accept; cloud regions/nodes
-- **Products & plans:** one place for every plan (price IDs, limits, WHM package, cloud resources).
-  **The website pricing sections read from this too**, so prices are never typed twice.
-- **Billing:** invoices, refunds and credits (via Stripe), failed payments queue, dunning status
-- **Tickets:** queues, assignment, canned replies, internal notes, SLA timers
-- **Jobs:** provisioning queue with failures and retry buttons
-- **Reports:** MRR, new/churned customers, revenue by product, server utilisation
-- **Audit log:** who did what, when, from where
-- Staff roles: owner (everything), admin, support (no billing changes), billing (no infra actions), content (CMS only)
+The portal should feel like Railway or Vercel, not a hosting control panel.
+
+- Same tokens, fonts (Geist), buttons and colours as the website, so the two feel like one product.
+- A sidebar with seven items (below) and nothing else. Each page has one clear main action.
+- **Skeleton loaders** for every list. **Optimistic updates** for small changes (auto-renew toggle, mailbox
+  added) that roll back if the server refuses. **Progress steps** for anything that waits on the supplier
+  ("Payment received → Registering domain → Ready").
+- Forms: inline validation as you type, clear error text, never lose what the customer typed.
+- Motion: short (150–250 ms), eased, never in the way; respects `prefers-reduced-motion`.
+- Works at phone width; tables become cards on small screens.
+- Empty states explain what to do next ("No domains yet — search for one").
+- Plain words: "Renews 12 March", not "Expiry: 2027-03-12T00:00Z".
+
+**Navigation:** Overview · Domains · Premium Email · Services · Billing & Payments · Support · Account Settings
 
 ---
 
-## 4. Architecture
+## 3. Customer portal — features
+
+**Overview**
+- What they own, what's active, **what needs attention** (unpaid invoice, DNS not set up for email,
+  domain expiring with auto-renew off, transfer waiting for approval), upcoming renewals, open tickets.
+
+**Domains**
+- Search with live availability and our price for each extension, plus suggestions for taken names.
+- Register (1–10 years), cart for several domains, checkout.
+- Transfer in: enter domain + auth (EPP) code, see transfer status step by step.
+- Domain list: status, expiry date, auto-renew toggle.
+- Domain page: nameservers (RemoteGeeks DNS, Cloudflare, or custom), DNS records (when on RemoteGeeks
+  DNS), registrant contact, WHOIS privacy, transfer lock, get auth code, renew now.
+- **Cloudflare connection:** the customer pastes a Cloudflare API token with limited permissions (we store
+  it encrypted) → we add the domain to their Cloudflare account → read the two Cloudflare nameservers →
+  **switch the nameservers at ResellerClub automatically** (because we are the registrar) → check every few
+  minutes and show "Connected" when Cloudflare reports the zone active. Without a token we show the exact
+  manual steps instead.
+
+**Premium Email (Titan)**
+- Plans side by side with features and per-mailbox price, monthly or yearly.
+- Buy: pick a domain (one of theirs, or any domain they own elsewhere), number of mailboxes, checkout.
+- Manage: list of mailboxes, add or remove, change quantity, reset a mailbox password, webmail link,
+  setup guides for phone and Outlook.
+- **DNS checker:** shows the MX, SPF, DKIM and DMARC records needed, checks them live, and marks each green
+  or red. For domains on RemoteGeeks DNS or a connected Cloudflare account there is a **"Fix it for me"**
+  button that adds the records.
+
+**Services** — every service in one list (domains, email now; hosting and apps later).
+
+**Billing & Payments** — invoices and receipts (PDF), outstanding payments with a Pay button, payment
+history, upcoming renewals, saved cards (Stripe Billing Portal).
+
+**Support** — create a ticket (service, category, message, attachments), reply, status, email when staff reply.
+
+**Account Settings** — profile, billing address and tax ID, password, team members, notification preferences.
+
+---
+
+## 4. Admin — features
+
+**Dashboard:** revenue this month, new orders, active services, renewals due in 30 days, supplier cost and
+gross profit, **ResellerClub balance** (with an alert when it is low), failed orders needing attention.
+
+**Pricing**
+- **Domain extensions:** one row per extension (`.com`, `.net`, `.org`, `.io`…) with supplier cost
+  (synced from ResellerClub) and our register / renew / transfer / restore prices; margin and margin %
+  shown next to each; enabled toggle; optional promo price with start and end dates (first year only).
+- **Bulk rules:** "cost + X% rounded up to .99" to fill or refresh prices; manual prices always win.
+- **Email plans:** each Titan plan with supplier cost per mailbox, monthly and yearly selling price, margin,
+  enabled toggle.
+- **Price history:** every change records who, when, old and new value (append-only).
+- **Cost changes:** when the nightly sync sees a supplier cost change, any extension whose margin drops
+  below a set minimum is flagged on the dashboard.
+- Currencies: USD to start; prices are stored per currency so more can be added.
+
+**Customers, orders, services, invoices, refunds, transactions, tickets, logs** — full lists with search and
+filters; customer page shows everything they own; staff can retry a failed order, refund, add credit,
+suspend, and (audited) view the portal as the customer.
+
+**Supplier settings:** ResellerClub reseller ID and API key (encrypted, masked after saving), live/test
+switch, default nameservers, connection test button.
+
+---
+
+## 5. Architecture
 
 ```
-Browser ── Next.js (site, /panel, /admin, API routes)
+Browser ── Next.js (website, portal, /admin, API routes / server actions)
               │
-              ├── Payload (auth, data, access control, admin, jobs queue)
-              │      └── PostgreSQL
+              ├── Payload (auth, data, access control, admin, jobs queue) ── PostgreSQL
               │
-              ├── Provisioning layer ── WHM API (per server)
-              │                     └── Cloud platform API (adapter)
-              ├── Stripe (Checkout, Billing, webhooks)
-              ├── GitHub App (repo access, push webhooks)
-              └── Email (transactional: Resend or SMTP)
+              ├── Provider layer
+              │     ├── Registrar adapter ── ResellerClub (domains)       [mock adapter for tests]
+              │     ├── Email adapter ────── ResellerClub → Titan        [mock adapter for tests]
+              │     └── DNS adapter ──────── ResellerClub DNS / Cloudflare
+              ├── Stripe (Checkout, saved cards, subscriptions, webhooks)
+              └── Transactional email (Resend or SMTP)
 ```
 
 **Key decisions**
-- **PostgreSQL** replaces SQLite before any customer data exists (needed for concurrency and backups).
-- **Provider adapters:** all infrastructure calls go through one interface per product
-  (`createAccount`, `suspend`, `unsuspend`, `terminate`, `changePlan`, `getUsage`, `ssoUrl` …).
-  WHM is the first web adapter; the cloud adapter targets your platform. Tests use a mock adapter.
-- **Jobs queue (Payload Jobs):** every provisioning action runs as a background job with retries and a
-  visible status, never inside a web request. Stripe webhooks only enqueue jobs.
-- **Source of truth:** Stripe owns money (subscriptions, invoices); the panel database owns services,
-  and the infrastructure owns what is actually running. A nightly sync job reports drift between them.
-- **Secrets:** WHM API tokens, env vars and database passwords are encrypted at rest (AES-256-GCM, key from
-  env), never sent to the browser after creation.
-- **Hosting:** a long-running Node server (VPS or container), not serverless: jobs, log streaming and
-  webhooks need it.
+- **Supplier calls only on the server.** The browser never sees ResellerClub or Cloudflare credentials;
+  they are encrypted at rest (existing AES-256-GCM helper) and never logged.
+- **Adapters:** the portal only talks to interfaces (`Registrar`, `EmailProvider`, `DnsProvider`). ResellerClub
+  is the first implementation; a second registrar or email provider is a new adapter, not a rewrite. Hosting
+  and cloud adapters slot into the same `services` model in Phase 2.
+- **Orders are a state machine, run by background jobs** (Payload Jobs) with retries, never inside a web
+  request. An order is only **completed** when payment is confirmed **and** the supplier confirms the
+  domain/email is set up.
+- **Idempotency everywhere:** Stripe webhooks are keyed by event ID (existing `stripe-events`); every supplier
+  call is keyed by our order item ID, and before retrying a job checks whether the supplier already did the
+  work (e.g. the domain is already registered to us), so nothing is bought twice.
+- **Money:** Stripe holds the card and takes payments. Our database owns orders, services and prices; the
+  supplier owns what is actually registered. A **nightly sync** pulls domain status, expiry dates and mailbox
+  counts from ResellerClub and reports any difference to staff.
+- **Billing model:**
+  - Email = Stripe subscription, quantity = number of mailboxes, monthly or yearly (fits the existing code).
+  - Domains = yearly Stripe subscription at the renewal price; the first payment covers the registration
+    price and the number of years chosen. The renewal job renews at ResellerClub only after Stripe confirms
+    the renewal payment, ~30 days before expiry.
+  - One-off charges (transfer, restore, add years) use Checkout or the saved card.
+- **Failed payments:** Stripe retries; customer gets emails; email is suspended after a grace period; a
+  domain is never renewed unpaid, and the customer is warned before it expires.
+- **Supplier balance:** ResellerClub is prepaid. If the balance is too low, the order waits in a
+  "supplier funds needed" state and staff are alerted; the customer sees "Setting up" instead of an error.
 
 ---
 
-## 5. Data model (Payload collections)
+## 6. Data model changes
+
+Kept: `users`, `customers`, `organisations`, `memberships`, `invoices`, `stripe-events`, `audit-log`, `services`.
 
 | Collection | Purpose |
 | --- | --- |
-| `users` | Staff accounts (existing), plus `role` |
-| `customers` | Customer logins (separate auth collection) |
-| `organisations` | The billing entity; Stripe customer ID, tax info, credit |
-| `memberships` | customer ↔ organisation with team role |
-| `products` / `plans` | Catalogue: price IDs, limits, WHM package, cloud resource sizes, website display fields |
-| `services` | One per purchased plan: type, status, plan, organisation, Stripe subscription, provider IDs |
-| `servers` | WHM servers / cloud regions: URL, encrypted token, capacity, accepts plans |
-| `cloud-projects`, `cloud-apps`, `deployments`, `databases`, `env-vars` | Cloud Hosting resources |
-| `domains` | Domains, DNS records, SSL status |
-| `invoices` | Mirror of Stripe invoices for fast listing and reports |
-| `tickets`, `ticket-messages` | Support |
-| `audit-log` | Append-only record of every sensitive action |
-| `api-tokens`, `sessions` | Security features |
+| `services` (extended) | Add product types `domain` and `email`, provider + provider IDs, expiry, auto-renew |
+| `tlds` | Extension, enabled, supplier costs, our prices per currency (register/renew/transfer/restore), promo |
+| `email-plans` | Titan plans: supplier cost, monthly/yearly price, features, enabled |
+| `price-history` | Append-only log of price changes |
+| `orders`, `order-items` | What the customer bought, state machine, payment link, supplier order ID |
+| `supplier-transactions` | Every supplier API call that costs or changes something: request summary, result, cost |
+| `domains` | Domain, status, expiry, nameservers, lock, privacy, registrant contact, DNS mode, Cloudflare zone |
+| `mailboxes` | Address, status, linked email service |
+| `provider-settings` (global) | Encrypted ResellerClub credentials, mode, defaults |
+| `cloudflare-connections` | Encrypted customer Cloudflare token, account ID |
+| `tickets`, `ticket-messages` | Support, with attachments (private media) |
 
-**Service lifecycle:** `pending_payment → provisioning → active → (past_due) → suspended → terminated`,
-plus `failed` for provisioning errors that staff can retry. Every transition is a job + an audit-log entry.
-
----
-
-## 6. Key flows
-
-**Order a Web Hosting plan**
-1. Customer picks plan + domain → Stripe Checkout
-2. `checkout.session.completed` webhook → create `service` (provisioning) → enqueue `provision-web`
-3. Job picks a server with capacity → WHM `createacct` with the plan's package → stores username
-4. Service becomes active → welcome email with nameservers → "Open cPanel" works via `create_user_session`
-
-**Payment fails** → Stripe retries per dunning settings → `invoice.payment_failed` emails the customer →
-after the grace period, the `customer.subscription` update marks the service past_due → suspend job →
-paying the invoice unsuspends automatically.
-
-**Cloud deploy** → GitHub push webhook (or manual deploy) → `deployment` record → cloud adapter builds →
-logs streamed to the panel → health check passes → traffic switches → previous deploy kept for rollback.
+**Order item lifecycle:**
+`awaiting_payment → paid → provisioning → completed`, with `waiting_supplier_funds`, `waiting_customer`
+(e.g. transfer approval email), `failed` (staff can retry) and `refunded`.
 
 ---
 
-## 7. Build order
+## 7. Key flows
 
-Everything below is in scope; this is the order that keeps each step testable end to end.
+**Register a domain**
+1. Search → live availability from ResellerClub, prices from our `tlds` table.
+2. Checkout (Stripe) → `checkout.session.completed` → order item `paid` → enqueue `register-domain`.
+3. Job: ensure the customer has a ResellerClub customer + contact (created once, reused) → check balance →
+   register → store the supplier order ID → `completed` → domain appears in the portal with progress shown live.
+4. Any failure after payment: retry with backoff; if it still fails, staff are alerted and the customer can be
+   refunded from the admin in one click.
+
+**Transfer in** → payment → transfer request with the auth code → status `waiting_customer` until the
+current registrar releases it → nightly/hourly sync moves it to `completed`.
+
+**Buy Titan email** → payment → order email for the domain at ResellerClub → create mailboxes → DNS checker
+shows what's missing → "Fix it for me" when we control DNS.
+
+**Renewal** → Stripe subscription renews ~30 days before expiry → `invoice.paid` → `renew-domain` job →
+new expiry synced. Auto-renew off = subscription set to cancel; reminders at 30, 7 and 1 days.
+
+---
+
+## 8. Build order (Phase 1)
 
 | # | Milestone | Done when |
 | --- | --- | --- |
-| 0 | **Foundations** — Postgres, migrations, email, encryption helper, roles, audit log, panel shell & design | A customer can sign up, verify email, log in, see an empty dashboard |
-| 1 | **Catalogue & billing** — products/plans (site pricing reads them), Stripe Checkout, webhooks, invoices, Billing Portal | A test-mode purchase creates a service and an invoice |
-| 2 | **Web Hosting provisioning** — servers, WHM adapter, jobs, suspend/unsuspend/terminate, cPanel SSO, usage | Buying a plan creates a real cPanel account on a test WHM server |
-| 3 | **Support** — tickets, email in/out, staff queues, knowledge-base search | Customer and staff can hold a ticket conversation |
-| 4 | **Staff tools** — customer 360 view, impersonation, job retry, reports, server health | Support can resolve issues without touching the database |
-| 5 | **Cloud Hosting** — cloud adapter, GitHub App, projects/apps, deploys, logs, env vars, domains/SSL | Push to GitHub → app live at its URL, logs visible |
-| 6 | **Cloud data & scale** — managed databases, scaling, metrics, usage-based billing | Usage appears on the next invoice |
-| 7 | **Teams & security** — invitations, team roles, 2FA, sessions, API tokens | A team member with "billing" role sees invoices but cannot deploy |
-| 8 | **Domains & DNS** — DNS editor, SSL status, (registrar integration if chosen) | DNS changes apply from the panel |
-| 9 | **Hardening** — rate limits, backups of the panel DB, monitoring, load tests, security review | Ready for real customers |
+| 0–1 | ✅ Foundations, catalogue, Stripe billing | Done |
+| 2 | **Portal shell & design** — `portal.` host, new sidebar and Overview, skeletons, motion, empty states | Portal looks finished with empty states, on desktop and phone |
+| 3 | **Pricing admin** — `tlds`, `email-plans`, price history, supplier cost sync, margins, bulk rules | Admin can set and change every price; history recorded |
+| 4 | **ResellerClub adapter + orders engine** — client, mock, orders state machine, jobs, supplier logs, balance check | Test-mode order runs end to end against ResellerClub's demo API |
+| 5 | **Domains** — search, cart, register, transfer, list, domain page, nameservers, DNS, lock, privacy, auth code | Customer registers and manages a domain in the demo environment |
+| 6 | **Premium Email** — plans, purchase, mailboxes, quantity changes, DNS checker | Customer buys Titan, adds mailboxes, DNS shows green |
+| 7 | **Billing completion** — domain renewals, failed payments, refunds, outstanding balance, invoice PDFs | Renewal and failed-payment paths tested with Stripe test clocks |
+| 8 | **Cloudflare connection** | Domain connected to a Cloudflare account automatically |
+| 9 | **Support tickets** — tickets, replies, attachments, email notifications, admin queue | Customer and staff hold a ticket conversation |
+| 10 | **Admin dashboard & tools** — revenue, profit, renewals, failed orders, reconciliation report | Staff run the business without touching the database |
+| 11 | **Hardening & launch** — rate limits, backups, monitoring, security review, legal pages, deploy from `main` | Ready for real customers |
 
-Each milestone ships with: Stripe test mode, a mock provider for automated tests, and a staging WHM/cloud target.
-
----
-
-## 8. Open questions (needed before the matching milestone)
-
-1. **Cloud platform:** what runs Cloud Hosting (e.g. Coolify, Kubernetes, Docker hosts, a provider API)?
-   This decides the cloud adapter (milestone 5).
-2. **WHM servers:** how many, root/reseller access, and API token per server; package names per plan (milestone 2).
-3. **Stripe:** account, currencies, tax handling (Stripe Tax / VAT), trial or setup fees, refund policy (milestone 1).
-4. **Domain registration:** sell domains (needs a registrar such as OpenSRS, Enom or ResellerClub) or DNS only?
-5. **Email sending:** provider and from-address (e.g. Resend with `no-reply@` your domain).
-6. **Where the panel runs in production:** VPS/container provider and domain (e.g. `my.remotegeeks…`).
-7. **Migrations from another provider/billing system:** any existing customers to import?
-8. **Legal:** terms, privacy, acceptable-use and data-processing pages before taking payments.
+Each milestone is tested with Stripe test mode and ResellerClub's **demo (test) API**, with mock adapters for
+automated tests.
 
 ---
 
-## 9. Risks to manage
+## 9. Needed from you (before the matching milestone)
 
-- **Double provisioning or lost orders:** webhooks are idempotent (keyed by Stripe event ID); jobs check
-  current state before acting.
-- **Billing ↔ infrastructure drift:** nightly reconciliation job + staff report.
-- **Secrets exposure:** encrypted at rest, masked in UI, never logged; WHM tokens scoped to least privilege.
-- **Impersonation abuse:** staff-only, role-gated, always audited, visible banner during the session.
-- **Scope size:** the full platform is large; the build order keeps something working and demoable at
-  every milestone.
+1. **ResellerClub reseller account** with demo/test API access: reseller ID and API key (milestone 4).
+2. **Static outbound IP:** ResellerClub only accepts API calls from whitelisted IPs. Railway offers static
+   outbound IPs on its Pro plan; we whitelist that IP in ResellerClub (milestone 4).
+3. **Extensions to sell** and your starting markup. **Note:** `.pk` is run by PKNIC; check in your
+   ResellerClub account that it is offered, or we sell it through another route later (milestone 3).
+4. **Titan plans** available in your ResellerClub account and the prices you want (milestone 3/6).
+5. **Stripe** test keys now, live keys at launch; tax/VAT approach (milestone 7).
+6. **Transactional email provider** (e.g. Resend) for order, renewal and ticket emails (before milestone 5).
+7. **Legal pages:** terms, privacy, domain registration agreement, refund policy (before launch).
+
+---
+
+## 10. Risks to manage
+
+- **Buying twice / charging without delivering:** idempotency keys, state checks before retries, refunds from admin.
+- **Supplier balance runs out:** balance alert, orders wait instead of failing.
+- **Losing a customer's domain:** renewals start 30 days early, reminders, staff report of domains expiring
+  without a paid renewal.
+- **Prices out of date:** nightly cost sync, low-margin alerts.
+- **Secrets exposure:** encrypted at rest, masked in the admin, server-only.
+- **Phase 2 creep:** hosting and cloud stay out until Phase 1 is live.
