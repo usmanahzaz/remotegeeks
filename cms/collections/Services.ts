@@ -36,7 +36,7 @@ export const Services: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'product', type: 'select', required: true, options: [{ label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
+        { name: 'product', type: 'select', required: true, options: [{ label: 'Domain', value: 'domain' }, { label: 'Premium Email', value: 'email' }, { label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
         { name: 'status', type: 'select', required: true, defaultValue: 'pending_payment', index: true, options: SERVICE_STATUSES.map((s) => ({ ...s })) },
         { name: 'interval', type: 'select', options: [{ label: 'Monthly', value: 'month' }, { label: 'Yearly', value: 'year' }] },
       ],

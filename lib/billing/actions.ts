@@ -97,7 +97,7 @@ export async function openBillingPortal(fd: FormData) {
     // Access-checked as the customer: only services of their organisation are found
     const service = await payload.findByID({ collection: 'services', id: serviceId, user: ctx.customer, overrideAccess: false }).catch(() => null);
     if (!service?.stripeSubscriptionId) redirect('/panel/billing?portal=unavailable');
-    scope = service.product;
+    scope = service.product === 'web' || service.product === 'cloud' ? service.product : 'general'; // domain & email plan changes come with their own billing (milestone 7)
     flow =
       action === 'cancel'
         ? { type: 'subscription_cancel', subscription_cancel: { subscription: service.stripeSubscriptionId }, after_completion: { type: 'redirect', redirect: { return_url: `${BASE()}/panel/billing?updated=1` } } }

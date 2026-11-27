@@ -8,7 +8,7 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import type { Plan } from '@/cms/payload-types';
 import s from '@/components/panel/panel.module.css';
 
-export const metadata = { title: 'Billing' };
+export const metadata = { title: 'Billing & Payments' };
 
 const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -21,7 +21,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   if (!canPay) {
     return (
       <>
-        <h1 className={`enter ${s.pageTitle}`}>Billing</h1>
+        <h1 className={`enter ${s.pageTitle}`}>Billing &amp; Payments</h1>
         <Notice tone="info">Billing is visible to owners and billing members of {organisation.name}.</Notice>
       </>
     );
@@ -42,7 +42,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {sp.updated && <Notice tone="ok">Your subscription has been updated. Changes can take a moment to appear.</Notice>}
       <div className={`enter ${s.pageHead}`}>
         <div>
-          <h1 className={s.pageTitle}>Billing</h1>
+          <h1 className={s.pageTitle}>Billing &amp; Payments</h1>
           <p className={s.pageLead}>Subscriptions, invoices and payment methods for {organisation.name}.</p>
         </div>
         {portalReady && (
@@ -60,9 +60,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       </div>
 
       <section className={`card enter ${s.panelCard}`} style={{ ['--delay' as string]: '100ms' }}>
-        <div className={s.cardHead}><span className={s.cardTitle}>Subscriptions</span><Link href="/#pricing" className="link-inline" style={{ fontSize: 14 }}>Add a service</Link></div>
+        <div className={s.cardHead}><span className={s.cardTitle}>Subscriptions</span><Link href="/panel/domains" className="link-inline" style={{ fontSize: 14 }}>Add a service</Link></div>
         {services.length === 0 ? (
-          <div className={s.empty}><p>No subscriptions yet. Pick a plan to get started.</p><Link href="/#pricing" className="btn btn--light btn--sm">Browse plans</Link></div>
+          <div className={s.empty}><p>No subscriptions yet. Register a domain or set up Premium Email to get started.</p><Link href="/panel/domains" className="btn btn--light btn--sm">Find a domain</Link></div>
         ) : (
           <div className={s.rows}>
             {services.map((svc) => {

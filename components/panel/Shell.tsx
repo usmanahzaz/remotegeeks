@@ -1,38 +1,52 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import { logOut } from '@/lib/panel/actions';
 import s from './panel.module.css';
 
-type NavItem = { label: string; href?: string; icon: IconName; soon?: string };
+type NavItem = { label: string; href: string; icon: IconName };
 
-/** Sidebar navigation. Items marked `soon` arrive in later milestones. */
+/** Sidebar navigation. New products (hosting, apps) get their own item in the first group. */
 const NAV: { label?: string; items: NavItem[] }[] = [
-  { items: [{ label: 'Overview', href: '/panel', icon: 'layers' }] },
+  { items: [{ label: 'Overview', href: '/panel', icon: 'layout' }] },
   {
-    label: 'Hosting',
+    label: 'Products',
     items: [
-      { label: 'Websites', icon: 'globe', soon: 'M2' },
-      { label: 'Cloud projects', icon: 'cloud', soon: 'M5' },
-      { label: 'Domains', icon: 'pin', soon: 'M8' },
+      { label: 'Domains', href: '/panel/domains', icon: 'globe' },
+      { label: 'Premium Email', href: '/panel/email', icon: 'mail' },
+      { label: 'Services', href: '/panel/services', icon: 'layers' },
     ],
   },
   {
     label: 'Account',
     items: [
-      { label: 'Billing', href: '/panel/billing', icon: 'briefcase' },
-      { label: 'Support', icon: 'headset', soon: 'M3' },
-      { label: 'Team', icon: 'code', soon: 'M7' },
-      { label: 'Settings', href: '/panel/settings', icon: 'sliders' },
+      { label: 'Billing & Payments', href: '/panel/billing', icon: 'briefcase' },
+      { label: 'Support', href: '/panel/support', icon: 'headset' },
+      { label: 'Account Settings', href: '/panel/settings', icon: 'sliders' },
     ],
   },
 ];
 
+const NEW_MENU: { label: string; text: string; href: string; icon: IconName }[] = [
+  { label: 'Register a domain', text: 'Find and buy a new name', href: '/panel/domains?new=register', icon: 'search' },
+  { label: 'Transfer a domain', text: 'Move a domain you own to us', href: '/panel/domains?new=transfer', icon: 'migrate' },
+  { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email?new=1', icon: 'mail' },
+];
+
 const initials = (text: string) =>
   text.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
+
+/** On portal.<domain> the URL has no /panel prefix; normalise so matching works on both hosts. */
+const toPanelPath = (p: string) => (p.startsWith('/panel') ? p : `/panel${p === '/' ? '' : p}`);
+
+/** Small dot shown on a nav item while its page is loading. */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return <span className={`${s.navPending} ${pending ? s.navPendingOn : ''}`} aria-hidden="true" />;
+}
 
 export function Shell({
   customer,
@@ -45,20 +59,37 @@ export function Shell({
   role: string;
   children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = toPanelPath(usePathname());
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setOpen(false); setMenu(false); }, [pathname]);
 
-  const current = NAV.flatMap((g) => g.items).find((i) => i.href && (i.href === '/panel' ? pathname === '/panel' : pathname.startsWith(i.href)));
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [menu]);
+
+  const items = NAV.flatMap((g) => g.items);
+  const current = items.find((i) => (i.href === '/panel' ? pathname === '/panel' : pathname.startsWith(i.href)));
 
   return (
     <div className={s.shell}>
       {open && <div className={s.scrim} onClick={() => setOpen(false)} aria-hidden="true" />}
-      <aside className={`${s.sidebar} ${open ? s.sidebarOpen : ''}`} aria-label="Panel navigation">
-        <Link href="/" className={s.sideLogo} aria-label="RemoteGeeks website">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/logo.png" alt="RemoteGeeks" />
-        </Link>
+      <aside className={`${s.sidebar} ${open ? s.sidebarOpen : ''}`} aria-label="Portal navigation">
+        <div className={s.sideTop}>
+          <Link href="/panel" className={s.sideLogo} aria-label="RemoteGeeks portal home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/logo.png" alt="RemoteGeeks" />
+          </Link>
+          <button className={s.closeBtn} onClick={() => setOpen(false)} aria-label="Close navigation">
+            <Icon name="close" size={16} strokeWidth={2} />
+          </button>
+        </div>
         <div className={s.orgChip}>
           <span className={s.orgAvatar}>{initials(organisation.name)}</span>
           <span className={s.orgText}>
@@ -68,19 +99,20 @@ export function Shell({
         </div>
         <nav className={s.nav}>
           {NAV.map((group, gi) => (
-            <div key={gi} className={s.nav}>
+            <div key={gi} className={s.navGroup}>
               {group.label && <span className={s.navLabel}>{group.label}</span>}
-              {group.items.map((item) =>
-                item.href ? (
-                  <Link key={item.label} href={item.href} className={`${s.navItem} ${current === item ? s.navActive : ''}`} aria-current={current === item ? 'page' : undefined}>
-                    <Icon name={item.icon} size={17} />{item.label}
-                  </Link>
-                ) : (
-                  <span key={item.label} className={`${s.navItem} ${s.navSoon}`} title={`Coming in milestone ${item.soon?.slice(1)}`}>
-                    <Icon name={item.icon} size={17} />{item.label}<span className={s.soon}>Soon</span>
-                  </span>
-                ),
-              )}
+              {group.items.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={`${s.navItem} ${current === item ? s.navActive : ''}`}
+                  aria-current={current === item ? 'page' : undefined}
+                >
+                  <Icon name={item.icon} size={17} />
+                  <span>{item.label}</span>
+                  <Pending />
+                </Link>
+              ))}
             </div>
           ))}
         </nav>
@@ -90,7 +122,7 @@ export function Shell({
             <span className={s.userText}><span>{customer.name}</span><span>{customer.email}</span></span>
           </div>
           <form action={logOut}>
-            <button type="submit" className={s.navItem} style={{ width: '100%', border: 0, background: 'transparent', cursor: 'pointer' }}>
+            <button type="submit" className={`${s.navItem} ${s.navButton}`}>
               <Icon name="arrow" size={17} />Sign out
             </button>
           </form>
@@ -99,15 +131,33 @@ export function Shell({
 
       <div className={s.main}>
         <header className={s.topbar}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className={s.topLeft}>
             <button className={s.menuBtn} onClick={() => setOpen(true)} aria-label="Open navigation" aria-expanded={open}>
               <Icon name="menu" size={18} strokeWidth={2} />
             </button>
-            <span className={s.crumbs}>{organisation.name}<span aria-hidden="true">/</span><strong>{current?.label ?? 'Panel'}</strong></span>
+            <span className={s.crumbs}>
+              <span className={s.crumbOrg}>{organisation.name}</span>
+              <span aria-hidden="true" className={s.crumbOrg}>/</span>
+              <strong>{current?.label ?? 'Portal'}</strong>
+            </span>
           </div>
-          <Link href="/#pricing" className="btn btn--dark btn--sm">New service</Link>
+          <div className={s.newWrap} ref={menuRef}>
+            <button className="btn btn--dark btn--sm" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu">
+              <Icon name="plus" size={15} strokeWidth={2.2} />New
+            </button>
+            {menu && (
+              <div className={s.newMenu} role="menu">
+                {NEW_MENU.map((m) => (
+                  <Link key={m.label} href={m.href} className={s.newItem} role="menuitem">
+                    <span className="icon-tile icon-tile--sm"><Icon name={m.icon} size={15} /></span>
+                    <span className={s.newText}><span>{m.label}</span><span>{m.text}</span></span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </header>
-        <main className={s.content}>{children}</main>
+        <main className={s.content} key={pathname}>{children}</main>
       </div>
     </div>
   );

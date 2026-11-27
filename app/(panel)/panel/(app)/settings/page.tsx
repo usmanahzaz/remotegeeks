@@ -2,7 +2,7 @@ import { OrganisationForm, PasswordForm, ProfileForm } from '@/components/panel/
 import { requirePanel } from '@/lib/panel/session';
 import s from '@/components/panel/panel.module.css';
 
-export const metadata = { title: 'Settings' };
+export const metadata = { title: 'Account Settings' };
 
 export default async function SettingsPage() {
   const { customer, organisation, role } = await requirePanel();
@@ -11,7 +11,7 @@ export default async function SettingsPage() {
     <>
       <div className={`enter ${s.pageHead}`}>
         <div>
-          <h1 className={s.pageTitle}>Settings</h1>
+          <h1 className={s.pageTitle}>Account Settings</h1>
           <p className={s.pageLead}>Your profile, password and organisation details.</p>
         </div>
       </div>

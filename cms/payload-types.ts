@@ -274,7 +274,7 @@ export interface Service {
   label: string;
   organisation: number | Organisation;
   plan: number | Plan;
-  product: 'web' | 'cloud';
+  product: 'domain' | 'email' | 'web' | 'cloud';
   status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
   interval?: ('month' | 'year') | null;
   domain?: string | null;
