@@ -1,0 +1,42 @@
+.page { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+.glow { position: absolute; top: -280px; right: -220px; width: 1000px; height: 680px; overflow: hidden; opacity: 0.24; filter: blur(44px); border-radius: 50%; pointer-events: none; }
+.glow img { width: 100%; height: 100%; object-fit: cover; }
+
+.top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 28px; }
+.logo { height: 28px; width: auto; }
+.preview { font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+.grid { position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(32px, 6vw, 88px); align-items: start; padding-top: clamp(24px, 6vh, 72px); padding-bottom: 64px; }
+.text { display: flex; flex-direction: column; gap: 22px; }
+.title { font: 400 clamp(44px, 6vw, 84px)/1 var(--font-display); letter-spacing: -0.045em; }
+.lead { font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 560px; }
+.perks { display: flex; flex-direction: column; gap: 12px; font-size: 16px; color: var(--ink-2); }
+.perks li { display: flex; align-items: center; gap: 12px; }
+.media { margin-top: 10px; border-radius: 20px; overflow: hidden; aspect-ratio: 16 / 8; border: 1px solid var(--line); background: var(--bg-2); }
+.media img { width: 100%; height: 100%; object-fit: cover; }
+
+.formCard { position: sticky; top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: clamp(24px, 3.4vw, 40px); box-shadow: var(--shadow-card); }
+.form { display: flex; flex-direction: column; gap: 18px; }
+.formHead { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.formTitle { font: 400 30px/1.1 var(--font-display); letter-spacing: -0.03em; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.optional { color: var(--faint); font-weight: 400; }
+.invalid, .invalid:hover { border-color: var(--accent-2); }
+.error { font-size: 13px; font-weight: 400; color: var(--accent); }
+.privacy { font-size: 13px; color: var(--muted-2); text-align: center; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.form select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
+
+.success { min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+.successIcon { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; }
+.successTitle { font: 400 28px/1.15 var(--font-display); letter-spacing: -0.03em; }
+.successText { max-width: 340px; font-size: 16px; line-height: 1.55; color: var(--muted); }
+
+.foot { position: relative; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 24px; padding-bottom: 32px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+  .formCard { position: static; }
+  .media { display: none; }
+}
+@media (max-width: 520px) { .row { grid-template-columns: 1fr; } }

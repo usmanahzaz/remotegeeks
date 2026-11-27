@@ -3,6 +3,7 @@ import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { getContent } from '@/lib/cms/get-content';
 import { fontVars } from '@/lib/fonts';
+import { comingSoonGate } from '@/lib/coming-soon';
 import '../styles/globals.css';
 
 // Pages render on request from the CMS, so builds don't need a database connection.
@@ -19,10 +20,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const staffPreview = await comingSoonGate(); // coming soon mode: visitors go to /coming-soon
   const site = await getContent('site-settings');
   return (
     <html lang="en" className={fontVars}>
       <body>
+        {staffPreview && (
+          <div className="staff-preview-bar">
+            Coming soon mode is on. Visitors only see <a href="/coming-soon">the coming soon page</a>; you see the full site because you’re signed in to the admin.
+          </div>
+        )}
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
           <Header site={site} />
           <main style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>{children}</main>

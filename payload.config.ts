@@ -10,6 +10,7 @@ import { Organisations } from './cms/collections/Organisations';
 import { Memberships } from './cms/collections/Memberships';
 import { Media } from './cms/collections/Media';
 import { ContactSubmissions } from './cms/collections/ContactSubmissions';
+import { EarlyAccess } from './cms/collections/EarlyAccess';
 import { AuditLog } from './cms/collections/AuditLog';
 import { Plans } from './cms/collections/Plans';
 import { Services } from './cms/collections/Services';
@@ -48,7 +49,7 @@ export default buildConfig({
     meta: { titleSuffix: ' — RemoteGeeks' },
     importMap: { baseDir: dirname },
   },
-  collections: [Customers, Organisations, Memberships, Services, Plans, Invoices, StripeEvents, ContactSubmissions, Media, Users, AuditLog],
+  collections: [Customers, Organisations, Memberships, Services, Plans, Invoices, StripeEvents, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
   globals: pageGlobals,
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },

@@ -11,6 +11,7 @@ import { docs } from '@/content/docs';
 import { resources } from '@/content/resources';
 import { about } from '@/content/about';
 import { contact } from '@/content/contact';
+import { comingSoon } from '@/content/coming-soon';
 
 export const PAGES = {
   'site-settings': { label: 'Site Settings (header & footer)', path: '/', defaults: site },
@@ -21,6 +22,7 @@ export const PAGES = {
   resources: { label: 'Resources', path: '/resources', defaults: resources },
   about: { label: 'About', path: '/about', defaults: about },
   contact: { label: 'Contact', path: '/contact', defaults: contact },
+  'coming-soon': { label: 'Coming Soon', path: '/coming-soon', defaults: comingSoon },
 } as const;
 
 export type PageSlug = keyof typeof PAGES;

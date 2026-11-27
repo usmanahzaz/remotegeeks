@@ -334,3 +334,7 @@ textarea.input { height: auto; min-height: 140px; padding: 12px 14px; resize: ve
 @media (max-width: 960px) { .desk-only { display: none !important; } .mob-only { display: flex !important; } }
 @media (max-width: 640px) { .hide-sm { display: none !important; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+
+/* Shown to signed-in staff while coming soon mode is on */
+.staff-preview-bar { position: relative; z-index: 60; padding: 10px 20px; background: var(--ink); color: var(--bg); font-size: 13px; text-align: center; }
+.staff-preview-bar a { color: var(--peach); text-decoration: underline; text-underline-offset: 3px; }

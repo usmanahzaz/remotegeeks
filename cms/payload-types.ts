@@ -76,6 +76,7 @@ export interface Config {
     invoices: Invoice;
     'stripe-events': StripeEvent;
     'contact-submissions': ContactSubmission;
+    'early-access': EarlyAccess;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -101,6 +102,7 @@ export interface Config {
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     'stripe-events': StripeEventsSelect<false> | StripeEventsSelect<true>;
     'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
+    'early-access': EarlyAccessSelect<false> | EarlyAccessSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -122,6 +124,7 @@ export interface Config {
     resources: Resource;
     about: About;
     contact: Contact;
+    'coming-soon': ComingSoon;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -132,6 +135,7 @@ export interface Config {
     resources: ResourcesSelect<false> | ResourcesSelect<true>;
     about: AboutSelect<false> | AboutSelect<true>;
     contact: ContactSelect<false> | ContactSelect<true>;
+    'coming-soon': ComingSoonSelect<false> | ComingSoonSelect<true>;
   };
   locale: null;
   widgets: {
@@ -403,6 +407,27 @@ export interface ContactSubmission {
   createdAt: string;
 }
 /**
+ * Sign-ups from the coming soon page. Download them all as CSV at /api/waitlist/export.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "early-access".
+ */
+export interface EarlyAccess {
+  id: number;
+  name: string;
+  email: string;
+  company?: string | null;
+  interest?: ('web' | 'cloud' | 'both' | 'agency' | 'unsure') | null;
+  message?: string | null;
+  status?: ('new' | 'contacted' | 'talks' | 'signed' | 'lost') | null;
+  /**
+   * Internal notes. Never shown to the person.
+   */
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
@@ -538,6 +563,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'contact-submissions';
         value: number | ContactSubmission;
+      } | null)
+    | ({
+        relationTo: 'early-access';
+        value: number | EarlyAccess;
       } | null)
     | ({
         relationTo: 'media';
@@ -765,6 +794,21 @@ export interface ContactSubmissionsSelect<T extends boolean = true> {
   company?: T;
   website?: T;
   message?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "early-access_select".
+ */
+export interface EarlyAccessSelect<T extends boolean = true> {
+  name?: T;
+  email?: T;
+  company?: T;
+  interest?: T;
+  message?: T;
+  status?: T;
+  notes?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2321,6 +2365,47 @@ export interface Contact {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coming-soon".
+ */
+export interface ComingSoon {
+  id: number;
+  enabled?: boolean | null;
+  eyebrow?: string | null;
+  title?: string | null;
+  titleAccent?: string | null;
+  lead?: string | null;
+  perks?:
+    | {
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  footerNote?: string | null;
+  image?: {
+    src?: (number | null) | Media;
+    alt?: string | null;
+  };
+  form?: {
+    title?: string | null;
+    text?: string | null;
+    nameLabel?: string | null;
+    emailLabel?: string | null;
+    companyLabel?: string | null;
+    interestLabel?: string | null;
+    messageLabel?: string | null;
+    messagePlaceholder?: string | null;
+    button?: string | null;
+    pending?: string | null;
+    privacy?: string | null;
+    successTitle?: string | null;
+    successText?: string | null;
+    error?: string | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -3452,6 +3537,51 @@ export interface ContactSelect<T extends boolean = true> {
         icon?: T;
         title?: T;
         text?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coming-soon_select".
+ */
+export interface ComingSoonSelect<T extends boolean = true> {
+  enabled?: T;
+  eyebrow?: T;
+  title?: T;
+  titleAccent?: T;
+  lead?: T;
+  perks?:
+    | T
+    | {
+        value?: T;
+        id?: T;
+      };
+  footerNote?: T;
+  image?:
+    | T
+    | {
+        src?: T;
+        alt?: T;
+      };
+  form?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+        nameLabel?: T;
+        emailLabel?: T;
+        companyLabel?: T;
+        interestLabel?: T;
+        messageLabel?: T;
+        messagePlaceholder?: T;
+        button?: T;
+        pending?: T;
+        privacy?: T;
+        successTitle?: T;
+        successText?: T;
+        error?: T;
       };
   updatedAt?: T;
   createdAt?: T;

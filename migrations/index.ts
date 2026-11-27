@@ -1,6 +1,7 @@
 import * as migration_20261121_012154_initial from './20261121_012154_initial';
 import * as migration_20261121_095904_remove_page_plan_lists from './20261121_095904_remove_page_plan_lists';
 import * as migration_20261121_095911_billing from './20261121_095911_billing';
+import * as migration_20261127_082401_coming_soon from './20261127_082401_coming_soon';
 
 export const migrations = [
   {
@@ -16,6 +17,11 @@ export const migrations = [
   {
     up: migration_20261121_095911_billing.up,
     down: migration_20261121_095911_billing.down,
-    name: '20261121_095911_billing'
+    name: '20261121_095911_billing',
+  },
+  {
+    up: migration_20261127_082401_coming_soon.up,
+    down: migration_20261127_082401_coming_soon.down,
+    name: '20261127_082401_coming_soon'
   },
 ];
