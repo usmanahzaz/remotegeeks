@@ -1,5 +1,6 @@
 import { OrganisationForm, PasswordForm, ProfileForm } from '@/components/panel/forms';
-import { requirePanel } from '@/lib/panel/session';
+import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { CloudflareConnections, CloudflareTokenForm } from '@/components/domains/cloudflare';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Account Settings' };
@@ -7,12 +8,16 @@ export const metadata = { title: 'Account Settings' };
 export default async function SettingsPage() {
   const { customer, organisation, role } = await requirePanel();
   const a = organisation.billingAddress ?? {};
+  const payload = await getPayloadClient();
+  const { docs: cf } = await payload.find({ collection: 'cloudflare-connections', where: { organisation: { equals: organisation.id } }, limit: 20, depth: 0, overrideAccess: true });
+  const cfUsage = await Promise.all(cf.map((c) => payload.count({ collection: 'domains', where: { 'cloudflare.connection': { equals: c.id }, dnsMode: { equals: 'cloudflare' } }, overrideAccess: true }).then((r) => r.totalDocs)));
+  const canConnect = role === 'owner' || role === 'developer';
   return (
     <>
       <div className={`enter ${s.pageHead}`}>
         <div>
           <h1 className={s.pageTitle}>Account Settings</h1>
-          <p className={s.pageLead}>Your profile, password and organisation details.</p>
+          <p className={s.pageLead}>Your profile, password, organisation and connected accounts.</p>
         </div>
       </div>
 
@@ -35,6 +40,13 @@ export default async function SettingsPage() {
                 city: a.city ?? '', postalCode: a.postalCode ?? '', country: a.country ?? '', taxId: organisation.taxId ?? '',
               }}
             />
+          </div>
+        </section>
+        <section id="cloudflare" className={`enter ${s.settingsGrid}`} style={{ ['--delay' as string]: '240ms' }}>
+          <div className={s.settingsIntro}><h2>Cloudflare</h2><p>Connect your Cloudflare account to move domains onto Cloudflare DNS with one click.</p></div>
+          <div className={`card ${s.panelCard}`}>
+            {cf.length > 0 && <CloudflareConnections isOwner={role === 'owner'} connections={cf.map((c, i) => ({ id: c.id, name: c.accountName, last4: c.tokenLast4 ?? null, usedBy: cfUsage[i] }))} />}
+            {canConnect ? <CloudflareTokenForm returnTo="/panel/settings" /> : <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}>Owners and developers can connect Cloudflare.</div>}
           </div>
         </section>
       </div>

@@ -43,6 +43,23 @@ export const Domains: CollectionConfig = {
     ] },
     { name: 'service', type: 'relationship', relationTo: 'services' },
     {
+      name: 'cloudflare',
+      type: 'group',
+      admin: { description: 'Set when the customer connects this domain to their Cloudflare account.', condition: (data) => data?.dnsMode === 'cloudflare' || !!data?.cloudflare?.zoneId },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'connection', type: 'relationship', relationTo: 'cloudflare-connections' },
+          { name: 'zoneId', type: 'text', admin: { readOnly: true } },
+          { name: 'status', type: 'text', admin: { readOnly: true, description: 'pending → active once Cloudflare sees its nameservers' } },
+        ] },
+        { name: 'nameservers', type: 'json', admin: { readOnly: true } },
+        { type: 'row', fields: [
+          { name: 'connectedAt', type: 'date', admin: { readOnly: true } },
+          { name: 'checkedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        ] },
+      ],
+    },
+    {
       type: 'collapsible', label: 'Supplier', admin: { position: 'sidebar' },
       fields: [
         { name: 'supplier', type: 'select', defaultValue: 'resellerclub', options: [{ label: 'ResellerClub', value: 'resellerclub' }, { label: 'Mock', value: 'mock' }], admin: { readOnly: true } },

@@ -138,3 +138,20 @@
 .inlineErr { color: #a1281f; }
 @media (prefers-reduced-motion: reduce) { .result, .results, .cartBar, .stepNow i::after, .resultSkel span { animation: none; } }
 .payBar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; border-radius: 14px; background: var(--accent-soft); border: 1px solid #ecd3c5; font-size: 15px; }
+
+/* Cloudflare (milestone 8) */
+.cfSteps { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; font-size: 14px; color: var(--ink-2); line-height: 1.5; list-style: decimal; }
+.cfSteps code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; background: var(--bg-2); padding: 2px 6px; border-radius: 5px; }
+.cfStatus { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; }
+.cfStatus > div { display: flex; flex-direction: column; gap: 3px; flex: 1; font-size: 14px; }
+.cfStatus > div span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.cfDot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; }
+.cfActive { background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); }
+.cfPending { background: #e0a43b; box-shadow: 0 0 0 4px #fbf1df; animation: rg-pulse-cf 1.6s ease-in-out infinite; }
+@keyframes rg-pulse-cf { 50% { box-shadow: 0 0 0 7px rgba(224, 164, 59, 0.15); } }
+.cfNs { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 20px 18px 44px; }
+.cfNs code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; background: var(--bg-2); border: 1px solid var(--line); padding: 4px 10px; border-radius: 8px; }
+.proxied { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #c2620e; }
+.proxied::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #f38020; }
+.dnsOnly { font-size: 12px; color: var(--faint); }
+@media (prefers-reduced-motion: reduce) { .cfPending { animation: none; } }

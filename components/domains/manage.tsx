@@ -79,7 +79,7 @@ export function AuthCode({ domain, disabled }: { domain: string; disabled?: bool
   );
 }
 
-export function DnsRecords({ domain, records, disabled }: { domain: string; records: DnsRecord[]; disabled?: boolean }) {
+export function DnsRecords({ domain, records, disabled, cloudflare }: { domain: string; records: (DnsRecord & { proxied?: boolean })[]; disabled?: boolean; cloudflare?: boolean }) {
   const [state, action] = useActionState(changeDnsRecord, {});
   const [type, setType] = useState<DnsRecord['type']>('A');
   const [del, delAction] = useActionState(changeDnsRecord, {});
@@ -91,14 +91,14 @@ export function DnsRecords({ domain, records, disabled }: { domain: string; reco
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table className={s.dnsTable}>
-            <thead><tr><th>Type</th><th>Name</th><th>Value</th><th>TTL</th><th /></tr></thead>
+            <thead><tr><th>Type</th><th>Name</th><th>Value</th><th>{cloudflare ? 'Proxy' : 'TTL'}</th><th /></tr></thead>
             <tbody>
               {records.map((r) => (
                 <tr key={`${r.type}-${r.host}-${r.value}`}>
                   <td><span className={s.dnsType}>{r.type}</span></td>
                   <td>{r.host === '@' ? <>@ <span style={{ color: 'var(--faint)', fontSize: 12 }}>({domain})</span></> : r.host}</td>
                   <td>{r.type === 'MX' && r.priority != null ? `${r.priority} ` : ''}{r.value}</td>
-                  <td>{r.ttl}</td>
+                  <td>{cloudflare ? (r.proxied ? <span className={s.proxied}>Proxied</span> : <span className={s.dnsOnly}>DNS only</span>) : r.ttl}</td>
                   <td style={{ textAlign: 'right' }}>
                     {!disabled && (
                       <form action={delAction}>
@@ -125,7 +125,9 @@ export function DnsRecords({ domain, records, disabled }: { domain: string; reco
           </label>
           <label className={s.small}>Name<input name="host" placeholder="@ or www" autoComplete="off" /></label>
           <label className={s.small}>{type === 'MX' ? 'Mail server' : 'Value'}<input name="value" placeholder={hint[type]} autoComplete="off" required /></label>
-          {type === 'MX' ? <label className={s.small}>Priority<input name="priority" type="number" defaultValue={10} min={0} /></label> : <label className={s.small}>TTL<input name="ttl" type="number" defaultValue={3600} min={300} /></label>}
+          {type === 'MX' ? <label className={s.small}>Priority<input name="priority" type="number" defaultValue={10} min={0} /></label>
+            : cloudflare && (type === 'A' || type === 'AAAA' || type === 'CNAME') ? <label className={s.small} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 38 }}><input name="proxied" type="checkbox" style={{ width: 16, height: 16 }} />Proxy</label>
+            : <label className={s.small}>TTL<input name="ttl" type="number" defaultValue={3600} min={300} /></label>}
           <Submit block={false} pendingLabel="Adding…">Add</Submit>
         </form>
       )}

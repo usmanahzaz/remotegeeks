@@ -73,6 +73,7 @@ export interface Config {
     memberships: Membership;
     services: Service;
     domains: Domain;
+    'cloudflare-connections': CloudflareConnection;
     orders: Order;
     'order-items': OrderItem;
     plans: Plan;
@@ -109,6 +110,7 @@ export interface Config {
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
     services: ServicesSelect<false> | ServicesSelect<true>;
     domains: DomainsSelect<false> | DomainsSelect<true>;
+    'cloudflare-connections': CloudflareConnectionsSelect<false> | CloudflareConnectionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
@@ -483,6 +485,28 @@ export interface Domain {
   privacy?: boolean | null;
   dnsMode?: ('supplier' | 'cloudflare' | 'custom') | null;
   service?: (number | null) | Service;
+  /**
+   * Set when the customer connects this domain to their Cloudflare account.
+   */
+  cloudflare?: {
+    connection?: (number | null) | CloudflareConnection;
+    zoneId?: string | null;
+    /**
+     * pending → active once Cloudflare sees its nameservers
+     */
+    status?: string | null;
+    nameservers?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    connectedAt?: string | null;
+    checkedAt?: string | null;
+  };
   supplier?: ('resellerclub' | 'mock') | null;
   supplierOrderId?: string | null;
   supplierStatus?: string | null;
@@ -499,6 +523,21 @@ export interface Domain {
     | number
     | boolean
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cloudflare-connections".
+ */
+export interface CloudflareConnection {
+  id: number;
+  organisation: number | Organisation;
+  accountName: string;
+  accountId: string;
+  tokenLast4?: string | null;
+  lastVerifiedAt?: string | null;
+  tokenEncrypted: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -989,6 +1028,10 @@ export interface PayloadLockedDocument {
         value: number | Domain;
       } | null)
     | ({
+        relationTo: 'cloudflare-connections';
+        value: number | CloudflareConnection;
+      } | null)
+    | ({
         relationTo: 'orders';
         value: number | Order;
       } | null)
@@ -1209,11 +1252,35 @@ export interface DomainsSelect<T extends boolean = true> {
   privacy?: T;
   dnsMode?: T;
   service?: T;
+  cloudflare?:
+    | T
+    | {
+        connection?: T;
+        zoneId?: T;
+        status?: T;
+        nameservers?: T;
+        connectedAt?: T;
+        checkedAt?: T;
+      };
   supplier?: T;
   supplierOrderId?: T;
   supplierStatus?: T;
   lastSyncedAt?: T;
   remindersSent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cloudflare-connections_select".
+ */
+export interface CloudflareConnectionsSelect<T extends boolean = true> {
+  organisation?: T;
+  accountName?: T;
+  accountId?: T;
+  tokenLast4?: T;
+  lastVerifiedAt?: T;
+  tokenEncrypted?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -251,6 +251,12 @@ from the admin (partial allowed), Pay now for unpaid orders, Renew now, printabl
 PDFs for one-off payments. Tested in test mode (no Stripe); the Stripe paths (off-session charge, 3-D Secure,
 subscription renewal webhooks, refunds) still need a run with Stripe test keys and test clocks.
 
+**Milestone 8 (Cloudflare) — done:** customers connect their Cloudflare account with a scoped API token
+(Zone·Zone·Edit, Zone·DNS·Edit; stored encrypted), then "Add to Cloudflare" on a domain creates the zone, copies
+existing records, switches the nameservers at ResellerClub, and the worker checks every 5 minutes until the zone
+is active (customer emailed). DNS records and the email "Fix it for me" work on Cloudflare zones (with proxy).
+Tested with a mock; first real run needs a real Cloudflare token (any test domain on staging).
+
 ## 9. Needed from you (before the matching milestone)
 
 1. **ResellerClub reseller account** with demo/test API access: reseller ID and API key (milestone 4).

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { AuthCode, DnsRecords, NameserversForm, SettingSwitch } from '@/components/domains/manage';
+import { CloudflarePanel } from '@/components/domains/cloudflare';
 import { Notice } from '@/components/panel/forms';
 import { RenewNow } from '@/components/panel/PayButtons';
 import { tldOf } from '@/lib/domains/names';
@@ -28,7 +29,8 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
   const manageable = d.status === 'active' && !!d.supplierOrderId;
   const canManage = role === 'owner' || role === 'developer';
   const canBill = role === 'owner' || role === 'billing';
-  const dns = manageable && d.dnsMode === 'supplier' ? await listDnsRecords(name) : null;
+  const dns = manageable && (d.dnsMode === 'supplier' || d.dnsMode === 'cloudflare') ? await listDnsRecords(name) : null;
+  const { docs: cfConnections } = await payload.find({ collection: 'cloudflare-connections', where: { organisation: { equals: organisation.id } }, limit: 20, depth: 0, overrideAccess: true });
   const ns = (d.nameservers ?? []).map((n) => n.host);
   const { docs: tldDocs } = await payload.find({ collection: 'tlds', where: { extension: { equals: tldOf(name) } }, limit: 1, depth: 0, overrideAccess: true });
   const renewPrice = tldDocs[0]?.priceRenew ?? null;
@@ -64,9 +66,15 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
         {manageable ? <NameserversForm domain={name} current={ns} mode={d.dnsMode ?? 'custom'} hasDefaultDns={hasDefaultDns} disabled={!canManage} /> : <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}>Available once the domain is active.</div>}
       </Section>
 
+      {manageable && (
+        <Section title="Cloudflare" delay={160}>
+          <CloudflarePanel domain={name} dnsMode={d.dnsMode ?? 'custom'} status={d.cloudflare?.status} nameservers={(d.cloudflare?.nameservers as string[] | null) ?? ns} connections={cfConnections.map((c) => ({ id: c.id, name: c.accountName }))} canManage={canManage} />
+        </Section>
+      )}
+
       {dns && (
-        <Section title="DNS records" delay={180}>
-          {dns.error ? <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}><Icon name="shield" size={14} /> {dns.error}</div> : <DnsRecords domain={name} records={dns.records ?? []} disabled={!canManage} />}
+        <Section title={d.dnsMode === 'cloudflare' ? 'DNS records (Cloudflare)' : 'DNS records'} delay={180}>
+          {dns.error ? <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}><Icon name="shield" size={14} /> {dns.error}</div> : <DnsRecords domain={name} records={dns.records ?? []} disabled={!canManage} cloudflare={dns.where === 'cloudflare'} />}
         </Section>
       )}
 

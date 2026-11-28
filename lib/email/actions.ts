@@ -8,7 +8,8 @@ import { isValidDomain } from '@/lib/domains/names';
 import { friendly, readContact, reference } from "@/lib/orders/forms";
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
-import { getEmailProvider, getRegistrar, supplierLogger } from '@/lib/suppliers';
+import { getEmailProvider, supplierLogger } from '@/lib/suppliers';
+import { dnsBackend } from '@/lib/cloudflare/service';
 import { SupplierError } from '@/lib/suppliers/types';
 import { checkEmailDns, type RecordCheck } from './dns';
 
@@ -185,7 +186,7 @@ export async function checkDns(domain: string): Promise<{ checks?: RecordCheck[]
     const required = await provider.requiredRecords(service.supplierOrderId, domain);
     const result = await checkEmailDns(domain, required);
     const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: domain }, organisation: { equals: service.organisation as number } }, limit: 1, depth: 0, overrideAccess: true });
-    return { ...result, canFix: docs[0]?.dnsMode === 'supplier' && docs[0]?.status === 'active' };
+    return { ...result, canFix: docs[0]?.status === 'active' && (docs[0]?.dnsMode === 'supplier' || docs[0]?.dnsMode === 'cloudflare') };
   } catch (err) { return { error: friendly(err) }; }
 }
 
@@ -195,20 +196,21 @@ export async function fixDns(_: EmailManageState, fd: FormData): Promise<EmailMa
   const { ctx, payload, service, provider } = await ownedService(domain);
   if (!canManage(ctx.role)) return { error: 'Only owners and developers can change DNS.' };
   const check = await checkDns(domain);
-  if (!check.checks || !check.canFix || !provider || !service.supplierOrderId) return { error: check.error ?? 'We can only fix DNS automatically for domains using RemoteGeeks DNS.' };
-  const registrar = await getRegistrar(payload, supplierLogger(payload));
-  if (!registrar) return { error: 'DNS is temporarily unavailable.' };
-  const current = await registrar.registrar.listDns(domain);
+  if (!check.checks || !check.canFix || !provider || !service.supplierOrderId) return { error: check.error ?? 'We can only fix DNS automatically for domains using RemoteGeeks DNS or a connected Cloudflare account.' };
+  const { docs: domainDocs } = await payload.find({ collection: 'domains', where: { name: { equals: domain } }, limit: 1, depth: 0, overrideAccess: true });
+  const backend = domainDocs[0] ? await dnsBackend(payload, domainDocs[0]) : null;
+  if (!backend) return { error: 'DNS is temporarily unavailable.' };
+  const current = await backend.list();
   let added = 0;
   try {
     for (const c of check.checks.filter((x) => x.state === 'missing')) {
-      await registrar.registrar.addDns(domain, { type: c.type === 'CNAME' ? 'CNAME' : c.type, host: c.host, value: c.value, ttl: 3600, priority: c.priority });
+      await backend.add({ type: c.type, host: c.host, value: c.value, ttl: 3600, priority: c.priority });
       added++;
     }
     // Old mail servers would steal incoming mail: remove MX records that aren't the provider's
     const wanted = new Set(check.checks.filter((x) => x.purpose === 'MX').map((x) => x.value.toLowerCase()));
     for (const r of current.filter((r) => r.type === 'MX' && r.host === '@' && !wanted.has(r.value.toLowerCase().replace(/\.$/, '')))) {
-      await registrar.registrar.deleteDns(domain, r);
+      await backend.remove(r);
     }
   } catch (err) { return { error: friendly(err) }; }
   const spfConflict = check.checks.find((x) => x.purpose === 'SPF' && x.state === 'conflict');

@@ -185,6 +185,12 @@ export async function tick(payload: Payload) {
       await setStatus(payload, { lastDomainSyncAt: iso() });
     }
     if (age(s.balanceCheckedAt) > HOUR) await refreshBalance(payload);
+    const g = globalThis as { __rgCfCheckedAt?: number };
+    if (Date.now() - (g.__rgCfCheckedAt ?? 0) > 5 * 60_000) {
+      g.__rgCfCheckedAt = Date.now();
+      const { checkPendingZones } = await import('../cloudflare/service');
+      await checkPendingZones(payload);
+    }
     if (age(s.lastBillingRunAt) > HOUR) {
       const { runBilling } = await import('../billing/renewals');
       await runBilling(payload);

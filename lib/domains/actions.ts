@@ -10,6 +10,8 @@ import { currentOrigin } from '@/lib/panel/url';
 import { getDomainPrices, type DomainPrice } from '@/lib/pricing/catalog';
 import { getRegistrar, supplierLogger } from '@/lib/suppliers';
 import { DNS_TYPES, type DnsRecord } from '@/lib/suppliers/types';
+import { CloudflareError } from '@/lib/cloudflare/client';
+import { dnsBackend } from '@/lib/cloudflare/service';
 import { isValidDomain, linePrice, parseQuery, tldOf, type CartItem } from './names';
 import { CONTACT_FIELDS, friendly, readContact, reference } from '@/lib/orders/forms';
 
@@ -233,10 +235,13 @@ export async function revealAuthCode(_: ManageState, fd: FormData): Promise<Mana
   } catch (err) { return { error: friendly(err) }; }
 }
 
-export async function listDnsRecords(name: string): Promise<{ records?: DnsRecord[]; error?: string }> {
+const dnsError = (err: unknown) => (err instanceof CloudflareError ? err.message : friendly(err));
+
+export async function listDnsRecords(name: string): Promise<{ records?: (DnsRecord & { proxied?: boolean })[]; where?: 'supplier' | 'cloudflare'; error?: string }> {
   const r = await ownedDomain(name);
-  if (!r.supplier) return { error: 'DNS is temporarily unavailable.' };
-  try { return { records: await r.supplier.registrar.listDns(name) }; } catch (err) { return { error: friendly(err) }; }
+  const backend = await dnsBackend(r.payload, r.domain);
+  if (!backend) return { error: 'DNS is temporarily unavailable.' };
+  try { return { records: await backend.list(), where: backend.where }; } catch (err) { return { error: dnsError(err) }; }
 }
 
 export async function changeDnsRecord(_: ManageState, fd: FormData): Promise<ManageState> {
@@ -244,7 +249,6 @@ export async function changeDnsRecord(_: ManageState, fd: FormData): Promise<Man
   const op = fd.get('op') === 'delete' ? 'delete' : 'add';
   const r = await ownedDomain(name);
   if (r.denied) return { error: 'Only owners and developers can change DNS.' };
-  if (!r.supplier) return { error: 'DNS is temporarily unavailable.' };
   const type = String(fd.get('type')) as DnsRecord['type'];
   if (!DNS_TYPES.includes(type)) return { error: 'Pick a record type.' };
   const host = (String(fd.get('host') ?? '').trim().toLowerCase() || '@').replace(new RegExp(`\\.?${name.replace(/\./g, '\\.')}\\.?$`), '') || '@';
@@ -258,11 +262,13 @@ export async function changeDnsRecord(_: ManageState, fd: FormData): Promise<Man
     if ((type === 'CNAME' || type === 'MX') && !/^[a-z0-9.-]+\.[a-z]{2,}\.?$/i.test(value)) return { error: `A ${type} record needs a hostname, e.g. mail.example.com` };
     if (type === 'TXT' && !value) return { error: 'Enter the text value.' };
   }
+  const backend = await dnsBackend(r.payload, r.domain);
+  if (!backend) return { error: 'DNS is temporarily unavailable.' };
   try {
-    const rec = { type, host, value, ttl, priority };
-    if (op === 'add') await r.supplier.registrar.addDns(name, rec);
-    else await r.supplier.registrar.deleteDns(name, rec);
-  } catch (err) { return { error: friendly(err) }; }
+    const rec = { type, host, value, ttl, priority, proxied: fd.get('proxied') === 'on' };
+    if (op === 'add') await backend.add(rec);
+    else await backend.remove(rec);
+  } catch (err) { return { error: dnsError(err) }; }
   await record(r.ctx, `domains.dns_${op}`, name, { type, host });
   return done(name, op === 'add' ? 'Record added. It can take a few minutes to start working.' : 'Record deleted.');
 }
