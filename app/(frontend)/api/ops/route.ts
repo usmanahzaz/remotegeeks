@@ -55,6 +55,20 @@ export async function GET(req: Request) {
         const domain = (url.searchParams.get('domain') ?? '').toLowerCase().replace(/[^a-z0-9.-]/g, '');
         return NextResponse.json({ domain, order: email ? await email.findOrder(domain) : 'no provider' });
       }
+      if (raw === 'titan-probe') {
+        // Read-only GET against the Titan REST API; returns ResellerClub's raw status and body (credentials never echoed)
+        const cfg = (rc.rc as unknown as { cfg: { resellerId: string; apiKey: string; test: boolean } }).cfg;
+        const sub = (url.searchParams.get('sub') ?? '').replace(/[^a-z0-9/_-]/gi, '');
+        const qs = new URLSearchParams({ 'auth-userid': cfg.resellerId, 'api-key': cfg.apiKey });
+        for (const [k, v] of url.searchParams) if (k.startsWith('p.')) qs.append(k.slice(2), v);
+        const host = cfg.test ? 'https://test.httpapi.com' : 'https://httpapi.com';
+        const out: unknown[] = [];
+        for (const headers of [{ Accept: 'application/json' }, { 'Content-Type': 'application/x-www-form-urlencoded', type: 'text', enabled: 'true' }] as Record<string, string>[]) {
+          const r = await fetch(`${host}/restapi/product/titanmailglobal${sub ? `/${sub}` : ''}?${qs}`, { headers, signal: AbortSignal.timeout(20_000) });
+          out.push({ headers: Object.keys(headers), status: r.status, body: (await r.text()).slice(0, 1500).replaceAll(cfg.apiKey, '[key]') });
+        }
+        return NextResponse.json(out);
+      }
       if (raw === 'available') {
         const name = (url.searchParams.get('name') ?? 'rgcheck12345').replace(/[^a-z0-9-]/gi, '');
         const tlds = (url.searchParams.get('tlds') ?? 'com').split(',').map((t) => t.replace(/[^a-z0-9.]/gi, '')).filter(Boolean).slice(0, 25);
