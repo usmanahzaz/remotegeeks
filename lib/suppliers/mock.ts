@@ -60,6 +60,7 @@ export class MockRegistrar implements Registrar {
   async setLock(orderId: string, locked: boolean) { const d = [...domains.values()].find((x) => x.orderId === orderId); if (d) d.locked = locked; }
   async setPrivacy(orderId: string, on: boolean) { const d = [...domains.values()].find((x) => x.orderId === orderId); if (d) d.privacy = on; }
   async getAuthCode() { return 'MOCK-AUTH-CODE'; }
+  async activateDns() { /* nothing to do */ }
   async getBalance() { return 500; }
   async listDns(domain: string) { return dns.get(domain) ?? [{ type: 'A' as const, host: '@', value: '192.0.2.10', ttl: 3600 }]; }
   async addDns(domain: string, r: DnsRecord) { dns.set(domain, [...(await this.listDns(domain)), r]); }

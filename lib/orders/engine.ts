@@ -270,6 +270,11 @@ async function upsertDomain(payload: Payload, item: OrderItem, info: DomainInfo,
 
 async function finishDomain(payload: Payload, item: OrderItem, info: DomainInfo, mode: string) {
   const domain = await upsertDomain(payload, item, info, mode);
+  // On our DNS: switch ResellerClub's DNS hosting on so records (website, email) can be added
+  if (domain.dnsMode === 'supplier' && item.kind !== 'domain_renew') {
+    const s = await getRegistrar(payload, supplierLogger(payload, item.id));
+    await s?.registrar.activateDns(info.orderId).catch((err) => console.warn(`[supplier] DNS activation for ${info.domain} failed: ${err instanceof Error ? err.message : String(err)}`));
+  }
   const serviceData = {
     label: domain.name,
     organisation: item.organisation as number,

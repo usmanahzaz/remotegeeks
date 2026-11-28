@@ -74,6 +74,7 @@ export async function GET(req: Request) {
       enabled: tlds.filter((t) => t.enabled).length,
       withCost: tlds.filter((t) => t.costRegister != null).length,
       withProductKey: tlds.filter((t) => t.supplierProductKey).length,
+      cheapest: tlds.filter((t) => t.enabled && t.priceRegister != null).sort((a, b) => a.priceRegister! - b.priceRegister!).slice(0, 12).map((t) => ({ ext: t.extension, price: t.priceRegister, renew: t.priceRenew, cost: t.costRegister })),
       list: tlds.slice(0, 40).map((t) => ({ ext: t.extension, on: t.enabled, key: t.supplierProductKey, cost: t.costRegister, renewCost: t.costRenew, price: t.priceRegister, renew: t.priceRenew, mode: t.priceMode })),
     },
     emailPlans: plans.map((p) => ({ id: p.id, name: p.name, tier: p.tier, on: p.enabled, provider: p.providerPlanId, costM: p.costMonthly, costY: p.costYearly, priceM: p.priceMonthly, priceY: p.priceYearly, mode: p.priceMode })),
@@ -104,6 +105,14 @@ export async function POST(req: Request) {
     }
     await audit(payload, { action: 'ops.email_prices', actorType: 'system', meta: { done } });
     return NextResponse.json({ ok: true, updated: done });
+  }
+
+  if (body.action === 'nameservers' && Array.isArray((body as { nameservers?: string[] }).nameservers)) {
+    const ns = ((body as { nameservers: string[] }).nameservers).map((n) => String(n).trim().toLowerCase()).filter((n) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(n)).slice(0, 4);
+    if (ns.length < 2) return NextResponse.json({ error: 'need at least two valid nameservers' }, { status: 400 });
+    await payload.updateGlobal({ slug: 'supplier-settings', overrideAccess: true, context: { skipActions: true }, data: { defaultNameservers: ns.map((host) => ({ host })) } });
+    await audit(payload, { action: 'ops.default_nameservers', actorType: 'system', meta: { ns } });
+    return NextResponse.json({ ok: true, nameservers: ns });
   }
 
   if (body.action === 'enable-tlds' && Array.isArray(body.extensions)) {

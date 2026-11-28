@@ -54,6 +54,8 @@ export interface Registrar {
   setLock(orderId: string, locked: boolean): Promise<void>;
   setPrivacy(orderId: string, enabled: boolean): Promise<void>;
   getAuthCode(orderId: string): Promise<string | null>;
+  /** Switch on the supplier's DNS hosting for a domain (needed before records can be added). Safe to repeat. */
+  activateDns(orderId: string): Promise<void>;
   /** Available prepaid balance in USD, or null if the supplier doesn't say. */
   getBalance(): Promise<number | null>;
   /** Cost price per product key, 1-year prices. */

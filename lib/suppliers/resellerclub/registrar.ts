@@ -145,6 +145,16 @@ export class ResellerClubRegistrar implements Registrar {
     await this.rc.call('POST', 'domains/modify-privacy-protection.json', { 'order-id': orderId, 'protect-privacy': enabled, reason: 'Customer request' }, 'domains.privacy');
   }
 
+  async activateDns(orderId: string) {
+    try {
+      await this.rc.call('POST', 'dns/activate.json', { 'order-id': orderId }, 'dns.activate');
+    } catch (err) {
+      // Already active is fine; anything else is passed on
+      if (err instanceof SupplierError && err.kind === 'fatal' && /already|active/i.test(err.message)) return;
+      throw err;
+    }
+  }
+
   async getAuthCode(orderId: string) {
     const d = await this.rc.call<Record<string, unknown>>('GET', 'domains/details.json', { 'order-id': orderId, options: 'OrderDetails' }, 'domains.auth-code');
     return d?.domsecret ? String(d.domsecret) : null;

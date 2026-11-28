@@ -198,6 +198,7 @@ export async function updateNameservers(_: ManageState, fd: FormData): Promise<M
   }
   try {
     await r.supplier.registrar.setNameservers(r.domain.supplierOrderId, ns);
+    if (mode === 'supplier') await r.supplier.registrar.activateDns(r.domain.supplierOrderId).catch(() => {}); // our DNS needs to be switched on
   } catch (err) { return { error: friendly(err) }; }
   await r.payload.update({ collection: 'domains', id: r.domain.id, overrideAccess: true, depth: 0, context: { skipAudit: true }, data: { nameservers: ns.map((host) => ({ host })), dnsMode: mode } });
   await record(r.ctx, 'domains.nameservers_changed', name, { ns });
