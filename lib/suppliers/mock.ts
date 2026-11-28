@@ -67,8 +67,9 @@ export class MockRegistrar implements Registrar {
   async getCostPrices() { return [{ productKey: 'mock-com', register: 9.5, renew: 11, transfer: 9.5, restore: 80 }, { productKey: 'mock-net', register: 11.2, renew: 12.5, transfer: 11.2, restore: 80 }]; }
   async getEmailPlanCosts() {
     return [
-      { productKey: 'titanmailglobal', planId: 'mock-starter', name: 'Business Starter', monthly: 1, yearly: 10 },
-      { productKey: 'titanmailglobal', planId: 'mock-pro', name: 'Business Professional', monthly: 2, yearly: 20 },
+      { productKey: 'titanmailglobal', planId: 'mock-professional', name: 'Titan Professional', monthly: 0.6, yearly: 6.5 },
+      { productKey: 'titanmailglobal', planId: 'mock-business', name: 'Titan Business', monthly: 1, yearly: 11 },
+      { productKey: 'titanmailglobal', planId: 'mock-enterprise', name: 'Titan Enterprise', monthly: 2.4, yearly: 26 },
     ];
   }
 }

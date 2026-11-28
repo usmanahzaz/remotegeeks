@@ -138,6 +138,7 @@ export interface Config {
     'site-settings': SiteSetting;
     home: Home;
     'web-hosting': WebHosting;
+    'premium-email': PremiumEmail;
     'cloud-hosting': CloudHosting;
     docs: Doc;
     resources: Resource;
@@ -151,6 +152,7 @@ export interface Config {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
     'web-hosting': WebHostingSelect<false> | WebHostingSelect<true>;
+    'premium-email': PremiumEmailSelect<false> | PremiumEmailSelect<true>;
     'cloud-hosting': CloudHostingSelect<false> | CloudHostingSelect<true>;
     docs: DocsSelect<false> | DocsSelect<true>;
     resources: ResourcesSelect<false> | ResourcesSelect<true>;
@@ -406,11 +408,18 @@ export interface EmailPlan {
   featured?: boolean | null;
   sortOrder?: number | null;
   /**
-   * One or two sentences under the plan name
+   * Which Titan plan this is. Its features, storage and comparison come from this (set automatically by the price sync).
+   */
+  tier?: ('professional' | 'business' | 'enterprise') | null;
+  /**
+   * Optional. Leave empty to use the standard line for the tier.
    */
   blurb?: string | null;
   storageGb?: number | null;
   minMailboxes?: number | null;
+  /**
+   * Optional. Leave empty to show the standard highlights for the tier.
+   */
   features?:
     | {
         text: string;
@@ -1336,6 +1345,7 @@ export interface EmailPlansSelect<T extends boolean = true> {
   enabled?: T;
   featured?: T;
   sortOrder?: T;
+  tier?: T;
   blurb?: T;
   storageGb?: T;
   minMailboxes?: T;
@@ -2272,6 +2282,261 @@ export interface WebHosting {
           id?: string | null;
         }[]
       | null;
+  };
+  faq?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    note?: {
+      before?: string | null;
+      link?: {
+        label?: string | null;
+        href?: string | null;
+      };
+      after?: string | null;
+    };
+    items?:
+      | {
+          q?: string | null;
+          a?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  cta?: {
+    title?: string | null;
+    text?: string | null;
+    primary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    secondary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "premium-email".
+ */
+export interface PremiumEmail {
+  id: number;
+  meta?: {
+    title?: string | null;
+  };
+  hero?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    lead?: string | null;
+    primary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    secondary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    points?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    inbox?: {
+      domain?: string | null;
+      rows?:
+        | {
+            initial?: string | null;
+            from?: string | null;
+            subject?: string | null;
+            time?: string | null;
+            unread?: boolean | null;
+            id?: string | null;
+          }[]
+        | null;
+      badge?: string | null;
+    };
+  };
+  plans?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    billingLabel?: string | null;
+    billing?:
+      | {
+          value?: string | null;
+          label?: string | null;
+          unit?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    defaultBilling?: string | null;
+    cta?: string | null;
+    note?: string | null;
+    empty?: string | null;
+  };
+  why?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    items?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  tools?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    items?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  enterprise?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    items?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  compare?: {
+    eyebrow?: string | null;
+    title?: string | null;
+  };
+  setup?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    steps?:
+      | {
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    cta?: {
+      label?: string | null;
+      href?: string | null;
+    };
   };
   faq?: {
     eyebrow?: string | null;
@@ -3642,6 +3907,195 @@ export interface WebHostingSelect<T extends boolean = true> {
               title?: T;
               text?: T;
               id?: T;
+            };
+      };
+  faq?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        note?:
+          | T
+          | {
+              before?: T;
+              link?:
+                | T
+                | {
+                    label?: T;
+                    href?: T;
+                  };
+              after?: T;
+            };
+        items?:
+          | T
+          | {
+              q?: T;
+              a?: T;
+              id?: T;
+            };
+      };
+  cta?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+        primary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+        secondary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "premium-email_select".
+ */
+export interface PremiumEmailSelect<T extends boolean = true> {
+  meta?:
+    | T
+    | {
+        title?: T;
+      };
+  hero?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        titleAccent?: T;
+        lead?: T;
+        primary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+        secondary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+        points?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        inbox?:
+          | T
+          | {
+              domain?: T;
+              rows?:
+                | T
+                | {
+                    initial?: T;
+                    from?: T;
+                    subject?: T;
+                    time?: T;
+                    unread?: T;
+                    id?: T;
+                  };
+              badge?: T;
+            };
+      };
+  plans?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        billingLabel?: T;
+        billing?:
+          | T
+          | {
+              value?: T;
+              label?: T;
+              unit?: T;
+              id?: T;
+            };
+        defaultBilling?: T;
+        cta?: T;
+        note?: T;
+        empty?: T;
+      };
+  why?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        items?:
+          | T
+          | {
+              icon?: T;
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  tools?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        items?:
+          | T
+          | {
+              icon?: T;
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  enterprise?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        items?:
+          | T
+          | {
+              icon?: T;
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  compare?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+      };
+  setup?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        steps?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+        cta?:
+          | T
+          | {
+              label?: T;
+              href?: T;
             };
       };
   faq?:

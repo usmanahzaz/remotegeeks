@@ -66,6 +66,25 @@ if (cloudPage.canvas?.workspace === 'acme') {
   payload.logger.info('Renamed the Cloud Hosting demo workspace to RemoteGeeks');
 }
 
+// 2c. Premium Email in the site navigation (pages saved before it existed don't get new defaults)
+const siteSettings = (await payload.findGlobal({ slug: 'site-settings' })) as {
+  hostingMenu?: { items?: { label: string; href: string; icon?: string; text?: string }[] };
+  footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] };
+};
+const menuItems = siteSettings.hostingMenu?.items ?? [];
+const footerCols = siteSettings.footer?.columns ?? [];
+const footerHasEmail = footerCols.some((c) => c.links?.some((l) => l.href === '/premium-email'));
+if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
+  await payload.updateGlobal({
+    slug: 'site-settings',
+    data: {
+      hostingMenu: { ...siteSettings.hostingMenu, items: menuItems.some((i) => i.href === '/premium-email') ? menuItems : [...menuItems, { label: 'Premium Email', href: '/premium-email', icon: 'mail', text: 'Professional email on your own domain, on every device.' }] },
+      footer: { ...siteSettings.footer, columns: footerCols.map((c) => ({ ...c, links: (c.links ?? []).map((l) => (l.label === 'Business Email' && l.href === '/web-hosting' ? { label: 'Premium Email', href: '/premium-email' } : l)) })) },
+    } as never,
+  });
+  payload.logger.info('Added Premium Email to the site navigation');
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

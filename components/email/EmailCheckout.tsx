@@ -46,7 +46,7 @@ export function EmailCheckout(props: { plans: EmailPlanPrice[]; initialPlan?: st
                 <span className={e.planBody}>
                   <span className={e.planName}>{x.name}{x.featured && <span className={e.badge}>Most popular</span>}</span>
                   <span className={e.planPrice}>{formatUsd(x.monthly)}<small> / mailbox / month</small></span>
-                  {x.storageGb != null && <span className={e.planMeta}>{x.storageGb} GB per mailbox</span>}
+                  {x.blurb && <span className={e.planMeta}>{x.blurb}</span>}
                   {x.features.slice(0, 3).map((f) => <span key={f} className={e.planMeta}><Icon name="check" size={12} strokeWidth={2.6} /> {f}</span>)}
                 </span>
               </label>

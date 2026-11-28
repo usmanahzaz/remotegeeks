@@ -19,6 +19,7 @@ export const site = {
     items: [
       { label: 'Web Hosting', href: '/web-hosting', icon: 'globe' as IconName, text: 'Websites, WordPress, business email and domains on cPanel.' },
       { label: 'Cloud Hosting', href: '/cloud-hosting', icon: 'cloud' as IconName, text: 'Apps, containers, databases and AI projects from GitHub.' },
+      { label: 'Premium Email', href: '/premium-email', icon: 'mail' as IconName, text: 'Professional email on your own domain, on every device.' },
     ],
     footerText: 'Not sure which one you need?',
     footerLink: { label: 'Compare products →', href: '/#compare' },
@@ -38,7 +39,7 @@ export const site = {
         links: [
           { label: 'Web Hosting', href: '/web-hosting' },
           { label: 'WordPress Hosting', href: '/web-hosting' },
-          { label: 'Business Email', href: '/web-hosting' },
+          { label: 'Premium Email', href: '/premium-email' },
           { label: 'Cloud Hosting', href: '/cloud-hosting' },
           { label: 'Databases', href: '/cloud-hosting' },
         ],

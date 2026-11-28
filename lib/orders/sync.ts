@@ -5,6 +5,7 @@ import { SupplierError, type Registrar, type TldCosts } from '../suppliers/types
 import { pricingSettings } from '../../cms/pricing';
 import { notifyStaff } from './notify';
 import { processDueItems } from './engine';
+import { TIER_INFO, tierFromName } from '../email/titan-plans';
 
 /**
  * Keeping our catalogue and domains in step with ResellerClub:
@@ -111,7 +112,12 @@ export async function syncPrices(payload: Payload) {
       plansUpdated++;
     } else {
       const slug = `email-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${p.planId}`.slice(0, 60);
-      await payload.create({ collection: 'email-plans', data: { name: p.name, slug, enabled: settings.autoEnableNew && p.monthly != null, priceMode: 'auto', ...data }, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+      const tier = tierFromName(p.name);
+      await payload.create({
+        collection: 'email-plans',
+        data: { name: tier ? TIER_INFO[tier].name : p.name, slug, tier, storageGb: tier ? TIER_INFO[tier].storageGb : undefined, sortOrder: tier ? (['professional', 'business', 'enterprise'].indexOf(tier) + 1) * 10 : 100, enabled: settings.autoEnableNew && p.monthly != null, priceMode: 'auto', ...data },
+        overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true },
+      });
       plansAdded++;
     }
   }

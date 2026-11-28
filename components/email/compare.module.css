@@ -1,0 +1,12 @@
+.wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
+.table thead th { position: sticky; top: 0; background: var(--surface); padding: 14px 16px; font-size: 14px; font-weight: 600; text-align: center; border-bottom: 1px solid var(--line); }
+.table thead th:first-child { text-align: left; }
+.table tbody th { text-align: left; font-weight: 400; color: var(--ink-2); padding: 11px 16px; }
+.table td { text-align: center; padding: 11px 16px; }
+.table tbody tr:not(.group) { border-bottom: 1px solid var(--line); transition: background-color 140ms ease; }
+.table tbody tr:not(.group):hover { background: #fcfbf8; }
+.group th { padding: 22px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--line); }
+.value { font-weight: 600; font-variant-numeric: tabular-nums; }
+.no { color: var(--line-2); }
+.table td > svg { display: block; margin: 0 auto; }

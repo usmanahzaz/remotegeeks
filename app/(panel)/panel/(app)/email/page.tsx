@@ -5,6 +5,8 @@ import { EmptyState, PageHead, Section, SoonNote, formatDate } from '@/component
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { getEmailPlanPrices } from '@/lib/pricing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
+import { EmailCompare } from '@/components/email/Compare';
+import type { Tier } from '@/lib/email/titan-plans';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Premium Email' };
@@ -57,13 +59,19 @@ export default async function EmailPage() {
               <div className={s.planPrice}>{formatUsd(p.monthly)}<small>per mailbox / month</small></div>
               {p.yearly != null && <span className={s.planYearly}>or {formatUsd(p.yearly)} per mailbox / year</span>}
               <ul className={s.planFeatures}>
-                {p.storageGb != null && <li><Icon name="check" size={14} strokeWidth={2.4} />{p.storageGb} GB per mailbox</li>}
                 {p.features.map((f) => <li key={f}><Icon name="check" size={14} strokeWidth={2.4} />{f}</li>)}
               </ul>
               <Link href={`/panel/email/new?plan=${p.slug}`} className={`btn ${p.featured ? 'btn--dark' : 'btn--light'} btn--sm btn--block`}>Choose {p.name}</Link>
             </div>
           ))}
         </div>
+      )}
+
+      {plans.some((p) => p.tier) && (
+        <details className={`card ${s.panelCard} ${s.compareBox}`}>
+          <summary className={s.cardHead}><span className={s.cardTitle}>Compare all features</span><Icon name="chevron" size={16} /></summary>
+          <EmailCompare tiers={plans.map((p) => p.tier).filter(Boolean) as Tier[]} names={Object.fromEntries(plans.filter((p) => p.tier).map((p) => [p.tier, p.name]))} />
+        </details>
       )}
 
       <div className={`reveal-stagger is-visible ${s.features}`}>

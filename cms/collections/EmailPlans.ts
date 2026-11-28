@@ -46,7 +46,13 @@ export const EmailPlans: CollectionConfig = {
         { name: 'sortOrder', type: 'number', defaultValue: 100 },
       ],
     },
-    { name: 'blurb', type: 'textarea', admin: { description: 'One or two sentences under the plan name' } },
+    {
+      name: 'tier',
+      type: 'select',
+      options: [{ label: 'Professional', value: 'professional' }, { label: 'Business', value: 'business' }, { label: 'Enterprise', value: 'enterprise' }],
+      admin: { description: 'Which Titan plan this is. Its features, storage and comparison come from this (set automatically by the price sync).' },
+    },
+    { name: 'blurb', type: 'textarea', admin: { description: 'Optional. Leave empty to use the standard line for the tier.' } },
     {
       type: 'row',
       fields: [
@@ -54,7 +60,7 @@ export const EmailPlans: CollectionConfig = {
         { name: 'minMailboxes', type: 'number', defaultValue: 1, min: 1 },
       ],
     },
-    { name: 'features', type: 'array', fields: [{ name: 'text', type: 'text', required: true }] },
+    { name: 'features', type: 'array', admin: { description: 'Optional. Leave empty to show the standard highlights for the tier.' }, fields: [{ name: 'text', type: 'text', required: true }] },
     ...pricingFields(EMAIL_KINDS, 'USD per mailbox'),
     {
       type: 'collapsible',

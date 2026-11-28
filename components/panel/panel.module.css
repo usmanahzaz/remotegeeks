@@ -305,3 +305,9 @@ a.attentionItem:hover { background: #fcfbf8; }
 .planFeatures { display: flex; flex-direction: column; gap: 8px; font-size: 14px; padding: 4px 0; }
 .planFeatures li { display: flex; gap: 8px; align-items: center; }
 .planFeatures svg { color: var(--green); flex: none; }
+
+/* Email plan comparison (milestone 6) */
+.compareBox summary { cursor: pointer; list-style: none; }
+.compareBox summary::-webkit-details-marker { display: none; }
+.compareBox summary svg { transition: transform 200ms var(--ease-out); color: var(--muted); }
+.compareBox[open] summary svg { transform: rotate(90deg); }
