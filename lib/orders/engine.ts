@@ -180,9 +180,11 @@ async function upsertDomain(payload: Payload, item: OrderItem, info: DomainInfo,
     lastSyncedAt: new Date().toISOString(),
   };
   const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: data.name } }, limit: 1, depth: 0, overrideAccess: true });
+  // New domains: our DNS unless the customer chose their own nameservers at checkout
+  const chosen = ((item.details ?? {}) as Details).nameservers ?? [];
   return docs[0]
     ? payload.update({ collection: 'domains', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
-    : payload.create({ collection: 'domains', data, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+    : payload.create({ collection: 'domains', data: { ...data, dnsMode: chosen.length ? 'custom' : 'supplier' }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
 }
 
 async function finishDomain(payload: Payload, item: OrderItem, info: DomainInfo, mode: string) {

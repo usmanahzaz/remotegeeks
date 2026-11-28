@@ -32,6 +32,16 @@ import { revalidateSite } from './cms/revalidate';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** The site and the customer portal (portal.<domain>) are both trusted origins for cookie sign-in. */
+const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || '';
+const portalURL = process.env.PORTAL_URL || (serverURL ? serverURL.replace(/^(https?:\/\/)(www\.)?/, '$1portal.') : '');
+const trustedOrigins = [
+  serverURL,
+  portalURL,
+  serverURL.includes('://www.') ? serverURL.replace('://www.', '://') : serverURL.replace('://', '://www.'),
+  ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:3000', 'http://portal.localhost:3000'] : []),
+].filter(Boolean);
+
 /** One global per website page; edits go live by re-rendering the affected page. */
 const pageGlobals: GlobalConfig[] = Object.entries(PAGES).map(([slug, page]) => ({
   slug,
@@ -50,7 +60,8 @@ const pageGlobals: GlobalConfig[] = Object.entries(PAGES).map(([slug, page]) => 
 }));
 
 export default buildConfig({
-  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || '',
+  serverURL,
+  csrf: trustedOrigins,
   secret: process.env.PAYLOAD_SECRET || '',
   cookiePrefix: 'rg',
   admin: {

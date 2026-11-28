@@ -1,4 +1,4 @@
-import { SupplierError, type Availability, type DomainInfo, type Registrar } from './types';
+import { SupplierError, type Availability, type DnsRecord, type DomainInfo, type Registrar } from './types';
 
 /**
  * Stand-in registrar for local development and staging (never allowed on the live site).
@@ -7,6 +7,7 @@ import { SupplierError, type Availability, type DomainInfo, type Registrar } fro
  */
 const domains = new Map<string, DomainInfo>();
 const attempts = new Map<string, number>();
+const dns = new Map<string, DnsRecord[]>();
 const yearFrom = (iso: string | null, years: number) => {
   const d = iso ? new Date(iso) : new Date();
   d.setFullYear(d.getFullYear() + years);
@@ -58,6 +59,9 @@ export class MockRegistrar implements Registrar {
   async setPrivacy(orderId: string, on: boolean) { const d = [...domains.values()].find((x) => x.orderId === orderId); if (d) d.privacy = on; }
   async getAuthCode() { return 'MOCK-AUTH-CODE'; }
   async getBalance() { return 500; }
+  async listDns(domain: string) { return dns.get(domain) ?? [{ type: 'A' as const, host: '@', value: '192.0.2.10', ttl: 3600 }]; }
+  async addDns(domain: string, r: DnsRecord) { dns.set(domain, [...(await this.listDns(domain)), r]); }
+  async deleteDns(domain: string, r: DnsRecord) { dns.set(domain, (await this.listDns(domain)).filter((x) => !(x.type === r.type && x.host === r.host && x.value === r.value))); }
   async getCostPrices() { return [{ productKey: 'mock-com', register: 9.5, renew: 11, transfer: 9.5, restore: 80 }, { productKey: 'mock-net', register: 11.2, renew: 12.5, transfer: 11.2, restore: 80 }]; }
   async getEmailPlanCosts() {
     return [

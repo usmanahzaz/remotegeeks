@@ -48,9 +48,17 @@ export async function POST(req: Request) {
 async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: Stripe.Event) {
   switch (event.type) {
     case 'checkout.session.completed':
-    case 'checkout.session.async_payment_succeeded':
-      await fulfilCheckoutSession(payload, (event.data.object as Stripe.Checkout.Session).id);
+    case 'checkout.session.async_payment_succeeded': {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (session.metadata?.orderId) {
+        // Portal orders (domains, email): payment confirmed → the order engine takes over
+        const { fulfilOrderSession } = await import('@/lib/orders/payments');
+        await fulfilOrderSession(payload, session.id);
+      } else {
+        await fulfilCheckoutSession(payload, session.id);
+      }
       break;
+    }
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':

@@ -31,6 +31,9 @@ export type DomainInfo = {
 
 export type OrderResult = { orderId: string; complete: boolean; supplierStatus: string; description?: string };
 
+export const DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT'] as const;
+export type DnsRecord = { type: (typeof DNS_TYPES)[number]; host: string; value: string; ttl: number; priority?: number };
+
 export type TldCosts = { productKey: string; register?: number; renew?: number; transfer?: number; restore?: number };
 
 /** A Titan plan as the supplier sells it: costs per mailbox (monthly = per month, yearly = per year). */
@@ -55,6 +58,10 @@ export interface Registrar {
   getBalance(): Promise<number | null>;
   /** Cost price per product key, 1-year prices. */
   getCostPrices(): Promise<TldCosts[]>;
+  /** DNS records on the supplier's nameservers (domains using RemoteGeeks DNS). */
+  listDns(domain: string): Promise<DnsRecord[]>;
+  addDns(domain: string, record: DnsRecord): Promise<void>;
+  deleteDns(domain: string, record: DnsRecord): Promise<void>;
   /** Titan plans with their cost per mailbox. */
   getEmailPlanCosts(): Promise<EmailPlanCost[]>;
 }

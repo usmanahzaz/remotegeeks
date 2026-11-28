@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { RcClient, type RcConfig } from './client';
-import { SupplierError, type Availability, type EmailPlanCost, type Contact, type DomainInfo, type OrderResult, type Registrar, type SupplierLogger, type TldCosts } from '../types';
+import { SupplierError, type Availability, type DnsRecord, type EmailPlanCost, type Contact, type DomainInfo, type OrderResult, type Registrar, type SupplierLogger, type TldCosts } from '../types';
 
 /**
  * Domains through ResellerClub's HTTP API. Response fields follow ResellerClub's documented examples;
@@ -146,6 +146,37 @@ export class ResellerClubRegistrar implements Registrar {
   async getAuthCode(orderId: string) {
     const d = await this.rc.call<Record<string, unknown>>('GET', 'domains/details.json', { 'order-id': orderId, options: 'OrderDetails' }, 'domains.auth-code');
     return d?.domsecret ? String(d.domsecret) : null;
+  }
+
+  // DNS on ResellerClub's nameservers (dns/manage/*). Hosts are relative to the domain; "@" is the domain itself.
+  private static DNS_PATH: Record<DnsRecord['type'], string> = { A: 'ipv4', AAAA: 'ipv6', CNAME: 'cname', MX: 'mx', TXT: 'txt' };
+
+  async listDns(domain: string): Promise<DnsRecord[]> {
+    const out: DnsRecord[] = [];
+    for (const type of Object.keys(ResellerClubRegistrar.DNS_PATH) as DnsRecord['type'][]) {
+      let r: Record<string, unknown>;
+      try {
+        r = await this.rc.call<Record<string, unknown>>('GET', 'dns/manage/search-records.json', { 'domain-name': domain, type, 'no-of-records': 50, 'page-no': 1 }, 'dns.search');
+      } catch (err) {
+        if (err instanceof SupplierError && err.kind === 'fatal') continue; // no records of this type / DNS not active
+        throw err;
+      }
+      for (const [k, v] of Object.entries(r ?? {})) {
+        if (!/^\d+$/.test(k) || !v || typeof v !== 'object') continue;
+        const rec = v as Record<string, unknown>;
+        const host = String(rec.host ?? '');
+        out.push({ type, host: host === domain || host === '' ? '@' : host.replace(new RegExp(`\\.${domain.replace(/\./g, '\\.')}$`), ''), value: String(rec.value ?? ''), ttl: num(rec.timetolive) ?? 3600, priority: num(rec.priority) });
+      }
+    }
+    return out;
+  }
+
+  async addDns(domain: string, r: DnsRecord) {
+    await this.rc.call('POST', `dns/manage/add-${ResellerClubRegistrar.DNS_PATH[r.type]}-record.json`, { 'domain-name': domain, host: r.host === '@' ? '' : r.host, value: r.value, ttl: r.ttl, priority: r.type === 'MX' ? (r.priority ?? 10) : undefined }, 'dns.add');
+  }
+
+  async deleteDns(domain: string, r: DnsRecord) {
+    await this.rc.call('POST', `dns/manage/delete-${ResellerClubRegistrar.DNS_PATH[r.type]}-record.json`, { 'domain-name': domain, host: r.host === '@' ? '' : r.host, value: r.value }, 'dns.delete');
   }
 
   async getBalance() {

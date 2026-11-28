@@ -138,7 +138,7 @@ export function Shell({
             <span className={s.crumbs}>
               <span className={s.crumbOrg}>{organisation.name}</span>
               <span aria-hidden="true" className={s.crumbOrg}>/</span>
-              <strong>{current?.label ?? 'Portal'}</strong>
+              <strong>{current?.label ?? (pathname.startsWith('/panel/orders') ? 'Orders' : 'Portal')}</strong>
             </span>
           </div>
           <div className={s.newWrap} ref={menuRef}>

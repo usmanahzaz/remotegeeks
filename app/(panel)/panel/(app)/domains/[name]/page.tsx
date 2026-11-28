@@ -1,0 +1,69 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Icon } from '@/components/Icon';
+import { AuthCode, DnsRecords, NameserversForm, SettingSwitch } from '@/components/domains/manage';
+import { Notice } from '@/components/panel/forms';
+import { StatusPill } from '@/components/panel/StatusPill';
+import { PageHead, Section, formatDate, relativeDays } from '@/components/panel/ui';
+import { listDnsRecords } from '@/lib/domains/actions';
+import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import s from '@/components/domains/domains.module.css';
+
+export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
+  return { title: decodeURIComponent((await params).name) };
+}
+
+export default async function DomainPage({ params }: { params: Promise<{ name: string }> }) {
+  const name = decodeURIComponent((await params).name).toLowerCase();
+  const { organisation, role } = await requirePanel();
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: name }, organisation: { equals: organisation.id } }, limit: 1, depth: 0, overrideAccess: true });
+  const d = docs[0];
+  if (!d) notFound();
+
+  const settings = await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true });
+  const hasDefaultDns = (settings.defaultNameservers ?? []).length >= 2;
+  const manageable = d.status === 'active' && !!d.supplierOrderId;
+  const canManage = role === 'owner' || role === 'developer';
+  const canBill = role === 'owner' || role === 'billing';
+  const dns = manageable && d.dnsMode === 'supplier' ? await listDnsRecords(name) : null;
+  const ns = (d.nameservers ?? []).map((n) => n.host);
+
+  return (
+    <>
+      <div className="enter"><Link href="/panel/domains" className="link-arrow" style={{ fontSize: 14, color: 'var(--muted)' }}>← All domains</Link></div>
+      <PageHead title={d.name} action={<StatusPill status={d.status} />} />
+      {d.status === 'pending_transfer' && <Notice tone="info">The transfer is in progress. If the registry emails you to approve it, please do — most transfers finish within 5–7 days.</Notice>}
+      {d.status === 'expired' && <Notice tone="error">This domain has expired. Contact support to restore it before it’s released.</Notice>}
+      {!canManage && <Notice tone="info">You have view access. Owners and developers can change settings.</Notice>}
+
+      <div className={`reveal-stagger is-visible ${s.facts}`}>
+        <div className={`card ${s.fact}`}><span>{d.autoRenew ? 'Renews' : 'Expires'}</span><strong>{d.expiresAt ? formatDate(d.expiresAt) : 'Pending'}</strong>{d.expiresAt && <span>{relativeDays(d.expiresAt)}</span>}</div>
+        <div className={`card ${s.fact}`}><span>DNS</span><strong>{d.dnsMode === 'supplier' ? 'RemoteGeeks DNS' : d.dnsMode === 'cloudflare' ? 'Cloudflare' : 'Custom nameservers'}</strong><span>{ns.slice(0, 2).join(', ') || '—'}</span></div>
+        <div className={`card ${s.fact}`}><span>Protection</span><strong>{d.locked ? 'Locked' : 'Unlocked'}</strong><span>{d.privacy ? 'WHOIS privacy on' : 'WHOIS privacy off'}</span></div>
+      </div>
+
+      <Section title="Settings" delay={90}>
+        <SettingSwitch domain={name} setting="autoRenew" title="Auto-renew" text="Renew automatically each year with your saved card so you never lose the domain." value={!!d.autoRenew} disabled={!canBill} />
+        <SettingSwitch domain={name} setting="locked" title="Transfer lock" text="Stops anyone moving the domain to another registrar. Keep it on unless you’re transferring away." value={!!d.locked} disabled={!canManage || !manageable} />
+        <SettingSwitch domain={name} setting="privacy" title="WHOIS privacy" text="Hides your name, email and address from public WHOIS lookups." value={!!d.privacy} disabled={!canManage || !manageable} />
+      </Section>
+
+      <Section title="Nameservers" delay={140}>
+        {manageable ? <NameserversForm domain={name} current={ns} mode={d.dnsMode ?? 'custom'} hasDefaultDns={hasDefaultDns} disabled={!canManage} /> : <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}>Available once the domain is active.</div>}
+      </Section>
+
+      {dns && (
+        <Section title="DNS records" delay={180}>
+          {dns.error ? <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}><Icon name="shield" size={14} /> {dns.error}</div> : <DnsRecords domain={name} records={dns.records ?? []} disabled={!canManage} />}
+        </Section>
+      )}
+
+      {manageable && (
+        <Section title="Transfer away" delay={220}>
+          <AuthCode domain={name} disabled={role !== 'owner'} />
+        </Section>
+      )}
+    </>
+  );
+}
