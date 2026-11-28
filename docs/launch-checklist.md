@@ -30,8 +30,9 @@ customers". Items marked **You** need your accounts or decisions; the rest I can
 - [ ] Turn off coming soon: Admin → Website pages → Coming Soon → untick Enabled, and remove `FORCE_COMING_SOON` on live.
 
 ## 4. Code and deploys
-- [ ] Merge `milestone-1/billing` into `main` and switch both Railway environments to deploy from `main`
-      (staging could keep a `staging` branch).
+- [x] Branches: **`staging` deploys to staging** (remotegeeks-staging.up.railway.app), **`main` deploys to live**
+      (remotegeeks.com). Ship a change by pushing it to `staging`, checking it there, then merging `staging` into `main`.
+      Never push straight to `main` unless it's an urgent fix you've already tested.
 - [ ] Railway "Config as Code" change (Railway stops reading `railway.json` after 2026-12-01):
       `railway config migrate --variables unmanaged --apply`, review `.railway/railway.ts`, then
       `railway config migrate cutover` (reversible with `undo`). Safe either way: `npm start` now runs migrations too.
