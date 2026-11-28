@@ -107,10 +107,13 @@ export async function syncPrices(payload: Payload) {
   }
 
   // Titan email plans
-  let plansUpdated = 0, plansAdded = 0;
-  for (const p of await r.getEmailPlanCosts()) {
+  let plansUpdated = 0, plansAdded = 0, plansWithdrawn = 0;
+  const offered = await r.getEmailPlanCosts();
+  const seenPlans = new Set(offered.map((p) => `${p.productKey}:${p.planId}`));
+  for (const p of offered) {
     const data = { costMonthly: p.monthly ?? null, costYearly: p.yearly ?? null, costSyncedAt: now, providerPlanId: `${p.productKey}:${p.planId}` };
     const { docs } = await payload.find({ collection: 'email-plans', where: { providerPlanId: { equals: data.providerPlanId } }, limit: 1, depth: 0, overrideAccess: true });
+    try {
     if (docs[0]) {
       await payload.update({ collection: 'email-plans', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
       plansUpdated++;
@@ -124,8 +127,19 @@ export async function syncPrices(payload: Payload) {
       });
       plansAdded++;
     }
+    } catch (err) {
+      console.warn(`[supplier] email plan ${p.name} (${p.planId}) not saved: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
-  return `Domains: ${updated} updated, ${added} added, ${withdrawn} withdrawn${unmapped ? `, ${unmapped} not matched` : ''}. Email plans: ${plansUpdated} updated, ${plansAdded} added.`;
+  // Plans the supplier no longer offers (or old placeholders) stop being sold
+  if (offered.length) {
+    const { docs } = await payload.find({ collection: 'email-plans', where: { enabled: { equals: true } }, limit: 100, depth: 0, overrideAccess: true });
+    for (const d of docs.filter((d) => !d.providerPlanId || !seenPlans.has(d.providerPlanId))) {
+      await payload.update({ collection: 'email-plans', id: d.id, data: { enabled: false }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+      plansWithdrawn++;
+    }
+  }
+  return `Domains: ${updated} updated, ${added} added, ${withdrawn} withdrawn${unmapped ? `, ${unmapped} not matched` : ''}. Email plans: ${plansUpdated} updated, ${plansAdded} added, ${plansWithdrawn} withdrawn.`;
 }
 
 // ---------- Domains ----------

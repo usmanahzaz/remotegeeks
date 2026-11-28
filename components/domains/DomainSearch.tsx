@@ -10,9 +10,9 @@ import s from './domains.module.css';
 
 type Suggestion = { extension: string; price: number; regular: number; transfer: number | null };
 
-export function DomainSearch({ initialMode, suggestions, canBuy }: { initialMode: 'register' | 'transfer'; suggestions: Suggestion[]; canBuy: boolean }) {
+export function DomainSearch({ initialMode, initialQuery, suggestions, canBuy }: { initialMode: 'register' | 'transfer'; initialQuery?: string; suggestions: Suggestion[]; canBuy: boolean }) {
   const [mode, setMode] = useState(initialMode);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState('');
@@ -22,6 +22,12 @@ export function DomainSearch({ initialMode, suggestions, canBuy }: { initialMode
   const inCart = new Set(cart.lines.map((l) => l.domain));
 
   useEffect(() => { setMode(initialMode); }, [initialMode]);
+  // Arriving from the website's search box: search straight away
+  const ran = useRef(false);
+  useEffect(() => {
+    if (initialQuery && !ran.current) { ran.current = true; run(initialQuery, initialMode); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
 
   const run = (q = query, m = mode) => {
     if (!q.trim()) { input.current?.focus(); return; }

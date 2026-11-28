@@ -96,6 +96,23 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
+// 2e. Domains in the site navigation
+{
+  const s3 = (await payload.findGlobal({ slug: 'site-settings' })) as { hostingMenu?: { items?: { label: string; href: string; icon?: string; text?: string }[] }; footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] } };
+  const items = s3.hostingMenu?.items ?? [];
+  const cols = s3.footer?.columns ?? [];
+  const needMenu = !items.some((i) => i.href === '/domains');
+  const needFooter = !cols.some((c) => c.links?.some((l) => l.href === '/domains'));
+  if (needMenu || needFooter) {
+    const at = items.findIndex((i) => i.href === '/premium-email');
+    const domainItem = { label: 'Domains', href: '/domains', icon: 'pin', text: 'Search, register and transfer domains with free WHOIS privacy.' };
+    const newItems = needMenu ? (at >= 0 ? [...items.slice(0, at), domainItem, ...items.slice(at)] : [...items, domainItem]) : items;
+    const newCols = needFooter ? cols.map((c, i) => (i === 0 ? { ...c, links: [{ label: 'Domains', href: '/domains' }, ...(c.links ?? [])] } : c)) : cols;
+    await payload.updateGlobal({ slug: 'site-settings', data: { hostingMenu: { ...s3.hostingMenu, items: newItems }, footer: { ...s3.footer, columns: newCols } } as never });
+    payload.logger.info('Added Domains to the site navigation');
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

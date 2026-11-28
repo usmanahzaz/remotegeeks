@@ -9,8 +9,8 @@ import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Domains' };
 
-export default async function DomainsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  const { new: start } = await searchParams;
+export default async function DomainsPage({ searchParams }: { searchParams: Promise<{ new?: string; q?: string }> }) {
+  const { new: start, q } = await searchParams;
   const { organisation, role } = await requirePanel();
   const payload = await getPayloadClient();
   const prices = await getDomainPrices();
@@ -27,6 +27,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
       <PageHead title="Domains" lead="Find, register and transfer domains, then manage them in one place." />
       <DomainSearch
         initialMode={start === 'transfer' ? 'transfer' : 'register'}
+        initialQuery={q?.slice(0, 100)}
         suggestions={suggested.map((p) => ({ extension: p.extension, price: p.promo ?? p.register, regular: p.register, transfer: p.transfer }))}
         canBuy={role === 'owner' || role === 'billing'}
       />

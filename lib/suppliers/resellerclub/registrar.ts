@@ -213,20 +213,23 @@ export class ResellerClubRegistrar implements Registrar {
       const n = (node ?? {}) as Record<string, unknown>;
       return n.plans && typeof n.plans === 'object' && !Array.isArray(n.plans) ? (n.plans as Record<string, unknown>) : n;
     };
-    for (const productKey of Object.keys(costs ?? {}).filter((k) => k.startsWith('titanmail'))) {
-      // Shape of the response (keys only, no prices) so the live log shows how ResellerClub structures it
-      const shape = (o: unknown, d = 0): unknown => (o && typeof o === 'object' && d < 3 ? Object.fromEntries(Object.entries(o as object).slice(0, 4).map(([k, v]) => [k, shape(v, d + 1)])) : typeof o);
-      console.log(`[supplier] titan cost shape ${productKey}: ${JSON.stringify(shape(costs[productKey])).slice(0, 600)}`);
-      console.log(`[supplier] titan plan-details shape ${productKey}: ${JSON.stringify(shape(details?.[productKey])).slice(0, 600)}`);
-      const detailPlans = plansOf(details?.[productKey]);
-      for (const [planId, plan] of Object.entries(plansOf(costs[productKey]))) {
-        const tenures = findTenures(plan);
-        if (!tenures) continue;
-        const info = (detailPlans[planId] ?? {}) as Record<string, unknown>;
-        const name = String(info.plan_name ?? info.planname ?? info.name ?? info.plan_description ?? `Titan plan ${planId}`);
-        out.push({ productKey, planId, name, monthly: tenures['1'], yearly: tenures['12'] != null ? Math.round(tenures['12'] * 12 * 100) / 100 : undefined });
-      }
+    // Live shape (confirmed 2026-11-28): costs.titanmailglobal.plans[planId] = { add: {months: $/mailbox/mo}, renew: {...} }
+    // and plan names at details.titanmailglobal[planId].plan_name. We sell Titan Global only (not the India product).
+    const productKey = 'titanmailglobal';
+    const detailPlans = plansOf(details?.[productKey]);
+    for (const [planId, plan] of Object.entries(plansOf(costs?.[productKey]))) {
+      const p = (plan ?? {}) as { add?: Record<string, unknown>; renew?: Record<string, unknown> };
+      // Cost = the renewal rate (higher than the first-period "add" rate), so a plan never sells at a loss later
+      const rates = p.renew && Object.keys(p.renew).length ? p.renew : p.add;
+      const monthly = num(rates?.['1']);
+      const twelve = num(rates?.['12']);
+      if (!monthly || monthly <= 0) continue; // free trials and plans without a monthly rate
+      const info = (detailPlans[planId] ?? {}) as Record<string, unknown>;
+      if (info.plan_status && String(info.plan_status).toLowerCase() !== 'active') continue;
+      const name = String(info.plan_name ?? info.planname ?? info.name ?? `Titan plan ${planId}`);
+      out.push({ productKey, planId, name, monthly, yearly: twelve != null ? Math.round(twelve * 12 * 100) / 100 : undefined });
     }
+    console.log(`[supplier] titan plans found: ${out.map((x) => `${x.name} (${x.planId}) $${x.monthly}/mo`).join(', ') || 'none'}`);
     return out;
   }
 }
