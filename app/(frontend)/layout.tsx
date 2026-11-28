@@ -28,7 +28,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {staffPreview && (
           <div className="staff-preview-bar">
-            Coming soon mode is on. Visitors only see <a href="/coming-soon">the coming soon page</a>; you see the full site because you’re signed in to the admin.
+            {staffPreview === 'preview'
+              ? <>Private preview — visitors still see <a href="/coming-soon">the coming soon page</a>. <a href="/api/preview?off=1">Leave preview</a></>
+              : <>Coming soon mode is on. Visitors only see <a href="/coming-soon">the coming soon page</a>; you see the full site because you’re signed in to the admin.</>}
           </div>
         )}
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
