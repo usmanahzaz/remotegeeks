@@ -4,16 +4,16 @@ import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
 export const TEAM_ROLES = [
-  { label: 'Owner — everything, including billing and team', value: 'owner' },
-  { label: 'Developer — services and deploys, no billing', value: 'developer' },
-  { label: 'Billing — invoices and payment methods only', value: 'billing' },
-  { label: 'Read only', value: 'readonly' },
+  { label: 'Account owner — this customer’s services, billing and team', value: 'owner' },
+  { label: 'Developer — this customer’s services, no billing', value: 'developer' },
+  { label: 'Billing — this customer’s invoices and payment methods', value: 'billing' },
+  { label: 'Read only — can view this customer’s account', value: 'readonly' },
 ] as const;
 
 /** Links a customer to an organisation with a team role. */
 export const Memberships: CollectionConfig = {
   slug: 'memberships',
-  admin: { group: 'Customers', defaultColumns: ['customer', 'organisation', 'role', 'createdAt'] },
+  admin: { group: 'Customers', defaultColumns: ['customer', 'organisation', 'role', 'createdAt'], description: 'Which customer accounts a person can use in the customer portal, and what they can do there. These roles never give access to this admin panel.' },
   access: {
     read: async ({ req }) =>
       isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean),
@@ -26,6 +26,6 @@ export const Memberships: CollectionConfig = {
   fields: [
     { name: 'customer', type: 'relationship', relationTo: 'customers', required: true, index: true },
     { name: 'organisation', type: 'relationship', relationTo: 'organisations', required: true, index: true },
-    { name: 'role', type: 'select', required: true, defaultValue: 'owner', options: TEAM_ROLES.map((r) => ({ ...r })) },
+    { name: 'role', type: 'select', required: true, defaultValue: 'owner', options: TEAM_ROLES.map((r) => ({ ...r })), admin: { description: 'Applies only inside this customer account in the portal — not to the admin panel or other customers.' } },
   ],
 };
