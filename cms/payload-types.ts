@@ -260,6 +260,8 @@ export interface Customer {
   collection: 'customers';
 }
 /**
+ * Which customer accounts a person can use in the customer portal, and what they can do there. These roles never give access to this admin panel.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "memberships".
  */
@@ -267,6 +269,9 @@ export interface Membership {
   id: number;
   customer: number | Customer;
   organisation: number | Organisation;
+  /**
+   * Applies only inside this customer account in the portal — not to the admin panel or other customers.
+   */
   role: 'owner' | 'developer' | 'billing' | 'readonly';
   updatedAt: string;
   createdAt: string;

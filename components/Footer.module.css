@@ -13,3 +13,19 @@
   padding-top: 24px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted);
 }
 @media (max-width: 640px) { .cols { gap: 40px; } }
+
+/* "A company by Digital Otters" signature */
+.maker { display: flex; flex-direction: column; gap: 6px; align-self: flex-start; color: var(--ink); text-decoration: none; }
+.makerBy { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.makerName {
+  display: inline-flex; align-items: center; gap: 0.18em;
+  font: 500 clamp(48px, 9vw, 132px)/0.95 var(--font-display); letter-spacing: -0.055em;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent-2)) no-repeat 0 100% / 0% 3px;
+  padding-bottom: 8px; transition: background-size 600ms var(--ease-out);
+}
+.makerName em { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; letter-spacing: -0.03em; color: var(--accent-2); margin-left: 0.12em; }
+.makerArrow { width: 0.42em; height: 0.42em; color: var(--accent-2); transition: transform 400ms var(--ease-out); }
+.maker:hover .makerName { background-size: 100% 3px; }
+.maker:hover .makerArrow { transform: translate(6px, -6px) rotate(0deg); }
+.maker:focus-visible { outline-offset: 8px; }
+@media (prefers-reduced-motion: reduce) { .makerName, .makerArrow { transition: none; } }
