@@ -113,8 +113,8 @@ export async function POST(req: Request) {
 
   if (body.action === 'retry-now') {
     // Re-queue every item that's waiting or retrying, to run on the next worker tick
-    const { docs } = await payload.find({ collection: 'order-items', where: { status: { in: ['paid', 'provisioning', 'waiting_supplier', 'waiting_funds'] } }, limit: 100, overrideAccess: true, depth: 0 });
-    for (const i of docs) await payload.update({ collection: 'order-items', id: i.id, overrideAccess: true, depth: 0, context: { skipAudit: true }, data: { nextAttemptAt: null, lockedUntil: null } });
+    const { docs } = await payload.find({ collection: 'order-items', where: { status: { in: ['paid', 'provisioning', 'waiting_supplier', 'waiting_funds', 'failed'] } }, limit: 100, overrideAccess: true, depth: 0 });
+    for (const i of docs) await payload.update({ collection: 'order-items', id: i.id, overrideAccess: true, depth: 0, context: { skipAudit: true }, data: { nextAttemptAt: null, lockedUntil: null, ...(i.status === 'failed' ? { status: 'paid', attempts: 0, lastError: null } : {}) } });
     return NextResponse.json({ ok: true, requeued: docs.map((i) => ({ id: i.id, kind: i.kind, label: i.label, status: i.status })) });
   }
 

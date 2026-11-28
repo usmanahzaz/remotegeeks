@@ -71,7 +71,8 @@ export class ResellerClubRegistrar implements Registrar {
     const c = this.contactParams(input.contact);
     const id = await this.rc.call<number | string>('POST', 'customers/signup.json', {
       username: input.email,
-      passwd: `${crypto.randomBytes(12).toString('base64url')}A9!`, // customers never sign in to ResellerClub; not stored
+      // ResellerClub: 8–15 letters and digits only. Customers never sign in there; not stored.
+      passwd: `${crypto.randomBytes(12).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 9)}aA7`,
       name: input.name, company: input.company || c.company, 'address-line-1': c['address-line-1'], city: c.city, state: c.state,
       country: c.country, zipcode: c.zipcode, 'phone-cc': c['phone-cc'], phone: c.phone, 'lang-pref': 'en',
     }, 'customers.signup');
