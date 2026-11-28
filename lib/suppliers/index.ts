@@ -36,6 +36,8 @@ export async function getEmailProvider(payload: Payload, log?: SupplierLogger, r
 export const supplierLogger =
   (payload: Payload, orderItem?: number | string): SupplierLogger =>
   async (e) => {
+    // Failed requests also go to the server log (action and error only; parameters can hold personal data)
+    if (!e.ok) payload.logger.warn(`[supplier] ${e.action} failed: ${e.error ?? 'unknown error'} (${e.durationMs}ms)`);
     try {
       await payload.create({
         collection: 'supplier-transactions',

@@ -25,9 +25,13 @@ export async function testConnection(payload: Payload, req?: PayloadRequest): Pr
   if (!supplier) return `${when} — not configured: choose Demo or Live and enter the reseller ID and API key.`;
   try {
     const balance = await supplier.registrar.getBalance();
-    return `${when} — connected (${supplier.mode})${balance != null ? `, balance $${balance.toFixed(2)}` : ''}.`;
+    const msg = `${when} — connected (${supplier.mode})${balance != null ? `, balance $${balance.toFixed(2)}` : ''}.`;
+    payload.logger.info(`[supplier] connection test: ${msg}`);
+    return msg;
   } catch (err) {
-    return `${when} — failed: ${err instanceof Error ? err.message : String(err)}`;
+    const msg = `${when} — failed: ${err instanceof Error ? err.message : String(err)}`;
+    payload.logger.warn(`[supplier] connection test: ${msg}`);
+    return msg;
   }
 }
 
@@ -153,7 +157,11 @@ export async function syncDomains(payload: Payload) {
 export async function refreshBalance(payload: Payload) {
   const supplier = await getRegistrar(payload, supplierLogger(payload));
   if (!supplier) return null;
-  const balance = await supplier.registrar.getBalance().catch(() => null);
+  const balance = await supplier.registrar.getBalance().catch((err) => {
+    payload.logger.warn(`[supplier] balance check failed: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  });
+  if (balance != null) payload.logger.info(`[supplier] balance $${balance.toFixed(2)} (${supplier.mode})`);
   const s = await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true });
   await setStatus(payload, { balance, balanceCheckedAt: iso() });
   if (balance != null && s.lowBalanceAlert != null && balance < s.lowBalanceAlert && (s.balance == null || s.balance >= s.lowBalanceAlert)) {
@@ -179,6 +187,7 @@ export async function tick(payload: Payload) {
       const started = iso();
       let summary: string;
       try { summary = await syncPrices(payload); } catch (err) { summary = `Failed: ${err instanceof Error ? err.message : String(err)}`; }
+      payload.logger.info(`[supplier] price sync: ${summary}`);
       await setStatus(payload, { lastSync: `${new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC — ${summary}`, lastSyncAt: started, syncRequestedAt: null });
     }
     if (age(s.lastDomainSyncAt) > 24 * HOUR) {
