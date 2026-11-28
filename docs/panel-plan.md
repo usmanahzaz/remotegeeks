@@ -244,6 +244,13 @@ and their field names, and whether mailboxes can be created through ResellerClub
 while we manage the plan, the number of mailboxes, billing and DNS. Email renewals at the supplier follow the
 Stripe subscription in milestone 7.
 
+**Milestone 7 (billing) — done, to finish with Stripe keys:** domain auto-renewal (order 30 days ahead,
+saved card charged off-session, 3 tries, then staff alerted), expiry reminders (30/7/1 days) and expired
+marking, email renewals on each paid subscription invoice, payment-failed emails, refunds per order item
+from the admin (partial allowed), Pay now for unpaid orders, Renew now, printable receipts, Stripe invoice
+PDFs for one-off payments. Tested in test mode (no Stripe); the Stripe paths (off-session charge, 3-D Secure,
+subscription renewal webhooks, refunds) still need a run with Stripe test keys and test clocks.
+
 ## 9. Needed from you (before the matching milestone)
 
 1. **ResellerClub reseller account** with demo/test API access: reseller ID and API key (milestone 4).

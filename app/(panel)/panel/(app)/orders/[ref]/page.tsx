@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AutoRefresh } from '@/components/panel/AutoRefresh';
 import { Notice } from '@/components/panel/forms';
+import { PayNow } from '@/components/panel/PayButtons';
 import { StatusPill } from '@/components/panel/StatusPill';
 import { PageHead, Section, formatDate } from '@/components/panel/ui';
 import { confirmOrderPayment } from '@/lib/domains/actions';
@@ -24,9 +25,9 @@ function steps(i: OrderItem): { label: string; state: 'done' | 'now' | 'todo' | 
   ];
 }
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ paid?: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ paid?: string; cancelled?: string }> }) {
   const { ref } = await params;
-  const { paid } = await searchParams;
+  const { paid, cancelled } = await searchParams;
   const { organisation } = await requirePanel();
   const payload = await getPayloadClient();
   if (paid === '1') await confirmOrderPayment(ref).catch(() => {}); // webhook may still be on its way
@@ -45,6 +46,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         lead={<>Order {order.reference} · {formatUsd(order.total)} · {formatDate(order.createdAt)}</>}
         action={<StatusPill status={order.status} />}
       />
+      {cancelled && order.status === 'awaiting_payment' && <Notice tone="info">Payment was cancelled — nothing was charged. You can pay whenever you’re ready.</Notice>}
+      {order.status === 'awaiting_payment' && paid !== '1' && (
+        <div className={`enter ${s.payBar}`}>
+          <span>This order is waiting for payment.</span>
+          <PayNow reference={order.reference} label={`Pay ${formatUsd(order.total)}`} />
+        </div>
+      )}
       {paid === 'test' && <Notice tone="info">Test payment — no card was charged. Real payments start once Stripe is connected.</Notice>}
       {order.status === 'attention' && <Notice tone="error">Part of this order couldn’t be completed. Our team has been told and will contact you — you won’t be charged for anything we can’t deliver.</Notice>}
 
@@ -70,7 +78,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           ))}
         </div>
       </Section>
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {order.paidAt && <Link href={`/panel/orders/${order.reference}/receipt`} className="btn btn--light btn--sm">Receipt</Link>}
         {items.every((i) => i.kind === 'email_new')
           ? <Link href="/panel/email" className="btn btn--light btn--sm">Back to Premium Email</Link>
           : <Link href="/panel/domains" className="btn btn--light btn--sm">Back to domains</Link>}

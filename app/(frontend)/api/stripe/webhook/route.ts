@@ -75,8 +75,32 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
     case 'invoice.marked_uncollectible': {
       const inv = event.data.object as Stripe.Invoice;
       await upsertInvoice(payload, inv);
+      const subId = (inv as unknown as { subscription?: string | { id: string } | null; parent?: { subscription_details?: { subscription?: string } } }).subscription;
+      const subscription = typeof subId === 'string' ? subId : subId?.id ?? (inv as unknown as { parent?: { subscription_details?: { subscription?: string } } }).parent?.subscription_details?.subscription;
+      const service = subscription
+        ? (await payload.find({ collection: 'services', where: { stripeSubscriptionId: { equals: subscription } }, limit: 1, depth: 0, overrideAccess: true })).docs[0]
+        : undefined;
       if (event.type === 'invoice.payment_failed') {
         await audit(payload, { action: 'billing.payment_failed', actorType: 'system', entity: 'invoices', entityId: inv.id, meta: { attempt: inv.attempt_count, amountDue: inv.amount_due } });
+        if (service) {
+          const { notifyCustomer } = await import('@/lib/billing/notify');
+          const { paymentFailedHtml } = await import('@/cms/emails');
+          await notifyCustomer(payload, service.organisation as number, `Payment failed for ${service.label}`, paymentFailedHtml(service.label, inv.hosted_invoice_url));
+        }
+      }
+      // A subscription period was paid: renew the email plan at the supplier
+      if (event.type === 'invoice.paid' && service?.product === 'email' && inv.billing_reason === 'subscription_cycle') {
+        const { renewEmailService } = await import('@/lib/billing/renewals');
+        await renewEmailService(payload, service, { stripeInvoiceId: inv.id, amount: (inv.amount_paid ?? 0) / 100 });
+      }
+      break;
+    }
+    case 'payment_intent.succeeded': {
+      // Renewals charged off-session (or confirmed later by the customer's bank)
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (pi.metadata?.orderId) {
+        const { markOrderPaid } = await import('@/lib/orders/engine');
+        await markOrderPaid(payload, Number(pi.metadata.orderId), { paymentIntentId: pi.id });
       }
       break;
     }

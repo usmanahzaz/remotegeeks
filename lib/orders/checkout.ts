@@ -1,0 +1,97 @@
+import type { Payload } from 'payload';
+import type Stripe from 'stripe';
+import { ensureStripeCustomer } from '../billing/fulfil';
+import { CURRENCY, getStripe, isStripeConfigured, toCents } from '../billing/stripe';
+import { markOrderPaid } from './engine';
+import type { Order, OrderItem, Organisation } from '@/cms/payload-types';
+
+/**
+ * Starting payment for an order, shared by checkout, "Pay now" on unpaid orders, and renewals.
+ *  - one-off items (domains): Stripe Checkout in payment mode, card saved for renewals, invoice PDF issued
+ *  - email plans: Stripe Checkout in subscription mode (quantity = mailboxes)
+ *  - no Stripe: test payment where the mock supplier is allowed (local, staging), otherwise refused
+ */
+export type PaymentStart = { url: string } | { error: string };
+
+const label = (i: OrderItem) =>
+  i.kind === 'domain_transfer' ? `${i.label} — transfer (includes 1 year)`
+  : i.kind === 'domain_renew' ? `${i.label} — renewal, ${i.years ?? 1} year${(i.years ?? 1) > 1 ? 's' : ''}`
+  : i.kind === 'email_new' ? `Premium Email (${i.label})`
+  : `${i.label} — registration, ${i.years ?? 1} year${(i.years ?? 1) > 1 ? 's' : ''}`;
+
+export async function startOrderPayment(payload: Payload, order: Order, items: OrderItem[], org: Organisation, origin: string): Promise<PaymentStart> {
+  const orderUrl = `/panel/orders/${order.reference}`;
+  if (isStripeConfigured()) {
+    const stripe = getStripe();
+    const customer = await ensureStripeCustomer(payload, org);
+    const email = items.find((i) => i.kind === 'email_new');
+    let params: Stripe.Checkout.SessionCreateParams;
+    if (email) {
+      const d = (email.details ?? {}) as { interval?: 'month' | 'year'; planName?: string };
+      const seats = email.quantity ?? 1;
+      params = {
+        mode: 'subscription',
+        customer,
+        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: toCents(email.amount / seats), recurring: { interval: d.interval ?? 'month' }, product_data: { name: `Premium Email${d.planName ? ` — ${d.planName}` : ''} (${email.label})` } } }],
+        subscription_data: { metadata: { orderId: String(order.id), domain: email.label } },
+      };
+    } else {
+      params = {
+        mode: 'payment',
+        customer,
+        line_items: items.map((i) => ({ quantity: 1, price_data: { currency: CURRENCY, unit_amount: toCents(i.amount), product_data: { name: label(i) } } })),
+        payment_intent_data: { metadata: { orderId: String(order.id) }, setup_future_usage: 'off_session' }, // keep the card for renewals
+        invoice_creation: { enabled: true, invoice_data: { metadata: { orderId: String(order.id) }, description: `Order ${order.reference}` } },
+      };
+    }
+    const session = await stripe.checkout.sessions.create({
+      ...params,
+      metadata: { orderId: String(order.id), organisationId: String(org.id) },
+      success_url: `${origin}${orderUrl}?paid=1`,
+      cancel_url: `${origin}${orderUrl}?cancelled=1`,
+    });
+    await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { stripeCheckoutSessionId: session.id } });
+    return { url: session.url! };
+  }
+  if (process.env.ALLOW_MOCK_SUPPLIER === 'true') {
+    await markOrderPaid(payload, order.id);
+    await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { staffNotes: 'Test payment — no card was charged (Stripe not configured)' } });
+    return { url: `${orderUrl}?paid=test` };
+  }
+  return { error: 'Online payments aren’t set up yet. Please contact us to complete this order.' };
+}
+
+/**
+ * Renewals: charge the organisation's saved card without the customer present.
+ * Returns 'paid', 'test' (no Stripe, test mode), or a reason it couldn't be charged.
+ */
+export async function chargeSavedCard(payload: Payload, order: Order, org: Organisation): Promise<'paid' | 'test' | { failed: string }> {
+  if (!isStripeConfigured()) {
+    if (process.env.ALLOW_MOCK_SUPPLIER === 'true') {
+      await markOrderPaid(payload, order.id);
+      await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { staffNotes: 'Test renewal — no card was charged (Stripe not configured)' } });
+      return 'test';
+    }
+    return { failed: 'Online payments are not set up' };
+  }
+  if (!org.stripeCustomerId) return { failed: 'No saved card' };
+  const stripe = getStripe();
+  const cust = (await stripe.customers.retrieve(org.stripeCustomerId)) as Stripe.Customer;
+  const dpm = cust.invoice_settings?.default_payment_method;
+  const pm = (typeof dpm === 'string' ? dpm : dpm?.id) ?? (await stripe.paymentMethods.list({ customer: org.stripeCustomerId, type: 'card', limit: 1 })).data[0]?.id;
+  if (!pm) return { failed: 'No saved card' };
+  try {
+    const pi = await stripe.paymentIntents.create(
+      { amount: toCents(order.total), currency: CURRENCY, customer: org.stripeCustomerId, payment_method: pm, off_session: true, confirm: true, description: `Renewal — order ${order.reference}`, metadata: { orderId: String(order.id) } },
+      { idempotencyKey: `renewal-${order.id}` }, // never charged twice for the same order
+    );
+    if (pi.status === 'succeeded') {
+      await markOrderPaid(payload, order.id, { paymentIntentId: pi.id });
+      return 'paid';
+    }
+    return { failed: pi.status === 'requires_action' ? 'Your bank needs you to confirm this payment' : `Payment ${pi.status}` };
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    return { failed: e.code === 'authentication_required' ? 'Your bank needs you to confirm this payment' : e.message ?? 'Card was declined' };
+  }
+}

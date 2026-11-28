@@ -487,6 +487,18 @@ export interface Domain {
   supplierOrderId?: string | null;
   supplierStatus?: string | null;
   lastSyncedAt?: string | null;
+  /**
+   * Expiry reminders already emailed
+   */
+  remindersSent?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -518,6 +530,15 @@ export interface Order {
   stripeCheckoutSessionId?: string | null;
   stripePaymentIntentId?: string | null;
   /**
+   * Subscription renewals
+   */
+  stripeInvoiceId?: string | null;
+  /**
+   * Automatic renewal charges tried
+   */
+  chargeAttempts?: number | null;
+  lastChargeAt?: string | null;
+  /**
    * For email plans (billed monthly or yearly)
    */
   stripeSubscriptionId?: string | null;
@@ -533,7 +554,7 @@ export interface OrderItem {
   id: number;
   order: number | Order;
   organisation: number | Organisation;
-  kind: 'domain_register' | 'domain_transfer' | 'domain_renew' | 'email_new';
+  kind: 'domain_register' | 'domain_transfer' | 'domain_renew' | 'email_new' | 'email_renew';
   /**
    * The domain, e.g. example.com
    */
@@ -584,6 +605,20 @@ export interface OrderItem {
   supplierStatus?: string | null;
   service?: (number | null) | Service;
   domain?: (number | null) | Domain;
+  /**
+   * Tick “Refund now” and save to refund this item through Stripe. The customer is emailed.
+   */
+  refund?: {
+    requested?: boolean | null;
+    /**
+     * Leave empty to refund the full item amount
+     */
+    amount?: number | null;
+    reason?: string | null;
+    refundedAmount?: number | null;
+    refundedAt?: string | null;
+    stripeRefundId?: string | null;
+  };
   lockedUntil?: string | null;
   completedAt?: string | null;
   updatedAt: string;
@@ -1178,6 +1213,7 @@ export interface DomainsSelect<T extends boolean = true> {
   supplierOrderId?: T;
   supplierStatus?: T;
   lastSyncedAt?: T;
+  remindersSent?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1197,6 +1233,9 @@ export interface OrdersSelect<T extends boolean = true> {
   items?: T;
   stripeCheckoutSessionId?: T;
   stripePaymentIntentId?: T;
+  stripeInvoiceId?: T;
+  chargeAttempts?: T;
+  lastChargeAt?: T;
   stripeSubscriptionId?: T;
   staffNotes?: T;
   updatedAt?: T;
@@ -1224,6 +1263,16 @@ export interface OrderItemsSelect<T extends boolean = true> {
   supplierStatus?: T;
   service?: T;
   domain?: T;
+  refund?:
+    | T
+    | {
+        requested?: T;
+        amount?: T;
+        reason?: T;
+        refundedAmount?: T;
+        refundedAt?: T;
+        stripeRefundId?: T;
+      };
   lockedUntil?: T;
   completedAt?: T;
   updatedAt?: T;
@@ -1608,6 +1657,7 @@ export interface SupplierSetting {
   lastSync?: string | null;
   syncRequestedAt?: string | null;
   lastSyncAt?: string | null;
+  lastBillingRunAt?: string | null;
   lastDomainSyncAt?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -3401,6 +3451,7 @@ export interface SupplierSettingsSelect<T extends boolean = true> {
   lastSync?: T;
   syncRequestedAt?: T;
   lastSyncAt?: T;
+  lastBillingRunAt?: T;
   lastDomainSyncAt?: T;
   updatedAt?: T;
   createdAt?: T;

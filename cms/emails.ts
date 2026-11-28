@@ -30,3 +30,30 @@ export const resetPasswordHtml = (token: string) =>
     '<p>Someone asked to reset the password for your RemoteGeeks account. The link works for one hour.</p>',
     { label: 'Choose a new password', href: `${base()}/panel/reset-password?token=${encodeURIComponent(token)}` },
   );
+
+/* ---------------- billing & renewals ---------------- */
+
+const panel = (path: string) => `${base()}/panel${path}`;
+const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'soon');
+const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+
+export const renewedHtml = (what: string, until?: string | null, amount?: number) =>
+  layout(`${what} renewed`, `<p><strong>${esc(what)}</strong> has been renewed${until ? ` until <strong>${day(until)}</strong>` : ''}.${amount ? ` We charged ${usd(amount)} to your saved card.` : ''}</p><p>Nothing else to do — thanks for staying with us.</p>`, { label: 'View in your dashboard', href: panel('/billing') });
+
+export const renewalFailedHtml = (what: string, expires: string | null | undefined, reason: string, orderRef: string) =>
+  layout(`We couldn’t renew ${what}`, `<p>We tried to renew <strong>${esc(what)}</strong>${expires ? `, which expires on <strong>${day(expires)}</strong>` : ''}, but the payment didn’t go through (${esc(reason)}).</p><p>Pay now to keep it — it only takes a minute.</p>`, { label: 'Pay and renew', href: panel(`/orders/${orderRef}`) });
+
+export const expiryReminderHtml = (domain: string, expires: string | null | undefined, autoRenew: boolean) =>
+  layout(`${domain} expires ${day(expires)}`, autoRenew
+    ? `<p><strong>${esc(domain)}</strong> renews automatically on ${day(expires)} using your saved card. Make sure your card is up to date.</p>`
+    : `<p>Auto-renew is off for <strong>${esc(domain)}</strong>, so it will expire on <strong>${day(expires)}</strong>. After that, someone else could register it.</p><p>Renew now or turn auto-renew on to keep it.</p>`,
+    { label: autoRenew ? 'Check payment details' : 'Renew now', href: autoRenew ? panel('/billing') : panel(`/domains/${domain}`) });
+
+export const expiredHtml = (domain: string) =>
+  layout(`${domain} has expired`, `<p><strong>${esc(domain)}</strong> has expired and your website and email on it may stop working.</p><p>It can usually still be restored for a short time. Contact us and we’ll help you get it back.</p>`, { label: 'Open your domain', href: panel(`/domains/${domain}`) });
+
+export const paymentFailedHtml = (what: string, payUrl?: string | null) =>
+  layout('Payment failed', `<p>We couldn’t take the payment for <strong>${esc(what)}</strong>. Your bank declined it or the card has expired.</p><p>Please update your card to avoid any interruption. We’ll try again automatically.</p>`, { label: payUrl ? 'Pay invoice' : 'Update payment details', href: payUrl || panel('/billing') });
+
+export const refundHtml = (what: string, amount: number) =>
+  layout('Refund issued', `<p>We’ve refunded <strong>${usd(amount)}</strong> for <strong>${esc(what)}</strong>. It usually appears on your statement within 5–10 business days.</p>`, { label: 'View billing', href: panel('/billing') });

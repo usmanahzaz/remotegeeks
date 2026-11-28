@@ -185,6 +185,11 @@ export async function tick(payload: Payload) {
       await setStatus(payload, { lastDomainSyncAt: iso() });
     }
     if (age(s.balanceCheckedAt) > HOUR) await refreshBalance(payload);
+    if (age(s.lastBillingRunAt) > HOUR) {
+      const { runBilling } = await import('../billing/renewals');
+      await runBilling(payload);
+      await setStatus(payload, { lastBillingRunAt: iso() });
+    }
   } catch (err) {
     payload.logger.error({ err }, 'supplier worker tick failed');
   } finally {

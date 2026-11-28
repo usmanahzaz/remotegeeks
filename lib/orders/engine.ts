@@ -30,6 +30,8 @@ type Details = {
   emailPlanId?: number;
   providerPlanId?: string;
   interval?: 'month' | 'year';
+  planName?: string;
+  months?: number;
 };
 
 /** Atomically take an item for up to 5 minutes. Returns false if another worker has it. */
@@ -65,8 +67,9 @@ export async function processItem(payload: Payload, id: number) {
     if (!DUE.includes(item.status as (typeof DUE)[number])) return;
 
     const supplier = await getRegistrar(payload, supplierLogger(payload, id));
-    const email = item.kind === 'email_new' ? await getEmailProvider(payload, supplierLogger(payload, id)) : null;
-    if (!supplier || (item.kind === 'email_new' && !email)) {
+    const needsEmail = item.kind === 'email_new' || item.kind === 'email_renew';
+    const email = needsEmail ? await getEmailProvider(payload, supplierLogger(payload, id)) : null;
+    if (!supplier || (needsEmail && !email)) {
       await update(payload, id, { status: 'waiting_supplier', lastError: 'Supplier connection is off or not configured (Suppliers → ResellerClub)', nextAttemptAt: minutesFromNow(10) });
       return;
     }
@@ -81,6 +84,7 @@ export async function processItem(payload: Payload, id: number) {
     else if (item.kind === 'domain_transfer') await doTransfer(payload, item, org, details, r, supplier.mode);
     else if (item.kind === 'domain_renew') await doRenew(payload, item, details, r);
     else if (item.kind === 'email_new') await doEmailNew(payload, item, org, details, r, email!);
+    else if (item.kind === 'email_renew') await doEmailRenew(payload, item, details, email!);
   } catch (err) {
     await handleError(payload, item, err);
   } finally {
@@ -155,11 +159,21 @@ async function doRenew(payload: Payload, item: OrderItem, details: Details, r: R
   if (!info) throw new SupplierError('fatal', `${domain} is not in our ResellerClub account`);
   // Already renewed? The supplier's expiry is past the one we saw when the renewal was ordered
   const prior = details.priorExpiry ? new Date(details.priorExpiry) : null;
-  if (prior && info.expiresAt && new Date(info.expiresAt) > new Date(prior.getTime() + 30 * 86_400_000)) return finishDomain(payload, item, info, 'resellerclub');
-  const result = await r.renew({ orderId: info.orderId, years: item.years ?? 1, currentExpiry: info.expiresAt ?? details.priorExpiry ?? new Date().toISOString() });
-  await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
-  const after = await r.findDomain(domain);
-  if (after) return finishDomain(payload, item, after, 'resellerclub');
+  let after: DomainInfo | null = info;
+  if (!(prior && info.expiresAt && new Date(info.expiresAt) > new Date(prior.getTime() + 30 * 86_400_000))) {
+    const result = await r.renew({ orderId: info.orderId, years: item.years ?? 1, currentExpiry: info.expiresAt ?? details.priorExpiry ?? new Date().toISOString() });
+    await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
+    after = await r.findDomain(domain);
+  }
+  if (!after) throw new SupplierError('retry', `${domain} renewal submitted; waiting to confirm`);
+  await finishDomain(payload, item, after, 'resellerclub');
+  await notifyRenewed(payload, item, domain, after.expiresAt);
+}
+
+async function notifyRenewed(payload: Payload, item: OrderItem, what: string, until: string | null | undefined) {
+  const { renewedHtml } = await import('../../cms/emails');
+  const { notifyCustomer } = await import('../billing/notify');
+  await notifyCustomer(payload, item.organisation as number, `${what} renewed`, renewedHtml(what, until, item.amount || undefined));
 }
 
 async function doEmailNew(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, email: EmailProvider) {
@@ -201,6 +215,23 @@ async function finishEmail(payload: Payload, item: OrderItem, details: Details, 
     ? await payload.update({ collection: 'services', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
     : await payload.create({ collection: 'services', data, overrideAccess: true, depth: 0, context: { skipAudit: true } });
   await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus });
+}
+
+async function doEmailRenew(payload: Payload, item: OrderItem, details: Details, email: EmailProvider) {
+  const domain = item.label.toLowerCase();
+  const info = await email.findOrder(domain);
+  if (!info) throw new SupplierError('fatal', `No Titan order found for ${domain}`);
+  // Already renewed? (the supplier's expiry moved past the one we saw when the renewal was paid)
+  const prior = details.priorExpiry ? new Date(details.priorExpiry).getTime() : 0;
+  const renewed = (i: EmailOrderInfo) => !!i.expiresAt && !!prior && new Date(i.expiresAt).getTime() > prior + 14 * 86_400_000;
+  let after = info;
+  if (!renewed(info)) {
+    await email.renew(info.orderId, details.months ?? 1);
+    after = (await email.findOrder(domain)) ?? info;
+  }
+  if (item.service) await payload.update({ collection: 'services', id: item.service as number, data: { status: 'active', currentPeriodEnd: after.expiresAt ?? undefined }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, supplierOrderId: after.orderId, supplierStatus: after.supplierStatus });
+  await notifyRenewed(payload, item, `Premium Email for ${domain}`, after.expiresAt);
 }
 
 // ---------- Recording results ----------

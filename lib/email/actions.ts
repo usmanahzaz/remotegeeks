@@ -2,10 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { audit } from '@/cms/audit';
-import { ensureStripeCustomer } from '@/lib/billing/fulfil';
-import { CURRENCY, getStripe, isStripeConfigured, toCents } from '@/lib/billing/stripe';
+import { getStripe, isStripeConfigured } from '@/lib/billing/stripe';
+import { startOrderPayment } from '@/lib/orders/checkout';
 import { isValidDomain } from '@/lib/domains/names';
-import { markOrderPaid } from '@/lib/orders/engine';
 import { friendly, readContact, reference } from "@/lib/orders/forms";
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
@@ -60,35 +59,14 @@ export async function placeEmailOrder(_: EmailCheckoutState, fd: FormData): Prom
     collection: 'order-items', overrideAccess: true, depth: 0, context: { skipAudit: true },
     data: {
       order: order.id, organisation: organisation.id, kind: 'email_new', label: domain, quantity: seats, years: 1, amount: total, status: 'awaiting_payment',
-      details: { emailPlanId: plan.id, providerPlanId: plan.providerPlanId ?? undefined, interval, ...(contactResult.contact ? { contact: contactResult.contact } : {}) },
+      details: { emailPlanId: plan.id, providerPlanId: plan.providerPlanId ?? undefined, planName: plan.name, interval, ...(contactResult.contact ? { contact: contactResult.contact } : {}) },
     },
   });
   await audit(payload, { action: 'orders.placed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'orders', entityId: String(order.id), meta: { total, email: domain, seats, interval } });
 
-  const orderUrl = `/panel/orders/${order.reference}`;
-  if (isStripeConfigured()) {
-    const origin = await currentOrigin();
-    const session = await getStripe().checkout.sessions.create({
-      mode: 'subscription',
-      customer: await ensureStripeCustomer(payload, organisation),
-      line_items: [{
-        quantity: seats,
-        price_data: { currency: CURRENCY, unit_amount: toCents(unit), recurring: { interval }, product_data: { name: `Premium Email — ${plan.name} (${domain})` } },
-      }],
-      metadata: { orderId: String(order.id), organisationId: String(organisation.id) },
-      subscription_data: { metadata: { orderId: String(order.id), domain } },
-      success_url: `${origin}${orderUrl}?paid=1`,
-      cancel_url: `${origin}/panel/email/new?plan=${plan.slug}&cancelled=1`,
-    });
-    await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { stripeCheckoutSessionId: session.id } });
-    return { redirectTo: session.url! };
-  }
-  if (process.env.ALLOW_MOCK_SUPPLIER === 'true') {
-    await markOrderPaid(payload, order.id);
-    await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { staffNotes: 'Test payment — no card was charged (Stripe not configured)' } });
-    return { redirectTo: `${orderUrl}?paid=test` };
-  }
-  return { error: 'Online payments aren’t set up yet. Please contact us to complete this order.' };
+  const { docs: created } = await payload.find({ collection: 'order-items', where: { order: { equals: order.id } }, limit: 5, depth: 0, overrideAccess: true });
+  const started = await startOrderPayment(payload, order, created, organisation, await currentOrigin());
+  return 'url' in started ? { redirectTo: started.url } : { error: started.error };
 }
 
 // ---------------- Managing ----------------

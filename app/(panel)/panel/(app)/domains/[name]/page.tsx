@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { AuthCode, DnsRecords, NameserversForm, SettingSwitch } from '@/components/domains/manage';
 import { Notice } from '@/components/panel/forms';
+import { RenewNow } from '@/components/panel/PayButtons';
+import { tldOf } from '@/lib/domains/names';
 import { StatusPill } from '@/components/panel/StatusPill';
 import { PageHead, Section, formatDate, relativeDays } from '@/components/panel/ui';
 import { listDnsRecords } from '@/lib/domains/actions';
@@ -28,6 +30,8 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
   const canBill = role === 'owner' || role === 'billing';
   const dns = manageable && d.dnsMode === 'supplier' ? await listDnsRecords(name) : null;
   const ns = (d.nameservers ?? []).map((n) => n.host);
+  const { docs: tldDocs } = await payload.find({ collection: 'tlds', where: { extension: { equals: tldOf(name) } }, limit: 1, depth: 0, overrideAccess: true });
+  const renewPrice = tldDocs[0]?.priceRenew ?? null;
   const { docs: mail } = await payload.find({ collection: 'services', where: { product: { equals: 'email' }, domain: { equals: name }, status: { not_equals: 'cancelled' } }, limit: 1, depth: 0, overrideAccess: true });
 
   return (
@@ -49,6 +53,12 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
         <SettingSwitch domain={name} setting="locked" title="Transfer lock" text="Stops anyone moving the domain to another registrar. Keep it on unless you’re transferring away." value={!!d.locked} disabled={!canManage || !manageable} />
         <SettingSwitch domain={name} setting="privacy" title="WHOIS privacy" text="Hides your name, email and address from public WHOIS lookups." value={!!d.privacy} disabled={!canManage || !manageable} />
       </Section>
+
+      {canBill && renewPrice != null && (d.status === 'active' || d.status === 'expired') && (
+        <Section title="Renew" delay={120}>
+          <RenewNow domain={name} renewPrice={renewPrice} maxYears={tldDocs[0]?.maxYears ?? 10} />
+        </Section>
+      )}
 
       <Section title="Nameservers" delay={140}>
         {manageable ? <NameserversForm domain={name} current={ns} mode={d.dnsMode ?? 'custom'} hasDefaultDns={hasDefaultDns} disabled={!canManage} /> : <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}>Available once the domain is active.</div>}

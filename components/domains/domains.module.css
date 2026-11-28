@@ -137,3 +137,4 @@
 .inlineOk { color: var(--green); }
 .inlineErr { color: #a1281f; }
 @media (prefers-reduced-motion: reduce) { .result, .results, .cartBar, .stepNow i::after, .resultSkel span { animation: none; } }
+.payBar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; border-radius: 14px; background: var(--accent-soft); border: 1px solid #ecd3c5; font-size: 15px; }

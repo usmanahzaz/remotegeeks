@@ -49,6 +49,7 @@ export const Domains: CollectionConfig = {
         { name: 'supplierOrderId', type: 'text', index: true, admin: { readOnly: true } },
         { name: 'supplierStatus', type: 'text', admin: { readOnly: true } },
         { name: 'lastSyncedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        { name: 'remindersSent', type: 'json', admin: { readOnly: true, description: 'Expiry reminders already emailed' } },
       ],
     },
   ],

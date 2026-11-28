@@ -45,6 +45,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     else if (x.cancelAtPeriodEnd && x.currentPeriodEnd && new Date(x.currentPeriodEnd).getTime() < Date.now() + 30 * 86_400_000)
       attention.push({ tone: 'warn', icon: PRODUCT_ICON[x.product] ?? 'layers', title: `${x.label} ends ${relativeDays(x.currentPeriodEnd)}`, text: 'Auto-renew is off. Turn it on to keep it.', href: '/panel/services' });
   }
+  const { docs: unpaidOrders } = canPay ? await payload.find({ collection: 'orders', where: { organisation: { equals: organisation.id }, status: { equals: 'awaiting_payment' } }, limit: 10, depth: 0, overrideAccess: true }) : { docs: [] };
+  for (const o of unpaidOrders) attention.unshift({ tone: 'bad', icon: 'briefcase', title: `Order ${o.reference} is waiting for payment`, text: o.staffNotes?.includes('renewal') ? 'We couldn’t charge your saved card for a renewal. Pay now to keep your service.' : 'Finish paying to start setting it up.', href: `/panel/orders/${o.reference}` });
   if (canPay && !hasBilling) attention.push({ tone: 'info', icon: 'file', title: 'Add your billing details', text: 'Your address and tax ID appear on invoices.', href: '/panel/settings#organisation' });
 
   const tiles = [

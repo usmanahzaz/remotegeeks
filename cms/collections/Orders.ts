@@ -45,6 +45,9 @@ export const Orders: CollectionConfig = {
       fields: [
         { name: 'stripeCheckoutSessionId', type: 'text', unique: true, index: true, admin: { readOnly: true } },
         { name: 'stripePaymentIntentId', type: 'text', index: true, admin: { readOnly: true } },
+        { name: 'stripeInvoiceId', type: 'text', unique: true, index: true, admin: { readOnly: true, description: 'Subscription renewals' } },
+        { name: 'chargeAttempts', type: 'number', admin: { readOnly: true, description: 'Automatic renewal charges tried' } },
+        { name: 'lastChargeAt', type: 'date', admin: { readOnly: true } },
         { name: 'stripeSubscriptionId', type: 'text', index: true, admin: { readOnly: true, description: 'For email plans (billed monthly or yearly)' } },
       ],
     },

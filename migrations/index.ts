@@ -7,6 +7,7 @@ import * as migration_20261127_233802_pricing from './20261127_233802_pricing';
 import * as migration_20261127_235430_orders_suppliers from './20261127_235430_orders_suppliers';
 import * as migration_20261128_003011_email from './20261128_003011_email';
 import * as migration_20261128_004048_premium_email from './20261128_004048_premium_email';
+import * as migration_20261128_005657_renewals_refunds from './20261128_005657_renewals_refunds';
 
 export const migrations = [
   {
@@ -52,6 +53,11 @@ export const migrations = [
   {
     up: migration_20261128_004048_premium_email.up,
     down: migration_20261128_004048_premium_email.down,
-    name: '20261128_004048_premium_email'
+    name: '20261128_004048_premium_email',
+  },
+  {
+    up: migration_20261128_005657_renewals_refunds.up,
+    down: migration_20261128_005657_renewals_refunds.down,
+    name: '20261128_005657_renewals_refunds'
   },
 ];

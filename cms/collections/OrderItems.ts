@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload';
+import { APIError, type CollectionConfig } from 'payload';
 import { anyStaff, isCustomerUser, nobody, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
@@ -21,6 +21,7 @@ export const ITEM_KINDS = [
   { label: 'Transfer domain', value: 'domain_transfer' },
   { label: 'Renew domain', value: 'domain_renew' },
   { label: 'New Premium Email', value: 'email_new' },
+  { label: 'Renew Premium Email', value: 'email_renew' },
 ] as const;
 
 /**
@@ -38,7 +39,20 @@ export const OrderItems: CollectionConfig = {
     update: staff('admin', 'billing', 'support'),
     delete: nobody,
   },
-  hooks: auditHooks('order-items'),
+  hooks: {
+    ...auditHooks('order-items'),
+    afterChange: [
+      ...auditHooks('order-items').afterChange,
+      async ({ doc, previousDoc, req, context }) => {
+        // "Refund now" ticked by staff → refund through Stripe
+        if (context?.skipRefund || !doc.refund?.requested || previousDoc?.refund?.requested) return doc;
+        const { refundItem } = await import('@/lib/billing/refunds');
+        const r = await refundItem(req.payload, doc, req);
+        if ('error' in r) throw new APIError(`Refund not issued: ${r.error}`, 400, undefined, true);
+        return doc;
+      },
+    ],
+  },
   fields: [
     { type: 'row', fields: [
       { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
@@ -74,6 +88,25 @@ export const OrderItems: CollectionConfig = {
       { name: 'service', type: 'relationship', relationTo: 'services', admin: { readOnly: true } },
       { name: 'domain', type: 'relationship', relationTo: 'domains', admin: { readOnly: true } },
     ] },
+    {
+      name: 'refund',
+      type: 'group',
+      label: 'Refund',
+      access: { read: ({ req }) => !isCustomerUser(req.user) },
+      admin: { description: 'Tick “Refund now” and save to refund this item through Stripe. The customer is emailed.' },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'requested', type: 'checkbox', label: 'Refund now', admin: { condition: (_, s) => !s?.refundedAt } },
+          { name: 'amount', type: 'number', min: 0, admin: { step: 0.01, description: 'Leave empty to refund the full item amount', condition: (_, s) => !s?.refundedAt } },
+        ] },
+        { name: 'reason', type: 'text' },
+        { type: 'row', fields: [
+          { name: 'refundedAmount', type: 'number', admin: { readOnly: true } },
+          { name: 'refundedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+          { name: 'stripeRefundId', type: 'text', admin: { readOnly: true } },
+        ] },
+      ],
+    },
     { name: 'lockedUntil', type: 'date', admin: { hidden: true } },
     { name: 'completedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
   ],

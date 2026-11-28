@@ -3,9 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { audit } from '@/cms/audit';
 import { encrypt } from '@/lib/crypto';
-import { ensureStripeCustomer } from '@/lib/billing/fulfil';
-import { CURRENCY, getStripe, isStripeConfigured, toCents } from '@/lib/billing/stripe';
-import { markOrderPaid } from '@/lib/orders/engine';
+import { isStripeConfigured } from '@/lib/billing/stripe';
+import { startOrderPayment } from '@/lib/orders/checkout';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
 import { getDomainPrices, type DomainPrice } from '@/lib/pricing/catalog';
@@ -140,38 +139,9 @@ async function placeOrder(_: CheckoutState, fd: FormData): Promise<CheckoutState
   }
   await audit(payload, { action: 'orders.placed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'orders', entityId: String(order.id), meta: { total, items: lines.length } });
 
-  const origin = await currentOrigin();
-  const orderUrl = `/panel/orders/${order.reference}`;
-
-  if (isStripeConfigured()) {
-    const stripe = getStripe();
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      customer: await ensureStripeCustomer(payload, organisation),
-      line_items: lines.map((l) => ({
-        quantity: 1,
-        price_data: {
-          currency: CURRENCY,
-          unit_amount: toCents(l.amount),
-          product_data: { name: l.item.kind === 'transfer' ? `${l.item.domain} — transfer (includes 1 year)` : `${l.item.domain} — registration, ${l.item.years} year${l.item.years > 1 ? 's' : ''}` },
-        },
-      })),
-      metadata: { orderId: String(order.id), organisationId: String(organisation.id) },
-      payment_intent_data: { metadata: { orderId: String(order.id) } },
-      success_url: `${origin}${orderUrl}?paid=1`,
-      cancel_url: `${origin}/panel/domains/checkout?cancelled=1`,
-    });
-    await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { stripeCheckoutSessionId: session.id } });
-    return { redirectTo: session.url! };
-  }
-
-  // No Stripe yet: only allowed where the fake supplier is allowed (local and staging)
-  if (process.env.ALLOW_MOCK_SUPPLIER === 'true') {
-    await markOrderPaid(payload, order.id);
-    await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { staffNotes: 'Test payment — no card was charged (Stripe not configured)' } });
-    return { redirectTo: `${orderUrl}?paid=test` };
-  }
-  return { error: 'Online payments aren’t set up yet. Please contact us to complete this order.' };
+  const { docs: created } = await payload.find({ collection: 'order-items', where: { order: { equals: order.id } }, sort: 'id', limit: 20, depth: 0, overrideAccess: true });
+  const started = await startOrderPayment(payload, order, created, organisation, await currentOrigin());
+  return 'url' in started ? { redirectTo: started.url } : { error: started.error };
 }
 
 /** Stripe redirect back: confirm the payment ourselves in case the webhook is slower than the customer. */

@@ -94,6 +94,7 @@ export const SupplierSettings: GlobalConfig = {
         { name: 'lastSync', type: 'text', label: 'Last price sync', admin: { readOnly: true } },
         { name: 'syncRequestedAt', type: 'date', admin: { hidden: true } },
         { name: 'lastSyncAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        { name: 'lastBillingRunAt', type: 'date', label: 'Last renewal run', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
         { name: 'lastDomainSyncAt', type: 'date', label: 'Last domain status sync', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
       ],
     },

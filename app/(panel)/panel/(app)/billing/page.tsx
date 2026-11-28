@@ -3,6 +3,8 @@ import { Icon } from '@/components/Icon';
 import { Notice } from '@/components/panel/forms';
 import { StatusPill } from '@/components/panel/StatusPill';
 import { PRODUCT_LABEL } from '@/components/panel/ui';
+import { PayNow } from '@/components/panel/PayButtons';
+import { formatUsd } from '@/lib/pricing/rules';
 import { openBillingPortal } from '@/lib/billing/actions';
 import { formatMoney, isStripeConfigured, toCents } from '@/lib/billing/stripe';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
@@ -33,7 +35,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     payload.find({ collection: 'services', where: { organisation: { equals: organisation.id } }, sort: '-createdAt', depth: 1, limit: 50, user: customer, overrideAccess: false }),
     payload.find({ collection: 'invoices', where: { organisation: { equals: organisation.id }, status: { not_equals: 'draft' } }, sort: '-issuedAt', limit: 24, user: customer, overrideAccess: false }),
   ]);
-  const due = invoices.filter((i) => i.status === 'open').reduce((sum, i) => sum + (i.amountDue ?? 0), 0);
+  const { docs: orders } = await payload.find({ collection: 'orders', where: { organisation: { equals: organisation.id }, status: { not_equals: 'cancelled' } }, sort: '-createdAt', limit: 30, depth: 0, overrideAccess: true });
+  const unpaid = orders.filter((o) => o.status === 'awaiting_payment');
+  const due = invoices.filter((i) => i.status === 'open').reduce((sum, i) => sum + (i.amountDue ?? 0), 0) + toCents(unpaid.reduce((sum, o) => sum + o.total, 0));
   const portalReady = isStripeConfigured() && !!organisation.stripeCustomerId;
   const nextRenewal = services.filter((x) => x.currentPeriodEnd && !x.cancelAtPeriodEnd && x.status !== 'cancelled').map((x) => x.currentPeriodEnd!).sort()[0];
 
@@ -55,7 +59,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       </div>
 
       <div className={`reveal-stagger is-visible ${s.stats}`}>
-        <div className={`card ${s.stat}`}><span className={s.statLabel}>Balance due</span><span className={s.statValue}>{due ? formatMoney(due) : formatMoney(0)}</span><span className={s.statSub}>{due ? 'Pay from the invoice below' : 'You’re all paid up'}</span></div>
+        <div className={`card ${s.stat}`}><span className={s.statLabel}>Balance due</span><span className={s.statValue}>{due ? formatMoney(due) : formatMoney(0)}</span><span className={s.statSub}>{due ? 'Pay from the orders or invoices below' : 'You’re all paid up'}</span></div>
         <div className={`card ${s.stat}`}><span className={s.statLabel}>Subscriptions</span><span className={s.statValue}>{services.filter((x) => x.status !== 'cancelled').length}</span><span className={s.statSub}>Active and in setup</span></div>
         <div className={`card ${s.stat}`}><span className={s.statLabel}>Next renewal</span><span className={s.statValue} style={{ fontSize: 24, paddingTop: 6 }}>{date(nextRenewal)}</span><span className={s.statSub}>{nextRenewal ? 'Charged to your saved card' : 'Nothing to renew yet'}</span></div>
       </div>
@@ -89,6 +93,32 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 </div>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      <section className={`card enter ${s.panelCard}`} style={{ ['--delay' as string]: '130ms' }}>
+        <div className={s.cardHead}><span className={s.cardTitle}>Orders &amp; receipts</span></div>
+        {orders.length === 0 ? (
+          <div className={s.cardBody} style={{ fontSize: 14, color: 'var(--muted)' }}>Your orders and renewals appear here.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className={s.table}>
+              <thead><tr><th>Order</th><th>Date</th><th>Amount</th><th>Status</th><th /></tr></thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id}>
+                    <td style={{ fontWeight: 500 }}><Link href={`/panel/orders/${o.reference}`} className="link-inline">{o.reference}</Link>{o.staffNotes?.includes('renewal') ? <span className="muted" style={{ fontSize: 12 }}> · renewal</span> : null}</td>
+                    <td>{date(o.createdAt)}</td>
+                    <td className={s.money}>{formatUsd(o.total)}</td>
+                    <td><StatusPill status={o.status} /></td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {o.status === 'awaiting_payment' ? <PayNow reference={o.reference} variant="dark" /> : o.paidAt ? <Link href={`/panel/orders/${o.reference}/receipt`} className="link-inline" style={{ fontSize: 13 }}>Receipt</Link> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
