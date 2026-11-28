@@ -15,6 +15,16 @@ export function readContact(fd: FormData): { contact?: Contact; errors: Record<s
   if (!v.zipcode) errors.zipcode = 'Enter a postal code';
   if (!/^\d{1,4}$/.test(v.phoneCc.replace(/\D/g, ''))) errors.phoneCc = 'e.g. 92';
   if (v.phone.replace(/\D/g, '').length < 6) errors.phone = 'Enter a phone number';
+  // ResellerClub's own limits, checked here so an order can't fail at the supplier after payment
+  if (v.name.length > 60) errors.name = 'Keep the name under 60 characters';
+  if (v.company.length > 60) errors.company = 'Keep the company name under 60 characters';
+  if (v.address1.length > 64) errors.address1 = 'Keep the address under 64 characters';
+  if (v.city.length > 64) errors.city = 'Keep the city under 64 characters';
+  if (v.state.length > 64) errors.state = 'Keep the region under 64 characters';
+  if (v.zipcode && !/^[A-Za-z0-9 -]{2,10}$/.test(v.zipcode)) errors.zipcode = 'Enter a valid postal code';
+  if (v.phoneCc.replace(/\D/g, '').length > 3) errors.phoneCc = 'e.g. 44';
+  if (v.phone.replace(/\D/g, '').length > 12) errors.phone = 'Enter the number without the country code';
+  if (/[^\x20-\x7E\u00C0-\u017F]/.test(v.name + v.address1 + v.city + v.state + v.company)) errors.address1 ??= 'Please use Latin letters for the address';
   return Object.keys(errors).length ? { errors } : { contact: { ...v, country: v.country.toUpperCase(), phoneCc: v.phoneCc.replace(/\D/g, ''), phone: v.phone.replace(/\D/g, '') }, errors };
 }
 

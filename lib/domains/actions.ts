@@ -112,6 +112,7 @@ async function placeOrder(_: CheckoutState, fd: FormData): Promise<CheckoutState
     if (!isValidDomain(item.domain)) return { error: `${item.domain} isn’t a valid domain name.` };
     const p = prices.get(tldOf(item.domain));
     if (!p) return { error: `${tldOf(item.domain)} domains aren’t available right now.` };
+    if (NEEDS_EXTRA_DETAILS.has(tldOf(item.domain))) return { error: `${tldOf(item.domain)} domains need extra registrant paperwork we can’t take online yet. Contact support to order one.` };
     if (item.kind === 'register' && (item.years < p.minYears || item.years > p.maxYears)) return { error: `${item.domain} can be registered for ${p.minYears}–${p.maxYears} years.` };
     let authCode: string | undefined;
     if (item.kind === 'transfer') {
@@ -238,6 +239,9 @@ export async function revealAuthCode(_: ManageState, fd: FormData): Promise<Mana
     return code ? { authCode: code } : { error: 'The registry didn’t return a code. Contact support and we’ll get it for you.' };
   } catch (err) { return { error: friendly(err) }; }
 }
+
+/** Extensions where ResellerClub needs extra registrant attributes (nexus, residency, licences) our checkout doesn't collect. */
+const NEEDS_EXTRA_DETAILS = new Set(['.us', '.ca', '.au', '.com.au', '.net.au', '.org.au', '.eu', '.de', '.fr', '.es', '.com.es', '.it', '.nl', '.asia', '.pro', '.nyc', '.ru', '.br', '.com.br', '.cn', '.com.cn', '.tel', '.jobs', '.travel', '.aero', '.coop', '.museum', '.xxx', '.law', '.abogado', '.bank', '.insurance', '.ngo', '.ong', '.ae', '.sg', '.com.sg', '.hk', '.jp', '.kr', '.my', '.com.my', '.za', '.co.za']);
 
 const dnsError = (err: unknown) => (err instanceof CloudflareError ? err.message : friendly(err));
 

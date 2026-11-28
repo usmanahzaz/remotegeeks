@@ -24,7 +24,7 @@ export class RcClient {
     return this.cfg.test ? 'https://test.httpapi.com/api' : 'https://httpapi.com/api';
   }
 
-  async call<T = unknown>(method: 'GET' | 'POST', path: string, params: Params = {}, action = path): Promise<T> {
+  async call<T = unknown>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, params: Params = {}, action = path): Promise<T> {
     const qs = new URLSearchParams();
     qs.append('auth-userid', this.cfg.resellerId);
     qs.append('api-key', this.cfg.apiKey);

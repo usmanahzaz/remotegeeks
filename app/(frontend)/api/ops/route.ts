@@ -49,6 +49,12 @@ export async function GET(req: Request) {
         const pick = ['domcno', 'dotnet', 'domorg', 'dotxyz', 'dotco', 'dotio', 'dotin'].filter((k) => k in r);
         return NextResponse.json({ count: keys.length, keys: keys.slice(0, 600), sample: Object.fromEntries((pick.length ? pick : keys.slice(0, 3)).map((k) => [k, r[k]])) });
       }
+      if (raw === 'titan-find') {
+        const { getEmailProvider } = await import('@/lib/suppliers');
+        const email = await getEmailProvider(payload);
+        const domain = (url.searchParams.get('domain') ?? '').toLowerCase().replace(/[^a-z0-9.-]/g, '');
+        return NextResponse.json({ domain, order: email ? await email.findOrder(domain) : 'no provider' });
+      }
       if (raw === 'available') {
         const name = (url.searchParams.get('name') ?? 'rgcheck12345').replace(/[^a-z0-9-]/gi, '');
         const tlds = (url.searchParams.get('tlds') ?? 'com').split(',').map((t) => t.replace(/[^a-z0-9.]/gi, '')).filter(Boolean).slice(0, 25);
