@@ -208,12 +208,22 @@ export class ResellerClubRegistrar implements Registrar {
       this.rc.call<Record<string, Record<string, unknown>>>('GET', 'products/reseller-cost-price.json', { 'reseller-id': this.resellerId }, 'products.cost-price'),
     ]);
     const out: EmailPlanCost[] = [];
+    // Plans may sit directly under the product key or one level down under "plans"
+    const plansOf = (node: unknown): Record<string, unknown> => {
+      const n = (node ?? {}) as Record<string, unknown>;
+      return n.plans && typeof n.plans === 'object' && !Array.isArray(n.plans) ? (n.plans as Record<string, unknown>) : n;
+    };
     for (const productKey of Object.keys(costs ?? {}).filter((k) => k.startsWith('titanmail'))) {
-      for (const [planId, plan] of Object.entries(costs[productKey] ?? {})) {
+      // Shape of the response (keys only, no prices) so the live log shows how ResellerClub structures it
+      const shape = (o: unknown, d = 0): unknown => (o && typeof o === 'object' && d < 3 ? Object.fromEntries(Object.entries(o as object).slice(0, 4).map(([k, v]) => [k, shape(v, d + 1)])) : typeof o);
+      console.log(`[supplier] titan cost shape ${productKey}: ${JSON.stringify(shape(costs[productKey])).slice(0, 600)}`);
+      console.log(`[supplier] titan plan-details shape ${productKey}: ${JSON.stringify(shape(details?.[productKey])).slice(0, 600)}`);
+      const detailPlans = plansOf(details?.[productKey]);
+      for (const [planId, plan] of Object.entries(plansOf(costs[productKey]))) {
         const tenures = findTenures(plan);
         if (!tenures) continue;
-        const info = details?.[productKey]?.[planId] ?? {};
-        const name = String(info.plan_name ?? info.planname ?? info.name ?? `Titan plan ${planId}`);
+        const info = (detailPlans[planId] ?? {}) as Record<string, unknown>;
+        const name = String(info.plan_name ?? info.planname ?? info.name ?? info.plan_description ?? `Titan plan ${planId}`);
         out.push({ productKey, planId, name, monthly: tenures['1'], yearly: tenures['12'] != null ? Math.round(tenures['12'] * 12 * 100) / 100 : undefined });
       }
     }
