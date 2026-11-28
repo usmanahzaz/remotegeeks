@@ -22,6 +22,8 @@ export const SupplierSettings: GlobalConfig = {
           data.apiKeyLast4 = typed.slice(-4);
         }
         data.newApiKey = null;
+        // Copy-paste often brings spaces along; the reseller ID is digits only
+        if (typeof data.resellerId === 'string') data.resellerId = data.resellerId.replace(/\s+/g, '');
         return data;
       },
     ],

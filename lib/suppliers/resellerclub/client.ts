@@ -64,7 +64,7 @@ function rcError(status: number, body: unknown): string | null {
 function classify(status: number, message: string): SupplierError {
   const m = message.toLowerCase();
   if (/insufficient|not enough (funds|balance)|low balance|add funds/.test(m)) return new SupplierError('funds', message);
-  if (status === 401 || status === 403 || /auth|api.?key|access denied|ip address|not authori[sz]ed|whitelist/.test(m)) return new SupplierError('auth', message);
+  if (status === 401 || status === 403 || /auth|api.?key|access denied|ip address|not authori[sz]ed|whitelist|invalid credentials|inactive|suspended/.test(m)) return new SupplierError('auth', message);
   if (status >= 500 || status === 429 || /timeout|temporar|try again|service unavailable/.test(m)) return new SupplierError('retry', message);
   return new SupplierError('fatal', message);
 }
