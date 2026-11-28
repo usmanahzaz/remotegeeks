@@ -33,7 +33,25 @@ export const Customers: CollectionConfig = {
     update: ({ req }) => (isCustomerUser(req.user) ? { id: { equals: req.user.id } } : (staff('support')({ req }) as boolean)),
     delete: ownerOrAdmin,
   },
-  hooks: auditHooks('customers'), // logins are audited (with IP) in lib/panel/actions.ts
+  hooks: {
+    ...auditHooks('customers'), // logins are audited (with IP) in lib/panel/actions.ts
+    // Runs before Payload processes the password (beforeChange is too late for that)
+    beforeOperation: [
+      ({ args, operation, req, context }) => {
+        if (operation === 'update' && req.user?.collection === 'customers' && args.data) {
+          if (args.data.password && !context?.passwordChange) delete args.data.password;
+        }
+        return args;
+      },
+    ],
+    // Email changes aren't supported for customers (no re-verification flow yet): keep the current one
+    beforeValidate: [
+      ({ data, req, operation, originalDoc }) => {
+        if (operation === 'update' && req.user?.collection === 'customers' && data && originalDoc?.email) data.email = originalDoc.email;
+        return data;
+      },
+    ],
+  },
   fields: [
     { name: 'name', type: 'text', required: true },
     { name: 'lastLoginAt', type: 'date', admin: { readOnly: true, position: 'sidebar' } },

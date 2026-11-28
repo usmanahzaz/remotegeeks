@@ -85,6 +85,17 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   payload.logger.info('Added Premium Email to the site navigation');
 }
 
+// 2d. Legal links in the footer (were placeholders)
+{
+  const s2 = (await payload.findGlobal({ slug: 'site-settings' })) as { footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] } };
+  const cols = s2.footer?.columns ?? [];
+  const legal: Record<string, string> = { Terms: '/legal/terms', Privacy: '/legal/privacy' };
+  if (cols.some((c) => c.links?.some((l) => legal[l.label] && l.href === '#'))) {
+    await payload.updateGlobal({ slug: 'site-settings', data: { footer: { ...s2.footer, columns: cols.map((c) => ({ ...c, links: (c.links ?? []).map((l) => (legal[l.label] && l.href === '#' ? { ...l, href: legal[l.label] } : l)) })) } } as never });
+    payload.logger.info('Linked Terms and Privacy in the footer');
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

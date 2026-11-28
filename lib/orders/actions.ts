@@ -43,6 +43,10 @@ export async function renewDomainNow(name: string, years: number): Promise<{ url
   if (open[0]) {
     const o = await payload.findByID({ collection: 'orders', id: open[0].order as number, depth: 0, overrideAccess: true });
     if (open[0].years === y) return payOrder(o.reference);
+    if (o.stripeCheckoutSessionId) {
+      const { getStripe, isStripeConfigured } = await import('@/lib/billing/stripe');
+      if (isStripeConfigured()) await getStripe().checkout.sessions.expire(o.stripeCheckoutSessionId).catch(() => {});
+    }
     await payload.update({ collection: 'order-items', id: open[0].id, overrideAccess: true, depth: 0, context: { skipAudit: true }, data: { status: 'cancelled' } });
     await payload.update({ collection: 'orders', id: o.id, overrideAccess: true, depth: 0, data: { status: 'cancelled' } });
   }

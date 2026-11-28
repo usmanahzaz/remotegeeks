@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  *  - remembers a plan picked while signed out (rg-intent) so the dashboard can offer to finish the order
  */
 // Static files only — not any path with a dot (domain pages like /domains/example.com must be rewritten)
-const PASS_THROUGH = /^\/(api|admin|_next|images|media|coming-soon|favicon)(\/|$)|\.(png|jpe?g|gif|svg|webp|avif|ico|css|js|mjs|map|txt|xml|json|webmanifest|woff2?|ttf|otf|pdf|mp4|webm)$/i;
+const PASS_THROUGH = /^\/(api|admin|_next|images|media|coming-soon|legal|favicon)(\/|$)|\.(png|jpe?g|gif|svg|webp|avif|ico|css|js|mjs|map|txt|xml|json|webmanifest|woff2?|ttf|otf|pdf|mp4|webm)$/i;
 
 export const isPortalHost = (host: string | null) => !!host && /^portal\./i.test(host);
 

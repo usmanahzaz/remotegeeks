@@ -107,7 +107,7 @@ export function CheckoutForm({ contact, countries, hasDefaultDns }: { contact: P
         <div className={s.sumTotal}><span>Total</span><strong>{formatUsd(total)}</strong></div>
         <label className={p.check}>
           <input type="checkbox" name="terms" />
-          <span>I agree to the terms of service and the domain registration agreement.</span>
+          <span>I agree to the <a href="/legal/terms" target="_blank" className="link-inline">terms of service</a> and the <a href="/legal/domain-registration" target="_blank" className="link-inline">domain registration agreement</a>.</span>
         </label>
         {fe.terms && <span className={p.fieldError}>{fe.terms}</span>}
         <button type="submit" className="btn btn--accent btn--block" disabled={pending} aria-busy={pending} style={{ opacity: pending ? 0.8 : 1 }}>

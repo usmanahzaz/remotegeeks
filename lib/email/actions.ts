@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { hit, TOO_MANY } from '@/lib/rate-limit';
 import { audit } from '@/cms/audit';
 import { getStripe, isStripeConfigured } from '@/lib/billing/stripe';
 import { startOrderPayment } from '@/lib/orders/checkout';
@@ -23,6 +24,7 @@ export type EmailCheckoutState = { error?: string; fieldErrors?: Record<string, 
 export async function placeEmailOrder(_: EmailCheckoutState, fd: FormData): Promise<EmailCheckoutState> {
   const { customer, organisation, role } = await requirePanel();
   if (!canBuy(role)) return { error: 'Only owners and billing members can place orders.' };
+  if (!hit('order', String(customer.id))) return { error: TOO_MANY };
   const errors: Record<string, string> = {};
   const payload = await getPayloadClient();
 
@@ -197,7 +199,7 @@ export async function fixDns(_: EmailManageState, fd: FormData): Promise<EmailMa
   if (!canManage(ctx.role)) return { error: 'Only owners and developers can change DNS.' };
   const check = await checkDns(domain);
   if (!check.checks || !check.canFix || !provider || !service.supplierOrderId) return { error: check.error ?? 'We can only fix DNS automatically for domains using RemoteGeeks DNS or a connected Cloudflare account.' };
-  const { docs: domainDocs } = await payload.find({ collection: 'domains', where: { name: { equals: domain } }, limit: 1, depth: 0, overrideAccess: true });
+  const { docs: domainDocs } = await payload.find({ collection: 'domains', where: { name: { equals: domain }, organisation: { equals: service.organisation as number } }, limit: 1, depth: 0, overrideAccess: true });
   const backend = domainDocs[0] ? await dnsBackend(payload, domainDocs[0]) : null;
   if (!backend) return { error: 'DNS is temporarily unavailable.' };
   const current = await backend.list();

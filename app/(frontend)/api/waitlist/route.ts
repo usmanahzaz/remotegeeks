@@ -1,3 +1,4 @@
+import { allowed } from '@/lib/rate-limit';
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@payload-config';
@@ -9,6 +10,7 @@ import { validateEarlyAccess, type EarlyAccessPayload } from '@/lib/early-access
  * record) and sends a short confirmation email. `website` is a honeypot for bots.
  */
 export async function POST(request: Request) {
+  if (!(await allowed('form'))) return NextResponse.json({ ok: false, error: 'rate_limited', message: 'Too many submissions. Please try again in a few minutes.' }, { status: 429 });
   let body: Record<string, unknown>;
   try {
     body = await request.json();

@@ -59,8 +59,8 @@ export const site = {
         links: [
           { label: 'About', href: '/about' },
           { label: 'Contact', href: '/contact' },
-          { label: 'Terms', href: '#' },
-          { label: 'Privacy', href: '#' },
+          { label: 'Terms', href: '/legal/terms' },
+          { label: 'Privacy', href: '/legal/privacy' },
         ],
       },
     ],

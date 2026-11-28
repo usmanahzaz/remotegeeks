@@ -1,6 +1,7 @@
 'use server';
 
 import crypto from 'crypto';
+import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { redirect } from 'next/navigation';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
@@ -41,6 +42,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   if (pwErr) errors.password = pwErr;
   if (fd.get('terms') !== 'on') errors.terms = 'Please accept the terms to continue.';
   if (Object.keys(errors).length) return { errors, values };
+  if (!(await allowed('signup'))) return { message: TOO_MANY, values };
 
   const payload = await getPayloadClient();
   const meta = await requestMeta();
@@ -86,6 +88,7 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
   const password = String(fd.get('password') ?? '');
   const next = safeNext(str(fd, 'next'));
   if (!EMAIL_RE.test(email) || !password) return { message: 'Enter your email and password.', values: { email } };
+  if (!(await allowed('login', email))) return { message: TOO_MANY, values: { email } };
 
   const payload = await getPayloadClient();
   const meta = await requestMeta();
@@ -124,6 +127,7 @@ export async function resendVerification(_: FormState, fd: FormData): Promise<Fo
   const email = str(fd, 'email').toLowerCase();
   const generic: FormState = { ok: true, message: 'If that account needs confirming, a new link is on its way.', values: { email } };
   if (!EMAIL_RE.test(email)) return { message: 'Enter a valid email address.', values: { email } };
+  if (!(await allowed('verify', email))) return { message: TOO_MANY, values: { email } };
 
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'customers', where: { email: { equals: email } }, limit: 1, overrideAccess: true, showHiddenFields: true });
@@ -153,6 +157,7 @@ export async function verifyEmail(token: string): Promise<boolean> {
 export async function requestPasswordReset(_: FormState, fd: FormData): Promise<FormState> {
   const email = str(fd, 'email').toLowerCase();
   if (!EMAIL_RE.test(email)) return { message: 'Enter a valid email address.', values: { email } };
+  if (!(await allowed('reset', email))) return { message: TOO_MANY, values: { email } };
   const payload = await getPayloadClient();
   try {
     await payload.forgotPassword({ collection: 'customers', data: { email } });
@@ -173,6 +178,7 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   if (pwErr) errors.password = pwErr;
   else if (password !== confirm) errors.confirm = 'The passwords don’t match.';
   if (Object.keys(errors).length) return { errors };
+  if (!(await allowed('reset'))) return { message: TOO_MANY };
 
   const payload = await getPayloadClient();
   try {
@@ -243,7 +249,7 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
   } catch {
     return { errors: { current: 'That isn’t your current password.' } };
   }
-  await payload.update({ collection: 'customers', id: customer.id, data: { password }, user: customer, overrideAccess: false });
+  await payload.update({ collection: 'customers', id: customer.id, data: { password }, user: customer, overrideAccess: false, context: { passwordChange: true } });
   // Fresh session after a password change
   const result = await payload.login({ collection: 'customers', data: { email: customer.email, password } });
   if (result.token) await setSessionCookie(result.token);

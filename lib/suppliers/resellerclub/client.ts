@@ -9,6 +9,13 @@ export type RcConfig = { resellerId: string; apiKey: string; test: boolean; time
 type Params = Record<string, string | number | boolean | (string | number)[] | undefined | null>;
 
 const SECRET_PARAMS = new Set(['api-key', 'auth-userid', 'passwd', 'auth-code', 'new-passwd']);
+/** Response fields never written to the supplier log (transfer codes, passwords). */
+const SECRET_FIELD = /domsecret|auth.?code|passw|secret|password/i;
+function scrub(v: unknown, depth = 0): unknown {
+  if (depth > 8 || v == null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => scrub(x, depth + 1));
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, SECRET_FIELD.test(k) ? '[redacted]' : scrub(x, depth + 1)]));
+}
 
 export class RcClient {
   constructor(private cfg: RcConfig, private log?: SupplierLogger) {}
@@ -39,7 +46,7 @@ export class RcClient {
     let body: unknown = text;
     try { body = JSON.parse(text); } catch { /* some endpoints return a bare number or text */ }
     const errorMessage = rcError(res.status, body);
-    await this.log?.({ action, request: safe, response: body, ok: !errorMessage, error: errorMessage ?? undefined, durationMs: Date.now() - started });
+    await this.log?.({ action, request: safe, response: scrub(body), ok: !errorMessage, error: errorMessage ?? undefined, durationMs: Date.now() - started });
     if (errorMessage) throw classify(res.status, errorMessage);
     return body as T;
   }

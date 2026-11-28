@@ -120,6 +120,7 @@ async function defaultNameservers(payload: Payload, details: Details) {
 
 async function doRegister(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, mode: string) {
   const domain = item.label.toLowerCase();
+  await assertNotOwnedElsewhere(payload, domain, org.id);
   const { customerId, contactId } = await supplierAccount(payload, org, details, r);
 
   // Already done? (a previous attempt may have succeeded before we could record it)
@@ -139,6 +140,7 @@ async function doRegister(payload: Payload, item: OrderItem, org: Organisation, 
 
 async function doTransfer(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, mode: string) {
   const domain = item.label.toLowerCase();
+  await assertNotOwnedElsewhere(payload, domain, org.id);
   const { customerId, contactId } = await supplierAccount(payload, org, details, r);
   const existing = await r.findDomain(domain);
   if (existing && (existing.customerId === customerId || existing.orderId === item.supplierOrderId)) {
@@ -238,6 +240,12 @@ async function doEmailRenew(payload: Payload, item: OrderItem, details: Details,
 
 const domainStatus = (s: DomainInfo['status']): 'active' | 'pending_transfer' | 'expired' | 'suspended' | 'gone' | 'pending' => (s === 'active' ? 'active' : s === 'pending_transfer' ? 'pending_transfer' : s === 'expired' ? 'expired' : s === 'suspended' ? 'suspended' : s === 'deleted' ? 'gone' : 'pending');
 
+/** A domain row we already have for another organisation must never be re-pointed by an order. */
+async function assertNotOwnedElsewhere(payload: Payload, domain: string, organisation: number) {
+  const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: domain.toLowerCase() }, organisation: { not_equals: organisation }, status: { not_equals: 'gone' } }, limit: 1, depth: 0, overrideAccess: true });
+  if (docs[0]) throw new SupplierError('fatal', `${domain} belongs to another RemoteGeeks account`);
+}
+
 async function upsertDomain(payload: Payload, item: OrderItem, info: DomainInfo, mode: string) {
   const data = {
     name: info.domain.toLowerCase(),
@@ -319,6 +327,13 @@ export async function refreshOrderStatus(payload: Payload, orderId: number) {
 export async function markOrderPaid(payload: Payload, orderId: number, stripe: { sessionId?: string; paymentIntentId?: string } = {}) {
   const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true });
   if (order.paidAt) return false;
+  if (order.status === 'cancelled' || order.status === 'refunded') {
+    // Paid after it was cancelled (e.g. an old checkout tab): record it and tell staff to refund
+    await payload.update({ collection: 'orders', id: orderId, data: { paidAt: new Date().toISOString(), status: 'attention', stripePaymentIntentId: stripe.paymentIntentId, staffNotes: `${order.staffNotes ? `${order.staffNotes}\n` : ''}Paid after cancellation — refund the customer.` }, overrideAccess: true, depth: 0 });
+    const { notifyStaff } = await import('./notify');
+    await notifyStaff(payload, `Payment on cancelled order ${order.reference}`, `A payment arrived for cancelled order ${order.reference}. Nothing was set up — please refund it.`, { order: orderId });
+    return false;
+  }
   await payload.update({ collection: 'orders', id: orderId, data: { paidAt: new Date().toISOString(), status: 'processing', stripePaymentIntentId: stripe.paymentIntentId }, overrideAccess: true, depth: 0 });
   const { docs } = await payload.find({ collection: 'order-items', where: { order: { equals: orderId }, status: { equals: 'awaiting_payment' } }, limit: 100, depth: 0, overrideAccess: true });
   for (const i of docs) await update(payload, i.id, { status: 'paid', nextAttemptAt: null, statusNote: 'Payment received' });

@@ -180,7 +180,7 @@ export function SignupForm() {
         <PasswordField name="password" label="Password" autoComplete="new-password" hint="10+ characters" error={e.password} meter />
         <label className={s.check}>
           <input type="checkbox" name="terms" onChange={() => setTermsTouched(true)} />
-          <span>I agree to the <Link href="#" className="link-inline">Terms of Service</Link> and <Link href="#" className="link-inline">Privacy Policy</Link>.</span>
+          <span>I agree to the <Link href="/legal/terms" target="_blank" className="link-inline">Terms of Service</Link> and <Link href="/legal/privacy" target="_blank" className="link-inline">Privacy Policy</Link>.</span>
         </label>
         {e.terms && !termsTouched && <span className={`fade-in ${s.fieldError}`}>{e.terms}</span>}
         <Submit pendingLabel="Creating account…">Create account</Submit>

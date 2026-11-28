@@ -44,6 +44,8 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
         invoice_creation: { enabled: true, invoice_data: { metadata: { orderId: String(order.id) }, description: `Order ${order.reference}` } },
       };
     }
+    // A previous unpaid checkout for this order must not stay payable
+    if (order.stripeCheckoutSessionId) await stripe.checkout.sessions.expire(order.stripeCheckoutSessionId).catch(() => {});
     const session = await stripe.checkout.sessions.create({
       ...params,
       metadata: { orderId: String(order.id), organisationId: String(org.id) },

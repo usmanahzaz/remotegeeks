@@ -1,0 +1,14 @@
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; align-items: start; }
+.nav { position: sticky; top: 100px; display: flex; flex-direction: column; gap: 2px; }
+.nav a { padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--muted); transition: background-color 160ms, color 160ms; }
+.nav a:hover { background: var(--bg-2); color: var(--ink); }
+.nav a[aria-current='page'] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.doc { max-width: 720px; display: flex; flex-direction: column; gap: 14px; }
+.doc h1 { font: 400 clamp(36px, 4vw, 52px)/1.05 var(--font-display); letter-spacing: -0.04em; }
+.doc h2 { font-size: 18px; font-weight: 600; margin: 22px 0 6px; }
+.doc p { font-size: 15px; line-height: 1.7; color: var(--ink-2); }
+.doc section p + p { margin-top: 10px; }
+.summary { font-size: 17px !important; color: var(--muted) !important; }
+.updated { font-size: 13px !important; color: var(--faint) !important; }
+.draft { padding: 10px 14px; border-radius: 10px; background: #fbf1df; color: #93610f !important; font-size: 13px !important; border: 1px solid #f0dcb8; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 24px; } .nav { position: static; flex-direction: row; flex-wrap: wrap; } }

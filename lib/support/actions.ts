@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { hit, TOO_MANY } from '@/lib/rate-limit';
 import { audit } from '@/cms/audit';
 import { TICKET_CATEGORIES } from '@/cms/collections/Tickets';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
@@ -54,6 +55,7 @@ export async function replyToTicket(_: TicketFormState, fd: FormData): Promise<T
   const body = String(fd.get('body') ?? '').trim();
   const { ctx, payload, ticket } = await ownTicket(ref);
   if (!ticket) return { error: 'Ticket not found.' };
+  if (!hit('ticket', String(ctx.customer.id))) return { error: TOO_MANY };
   if (body.length < 2) return { fieldErrors: { body: 'Write a reply first' } };
   if (body.length > 20_000) return { fieldErrors: { body: 'That message is too long — attach a file instead' } };
   try {

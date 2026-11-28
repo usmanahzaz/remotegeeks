@@ -99,7 +99,7 @@ export function EmailCheckout(props: { plans: EmailPlanPrice[]; initialPlan?: st
         <div className={s.sumRow}><span>{current.name}</span><span>{formatUsd(unit)} × {seats}</span></div>
         <div className={s.sumRow}><span>{domain === '__other' ? 'Your domain' : domain}</span><span>{seats} mailbox{seats > 1 ? 'es' : ''}</span></div>
         <div className={s.sumTotal}><span>{yearly ? 'Per year' : 'Per month'}</span><strong>{formatUsd(total)}</strong></div>
-        <label className={p.check}><input type="checkbox" name="terms" /><span>I agree to the terms of service.</span></label>
+        <label className={p.check}><input type="checkbox" name="terms" /><span>I agree to the <a href="/legal/terms" target="_blank" className="link-inline">terms of service</a> and <a href="/legal/refunds" target="_blank" className="link-inline">refund policy</a>.</span></label>
         {fe.terms && <span className={p.fieldError}>{fe.terms}</span>}
         <button type="submit" className="btn btn--accent btn--block" disabled={pending} aria-busy={pending} style={{ opacity: pending ? 0.8 : 1 }}>
           {pending ? <><span className={p.spinner} aria-hidden="true" />Setting up your order…</> : 'Continue to payment'}

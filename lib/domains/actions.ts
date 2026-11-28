@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { hit, TOO_MANY } from '@/lib/rate-limit';
 import { audit } from '@/cms/audit';
 import { encrypt } from '@/lib/crypto';
 import { isStripeConfigured } from '@/lib/billing/stripe';
@@ -31,7 +32,8 @@ export type SearchResult = {
 };
 
 export async function searchDomains(query: string, mode: 'register' | 'transfer' = 'register'): Promise<{ results?: SearchResult[]; error?: string }> {
-  await requirePanel();
+  const { customer } = await requirePanel();
+  if (!hit('search', String(customer.id))) return { error: 'You’re searching very quickly — give it a moment and try again.' };
   const q = parseQuery(query);
   if (!q) return { error: 'Enter a name like yourbrand or yourbrand.com — letters, numbers and hyphens only.' };
   const prices = await getDomainPrices();
@@ -82,6 +84,7 @@ export async function placeDomainOrder(prev: CheckoutState, fd: FormData): Promi
 async function placeOrder(_: CheckoutState, fd: FormData): Promise<CheckoutState & { redirectTo?: string }> {
   const { customer, organisation, role } = await requirePanel();
   if (!canBuy(role)) return { error: 'Only owners and billing members can place orders.' };
+  if (!hit('order', String(customer.id))) return { error: TOO_MANY };
   if (fd.get('terms') !== 'on') return { fieldErrors: { terms: 'Please accept the terms to continue' } };
 
   let cart: CartItem[];

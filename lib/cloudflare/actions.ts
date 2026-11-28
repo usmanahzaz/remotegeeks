@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { hit, TOO_MANY } from '@/lib/rate-limit';
 import { audit } from '@/cms/audit';
 import { encrypt } from '@/lib/crypto';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
@@ -16,6 +17,7 @@ const message = (err: unknown) => (err instanceof CloudflareError ? err.message 
 export async function addCloudflareToken(_: CfState, fd: FormData): Promise<CfState> {
   const ctx = await requirePanel();
   if (!canManage(ctx.role)) return { error: 'Only owners and developers can connect Cloudflare.' };
+  if (!hit('cloudflare', String(ctx.organisation.id))) return { error: TOO_MANY };
   const token = String(fd.get('token') ?? '').trim();
   const manualAccount = String(fd.get('accountId') ?? '').trim();
   if (token.length < 20 && !token.startsWith('mock-')) return { error: 'Paste the full API token from Cloudflare.' };

@@ -1,0 +1,49 @@
+import 'server-only';
+import { headers } from 'next/headers';
+
+/**
+ * Simple sliding-window rate limiter, kept in this server's memory (one Railway instance).
+ * It slows down scripted abuse of sign-up, sign-in, password reset, search and public forms;
+ * account lockout after failed passwords is handled separately by Payload (maxLoginAttempts).
+ */
+type Hits = number[];
+const g = globalThis as { __rgRate?: Map<string, Hits> };
+const store: Map<string, Hits> = (g.__rgRate ??= new Map<string, Hits>());
+
+export const LIMITS = {
+  login: { max: 10, windowMs: 10 * 60_000 },
+  signup: { max: 5, windowMs: 60 * 60_000 },
+  reset: { max: 5, windowMs: 60 * 60_000 },
+  verify: { max: 5, windowMs: 60 * 60_000 },
+  search: { max: 60, windowMs: 60_000 },
+  order: { max: 15, windowMs: 10 * 60_000 },
+  form: { max: 5, windowMs: 10 * 60_000 },
+  cloudflare: { max: 10, windowMs: 60 * 60_000 },
+  ticket: { max: 30, windowMs: 10 * 60_000 },
+} as const;
+
+export async function clientIp() {
+  const h = await headers();
+  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'unknown';
+}
+
+/** Records a hit; returns false when the caller is over the limit for this bucket. */
+export function hit(bucket: keyof typeof LIMITS, key: string) {
+  const { max, windowMs } = LIMITS[bucket];
+  const id = `${bucket}:${key}`;
+  const now = Date.now();
+  const recent = (store.get(id) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) { store.set(id, recent); return false; }
+  recent.push(now);
+  store.set(id, recent);
+  if (store.size > 50_000) for (const [k, v] of store) if (!v.some((t) => now - t < 3_600_000)) store.delete(k); // keep memory bounded
+  return true;
+}
+
+/** Convenience for server actions: limit by IP (and an extra key such as the email). */
+export async function allowed(bucket: keyof typeof LIMITS, extra?: string) {
+  const ip = await clientIp();
+  return hit(bucket, ip) && (extra ? hit(bucket, `${ip}|${extra.toLowerCase()}`) : true);
+}
+
+export const TOO_MANY = 'Too many attempts. Please wait a few minutes and try again.';

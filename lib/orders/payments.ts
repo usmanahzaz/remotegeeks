@@ -9,7 +9,10 @@ export async function fulfilOrderSession(payload: Payload, sessionId: string) {
   if (!orderId) return false;
   if (session.status !== 'complete' || session.payment_status !== 'paid') return false;
   const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true });
-  if (order.stripeCheckoutSessionId && order.stripeCheckoutSessionId !== sessionId) throw new Error(`Session ${sessionId} does not belong to order ${orderId}`);
+  if (order.stripeCheckoutSessionId && order.stripeCheckoutSessionId !== sessionId) {
+    // An older checkout for the same order was paid: accept it once (markOrderPaid ignores repeats)
+    payload.logger.warn({ orderId, sessionId }, 'payment from an earlier checkout session');
+  }
   const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
   // Email plans are subscriptions: remember it so the service can follow renewals and cancellations
   const sub = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;

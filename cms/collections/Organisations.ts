@@ -55,14 +55,15 @@ export const Organisations: CollectionConfig = {
       name: 'supplier',
       type: 'group',
       label: 'ResellerClub',
-      access: { read: ({ req }) => !isCustomerUser(req.user) },
+      // Staff and our own server code only: the order engine trusts these IDs
+      access: { read: ({ req }) => !isCustomerUser(req.user), create: ({ req }) => !isCustomerUser(req.user), update: ({ req }) => !isCustomerUser(req.user) },
       admin: { position: 'sidebar', description: 'Created automatically with the first order.' },
       fields: [
         { name: 'customerId', type: 'text', admin: { readOnly: true } },
         { name: 'contactId', type: 'text', label: 'Default contact ID', admin: { readOnly: true } },
       ],
     },
-    { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },
+    { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user), create: ({ req }) => !isCustomerUser(req.user), update: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },
     { name: 'members', type: 'join', collection: 'memberships', on: 'organisation' },
     // Everything about this customer in one place (staff only)
     {

@@ -168,6 +168,7 @@ let running = false;
 export async function tick(payload: Payload) {
   if (running) return; // one tick at a time in this server
   running = true;
+  (globalThis as { __rgLastTick?: number }).__rgLastTick = Date.now(); // read by /api/health
   try {
     await processDueItems(payload);
     const s = await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true });
