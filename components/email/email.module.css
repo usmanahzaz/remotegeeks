@@ -51,3 +51,14 @@
 .dnsDetail small { color: var(--muted); font-size: 12px; }
 .dnsBanner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .dnsBanner strong { font-size: 15px; }
+
+/* Domain source choice */
+.sourcePick { display: grid; gap: 10px; }
+.sourceOption { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: border-color var(--dur-fast), background-color var(--dur-fast); }
+.sourceOption:hover { border-color: var(--line-2); }
+.sourceOption:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.sourceOption input { margin-top: 3px; accent-color: var(--accent); }
+.sourceOption span { display: flex; flex-direction: column; gap: 2px; }
+.sourceOption b { font-size: 14px; font-weight: 600; }
+.sourceOption small { font-size: 13px; color: var(--muted); }
+.newDomain { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 16px; border-radius: 12px; background: var(--bg-2); font-size: 14px; color: var(--ink-2); }

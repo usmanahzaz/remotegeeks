@@ -34,7 +34,7 @@ export default async function PremiumEmailPage() {
       price: formatUsd(yearly ? Math.round((p.yearly! / 12) * 100) / 100 : p.monthly),
       unit: unit(yearly ? 'year' : 'month'),
       cta: plans.cta,
-      href: `/panel/email/new?plan=${p.slug}`,
+      href: `/panel/email/new?plan=${p.slug}${yearly ? '&interval=year' : ''}`,
       featured: p.featured || p.tier === 'business',
       features: p.features,
     };

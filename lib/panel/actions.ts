@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
 import { verifyEmailHtml } from '@/cms/emails';
-import { clearSessionCookie, getCustomer, getPayloadClient, requestMeta, requirePanel, setSessionCookie } from './session';
+import { clearResume, clearSessionCookie, getCustomer, getPayloadClient, requestMeta, requirePanel, setResume, setSessionCookie } from './session';
 
 /**
  * Customer account actions, called from the panel's forms.
@@ -79,7 +79,9 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
     return { message: 'We couldn’t create your account. Please try again.', values };
   }
 
-  redirect(`/panel/check-email?email=${encodeURIComponent(values.email)}`);
+  const next = safeNext(str(fd, 'next'));
+  await setResume(next, values.email);
+  redirect(`/panel/check-email?email=${encodeURIComponent(values.email)}${next !== '/panel' ? `&next=${encodeURIComponent(next)}` : ''}`);
 }
 
 /* ---------------- Log in / out ---------------- */
@@ -109,6 +111,7 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
     await audit(payload, { action: 'auth.login_failed', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
     return { message: 'That email and password don’t match.', values: { email } };
   }
+  await clearResume();
   redirect(next);
 }
 

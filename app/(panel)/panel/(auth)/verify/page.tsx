@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { verifyEmail } from '@/lib/panel/actions';
+import { getResume } from '@/lib/panel/session';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Confirm email' };
@@ -9,7 +10,12 @@ export const metadata = { title: 'Confirm email' };
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token = '' } = await searchParams;
   const ok = await verifyEmail(token);
-  if (ok) redirect('/panel/login?verified=1');
+  if (ok) {
+    // Opened in the browser they signed up in? Carry on to the order they started.
+    const { next, email } = await getResume();
+    const qs = new URLSearchParams({ verified: '1', ...(next ? { next } : {}), ...(email ? { email } : {}) });
+    redirect(`/panel/login?${qs}`);
+  }
   return (
     <>
       <span className={s.emptyIcon}><Icon name="shield" size={20} stroke="var(--accent)" /></span>

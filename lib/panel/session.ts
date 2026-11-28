@@ -26,6 +26,28 @@ export async function clearSessionCookie() {
   (await cookies()).delete(SESSION_COOKIE);
 }
 
+/**
+ * "Resume" cookie: remembers where a new customer was heading (e.g. the email plan they picked)
+ * across sign-up → email confirmation → sign-in, so they land back on their half-finished order.
+ */
+const RESUME_COOKIE = 'rg-resume';
+const isPanelPath = (v: unknown): v is string => typeof v === 'string' && v.startsWith('/panel') && !v.startsWith('//');
+export async function setResume(next: string, email: string) {
+  if (!isPanelPath(next) || next === '/panel') return;
+  (await cookies()).set(RESUME_COOKIE, JSON.stringify({ next, email }), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 2 * 24 * 60 * 60 });
+}
+export async function getResume(): Promise<{ next?: string; email?: string }> {
+  try {
+    const v = JSON.parse((await cookies()).get(RESUME_COOKIE)?.value ?? '{}') as { next?: unknown; email?: unknown };
+    return { next: isPanelPath(v.next) ? v.next : undefined, email: typeof v.email === 'string' ? v.email.slice(0, 200) : undefined };
+  } catch { return {}; }
+}
+export async function clearResume() {
+  (await cookies()).delete(RESUME_COOKIE);
+}
+/** Pages a signed-out visitor reaches by clicking "Buy" — send them to sign-up rather than sign-in. */
+export const isBuyingPath = (path: string) => /^\/panel\/(email\/new|checkout)(\/|\?|$)|^\/panel\/domains\?(.*&)?q=/.test(path);
+
 /** The signed-in customer, or null (staff sessions don't count as customers). */
 export const getCustomer = cache(async (): Promise<Customer | null> => {
   const requestHeaders = await headers(); // read the request first: marks the page dynamic before any DB work
@@ -50,6 +72,7 @@ export const requirePanel = cache(async (): Promise<PanelContext> => {
   const customer = await getCustomer();
   if (!customer) {
     const here = (await headers()).get('x-url');
+    if (here && isBuyingPath(here)) redirect(`/panel/signup?next=${encodeURIComponent(here)}`);
     redirect(here && here !== '/panel' ? `/panel/login?next=${encodeURIComponent(here)}` : '/panel/login');
   }
   const payload = await getPayloadClient();

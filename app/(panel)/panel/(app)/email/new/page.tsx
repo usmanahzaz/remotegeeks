@@ -9,7 +9,7 @@ import type { Contact } from '@/lib/suppliers/types';
 
 export const metadata = { title: 'New Premium Email' };
 
-export default async function NewEmailPage({ searchParams }: { searchParams: Promise<{ plan?: string; domain?: string; cancelled?: string }> }) {
+export default async function NewEmailPage({ searchParams }: { searchParams: Promise<{ plan?: string; interval?: string; domain?: string; cancelled?: string }> }) {
   const sp = await searchParams;
   const { customer, organisation, role } = await requirePanel();
   if (!(role === 'owner' || role === 'billing')) return (<><PageHead title="Premium Email" /><Notice tone="info">Only owners and billing members of {organisation.name} can place orders.</Notice></>);
@@ -33,6 +33,7 @@ export default async function NewEmailPage({ searchParams }: { searchParams: Pro
       <EmailCheckout
         plans={plans}
         initialPlan={sp.plan}
+        initialInterval={sp.interval}
         domains={domains.filter((d) => !taken.has(d.name)).map((d) => d.name)}
         initialDomain={sp.domain}
         needsContact={!organisation.supplier?.customerId}

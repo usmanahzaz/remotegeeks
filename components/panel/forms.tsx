@@ -50,6 +50,7 @@ type FieldProps = {
   required?: boolean;
   readOnly?: boolean;
   autoFocus?: boolean;
+  onInput?: (ev: React.FormEvent<HTMLInputElement>) => void;
 };
 
 /** Server errors stay until the visitor edits that field again. */
@@ -134,7 +135,7 @@ const initial: FormState = {};
 
 /* ---------------- auth forms ---------------- */
 
-export function LoginForm({ next, notice }: { next?: string; notice?: { tone: 'ok' | 'info' | 'error'; text: string } }) {
+export function LoginForm({ next, notice, email }: { next?: string; notice?: { tone: 'ok' | 'info' | 'error'; text: string }; email?: string }) {
   const [state, action] = useActionState(logIn, initial);
   const [resendState, resend] = useActionState(resendVerification, initial);
   return (
@@ -156,15 +157,15 @@ export function LoginForm({ next, notice }: { next?: string; notice?: { tone: 'o
       )}
       <form action={action} className={s.form} noValidate>
         <input type="hidden" name="next" value={next ?? '/panel'} />
-        <Field name="email" label="Email" type="email" autoComplete="email" defaultValue={state.values?.email} required autoFocus />
-        <PasswordField name="password" label="Password" autoComplete="current-password" hint={<Link href="/panel/forgot-password" className="link-inline">Forgot password?</Link>} />
+        <Field name="email" label="Email" type="email" autoComplete="email" defaultValue={state.values?.email ?? email} required autoFocus={!email} />
+        <PasswordField name="password" label="Password" autoComplete="current-password" autoFocus={!!email} hint={<Link href="/panel/forgot-password" className="link-inline">Forgot password?</Link>} />
         <Submit pendingLabel="Signing in…">Sign in</Submit>
       </form>
     </>
   );
 }
 
-export function SignupForm() {
+export function SignupForm({ next }: { next?: string } = {}) {
   const [state, action] = useActionState(signUp, initial);
   const [termsTouched, setTermsTouched] = useState(false);
   const [lastState, setLastState] = useState(state);
@@ -174,6 +175,7 @@ export function SignupForm() {
     <>
       {state.message && <Notice tone="error">{state.message}</Notice>}
       <form action={action} className={s.form} noValidate>
+        {next && <input type="hidden" name="next" value={next} />}
         <Field name="name" label="Your name" autoComplete="name" defaultValue={state.values?.name} error={e.name} required autoFocus />
         <Field name="email" label="Work email" type="email" autoComplete="email" defaultValue={state.values?.email} error={e.email} required />
         <Field name="company" label="Company or project" hint="Optional" autoComplete="organization" defaultValue={state.values?.company} />
