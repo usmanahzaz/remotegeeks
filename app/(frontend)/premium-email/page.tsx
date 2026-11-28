@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import { getContent } from '@/lib/cms/get-content';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
-import { SectionHead, FeatureGrid, ButtonLink, CtaBanner } from '@/components/ui';
+import { SectionHead, ButtonLink } from '@/components/ui';
 import { BillingPlans } from '@/components/hosting/BillingPlans';
 import { FaqSection } from '@/components/hosting/sections';
 import { EmailCompare } from '@/components/email/Compare';
+import { PeopleMarquee, WinClients, DarkSteps, Essentials, PhotoCta } from '@/components/email/Showcase';
 import { getEmailPlanPrices } from '@/lib/pricing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
 import type { Tier } from '@/lib/email/titan-plans';
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PremiumEmailPage() {
   const page = await getContent('premium-email');
-  const { hero, plans, why, tools, enterprise, compare, setup, faq, cta } = page;
+  const { hero, plans, compare, faq } = page;
   const emailPlans = await getEmailPlanPrices();
   const unit = (v: 'month' | 'year') => plans.billing.find((b) => b.value === v)?.unit ?? '';
 
@@ -92,6 +93,8 @@ export default async function PremiumEmailPage() {
         </div>
       </section>
 
+      <PeopleMarquee />
+
       {/* ---------- Plans ---------- */}
       <section id="plans" className="section section--tint">
         <div className={`wrap ${s.stackCenter}`}>
@@ -110,37 +113,9 @@ export default async function PremiumEmailPage() {
         </div>
       </section>
 
-      {/* ---------- Why ---------- */}
-      <section className="section">
-        <div className={`wrap ${s.stackGap}`}>
-          <SectionHead eyebrow={why.eyebrow} title={why.title} lead={why.lead} />
-          <FeatureGrid items={why.items} min={230} />
-        </div>
-      </section>
-
-      {/* ---------- Everyday tools ---------- */}
-      <section className="section section--tint">
-        <div className={`wrap ${s.split}`}>
-          <div className={s.splitHead}><SectionHead eyebrow={tools.eyebrow} title={tools.title} lead={tools.lead} /></div>
-          <div className={s.splitBody}><FeatureGrid items={tools.items} min={230} /></div>
-        </div>
-      </section>
-
-      {/* ---------- Enterprise ---------- */}
-      <section className="section">
-        <div className={`wrap ${s.stackGap}`}>
-          <SectionHead eyebrow={enterprise.eyebrow} title={enterprise.title} lead={enterprise.lead} />
-          <Reveal stagger className={e.extras}>
-            {enterprise.items.map((it) => (
-              <div key={it.title} className={`card ${e.extra}`}>
-                <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name={it.icon} size={16} stroke="var(--accent)" /></span>
-                <b>{it.title}</b>
-                <span>{it.text}</span>
-              </div>
-            ))}
-          </Reveal>
-        </div>
-      </section>
+      <WinClients />
+      <DarkSteps />
+      <Essentials />
 
       {/* ---------- Compare ---------- */}
       <section id="compare" className="section section--tint">
@@ -152,29 +127,8 @@ export default async function PremiumEmailPage() {
         </div>
       </section>
 
-      {/* ---------- Setup ---------- */}
-      <section className="section">
-        <div className="wrap">
-          <Reveal className={e.setup}>
-            <div className={e.setupHead}>
-              <span className="eyebrow">{setup.eyebrow}</span>
-              <h2>{setup.title}</h2>
-              <ButtonLink href={setup.cta.href} arrow>{setup.cta.label}</ButtonLink>
-            </div>
-            <ol className={s.migrationSteps}>
-              {setup.steps.map((st, i) => (
-                <li key={st.title} className={s.mstep}>
-                  <span className={`${s.mstepNum} ${i === 0 ? s.mstepNumOn : ''}`}>{i + 1}</span>
-                  <span className={s.mstepBody}><b>{st.title}</b><span>{st.text}</span></span>
-                </li>
-              ))}
-            </ol>
-          </Reveal>
-        </div>
-      </section>
-
       <FaqSection {...faq} />
-      <CtaBanner {...cta} />
+      <PhotoCta fromPrice={emailPlans.length ? formatUsd(Math.min(...emailPlans.map((p) => p.monthly))) : undefined} />
     </>
   );
 }
