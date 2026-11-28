@@ -36,7 +36,10 @@ export class RcClient {
     const started = Date.now();
     let res: Response;
     try {
-      res = await fetch(`${this.base}/${path}?${qs}`, { method, signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000), headers: { Accept: 'application/json' } });
+      // The Titan REST API (paths under ../restapi) expects form-encoded requests with these headers
+      const rest = path.startsWith('../restapi');
+      const headers: Record<string, string> = rest ? { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', type: 'text', enabled: 'true' } : { Accept: 'application/json' };
+      res = await fetch(`${this.base}/${path}?${qs}`, { method, signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000), headers, ...(rest && method !== 'GET' ? { body: '' } : {}) });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       await this.log?.({ action, request: safe, ok: false, error: msg, durationMs: Date.now() - started });
@@ -46,7 +49,7 @@ export class RcClient {
     let body: unknown = text;
     try { body = JSON.parse(text); } catch { /* some endpoints return a bare number or text */ }
     const errorMessage = rcError(res.status, body);
-    await this.log?.({ action, request: safe, response: scrub(body), ok: !errorMessage, error: errorMessage ?? undefined, durationMs: Date.now() - started });
+    await this.log?.({ action, request: safe, response: typeof body === 'string' ? `HTTP ${res.status}: ${body.slice(0, 500)}` : scrub(body), ok: !errorMessage, error: errorMessage ? errorMessage.slice(0, 500) : undefined, durationMs: Date.now() - started });
     if (errorMessage) throw classify(res.status, errorMessage, isRcError(body));
     return body as T;
   }
@@ -66,7 +69,7 @@ function rcError(status: number, body: unknown): string | null {
     if (String(b.status ?? '').toUpperCase() === 'ERROR') return String(b.message ?? b.error ?? 'Unknown ResellerClub error');
     if (status >= 400 && restError(body)) return restError(body);
   }
-  if (status >= 400) return typeof body === 'string' && body ? body.slice(0, 300) : `HTTP ${status}`;
+  if (status >= 400) return typeof body === 'string' && body ? (/<html/i.test(body) ? `ResellerClub returned an error page (HTTP ${status}): ${body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)}` : body.slice(0, 300)) : `HTTP ${status}`;
   return null;
 }
 
