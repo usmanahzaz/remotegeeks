@@ -57,3 +57,16 @@ export const paymentFailedHtml = (what: string, payUrl?: string | null) =>
 
 export const refundHtml = (what: string, amount: number) =>
   layout('Refund issued', `<p>We’ve refunded <strong>${usd(amount)}</strong> for <strong>${esc(what)}</strong>. It usually appears on your statement within 5–10 business days.</p>`, { label: 'View billing', href: panel('/billing') });
+
+/* ---------------- support ---------------- */
+
+const quote = (body: string) => `<div style="margin:16px 0;padding:14px 16px;border-left:3px solid #d1cfc5;background:#fff;border-radius:6px;white-space:pre-wrap">${esc(body.length > 4000 ? `${body.slice(0, 4000)}…` : body)}</div>`;
+
+export const ticketOpenedHtml = (ref: string, subject: string) =>
+  layout(`We’ve got your request`, `<p>Thanks — ticket <strong>${esc(ref)}</strong> (“${esc(subject)}”) is with our team. We’ll email you as soon as we reply.</p>`, { label: 'View ticket', href: panel(`/support/${ref}`) });
+
+export const ticketReplyHtml = (ref: string, subject: string, from: string, body: string) =>
+  layout(`New reply on ${ref}`, `<p><strong>${esc(from)}</strong> replied to “${esc(subject)}”:</p>${quote(body)}<p>Reply from your dashboard so everything stays in one place.</p>`, { label: 'Reply', href: panel(`/support/${ref}`) });
+
+export const staffTicketHtml = (ref: string, subject: string, org: string, body: string, isNew: boolean, adminUrl: string) =>
+  layout(isNew ? `New ticket ${ref}` : `Customer replied on ${ref}`, `<p><strong>${esc(org)}</strong> ${isNew ? 'opened' : 'replied to'} “${esc(subject)}”:</p>${quote(body)}`, { label: 'Open in admin', href: adminUrl });

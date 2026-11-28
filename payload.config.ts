@@ -26,6 +26,9 @@ import { OrderItems } from './cms/collections/OrderItems';
 import { Domains } from './cms/collections/Domains';
 import { SupplierTransactions } from './cms/collections/SupplierTransactions';
 import { CloudflareConnections } from './cms/collections/CloudflareConnections';
+import { Tickets } from './cms/collections/Tickets';
+import { TicketMessages } from './cms/collections/TicketMessages';
+import { TicketFiles } from './cms/collections/TicketFiles';
 import { everyone, staff } from './cms/access';
 import { PAGES } from './lib/cms/pages';
 import { fieldsFor } from './lib/cms/schema';
@@ -70,7 +73,7 @@ export default buildConfig({
     meta: { titleSuffix: ' — RemoteGeeks', icons: [{ rel: 'icon', type: 'image/png', url: '/images/mark-dark.png' }] },
     importMap: { baseDir: dirname },
   },
-  collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Invoices, StripeEvents, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
+  collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
   globals: [PricingSettings, SupplierSettings, ...pageGlobals],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },

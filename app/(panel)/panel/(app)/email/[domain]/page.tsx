@@ -37,7 +37,7 @@ export default async function EmailServicePage({ params }: { params: Promise<{ d
       <PageHead
         title={domain}
         lead={<>{plan?.name ?? 'Premium Email'} · {svc.cancelAtPeriodEnd ? 'ends' : 'renews'} {formatDate(svc.currentPeriodEnd)}</>}
-        action={<span style={{ display: 'flex', gap: 10, alignItems: 'center' }}><StatusPill status={svc.status} /><a href={provider?.webmailUrl(domain) ?? 'https://app.titan.email/'} target="_blank" rel="noopener noreferrer" className="btn btn--light btn--sm">Open webmail</a></span>}
+        action={<span style={{ display: 'flex', gap: 10, alignItems: 'center' }}><StatusPill status={svc.status} /><a href={provider?.webmailUrl(domain) ?? 'https://app.titan.email/'} target="_blank" rel="noopener noreferrer" className="btn btn--light btn--sm">Open webmail</a><Link href={`/panel/support/new?service=${svc.id}`} className="btn btn--light btn--sm">Get help</Link></span>}
       />
       {!dns.error && !dns.ready && <Notice tone="info">One step left: add the DNS records below so email can reach your inboxes.</Notice>}
       {!canManage && <Notice tone="info">You have view access. Owners and developers manage mailboxes.</Notice>}

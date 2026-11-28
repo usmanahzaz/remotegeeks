@@ -49,10 +49,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   for (const o of unpaidOrders) attention.unshift({ tone: 'bad', icon: 'briefcase', title: `Order ${o.reference} is waiting for payment`, text: o.staffNotes?.includes('renewal') ? 'We couldn’t charge your saved card for a renewal. Pay now to keep your service.' : 'Finish paying to start setting it up.', href: `/panel/orders/${o.reference}` });
   if (canPay && !hasBilling) attention.push({ tone: 'info', icon: 'file', title: 'Add your billing details', text: 'Your address and tax ID appear on invoices.', href: '/panel/settings#organisation' });
 
+  const { docs: tickets } = await payload.find({ collection: 'tickets', where: { organisation: { equals: organisation.id }, status: { not_equals: 'closed' } }, limit: 50, depth: 0, overrideAccess: true });
+  for (const tk of tickets.filter((x) => x.status === 'waiting_customer')) attention.push({ tone: 'warn', icon: 'headset', title: `We replied to “${tk.subject}”`, text: `Ticket ${tk.reference} is waiting for your answer.`, href: `/panel/support/${tk.reference}` });
   const tiles = [
     { label: 'Domains', value: domains.length, sub: domains.length ? `${domains.filter((d) => d.status === 'active').length} active` : 'Search for your name', href: '/panel/domains', icon: 'globe' as IconName },
     { label: 'Premium Email', value: email.length, sub: email.length ? 'Plans on your domains' : 'Email on your own domain', href: '/panel/email', icon: 'mail' as IconName },
-    { label: 'Support tickets', value: 0, sub: 'No open tickets', href: '/panel/support', icon: 'headset' as IconName },
+    { label: 'Support tickets', value: tickets.length, sub: tickets.length ? `${tickets.filter((x) => x.status === 'waiting_customer').length} need your reply` : 'No open tickets', href: '/panel/support', icon: 'headset' as IconName },
   ];
 
   return (

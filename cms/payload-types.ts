@@ -79,6 +79,9 @@ export interface Config {
     plans: Plan;
     invoices: Invoice;
     'stripe-events': StripeEvent;
+    tickets: Ticket;
+    'ticket-messages': TicketMessage;
+    'ticket-files': TicketFile;
     tlds: Tld;
     'email-plans': EmailPlan;
     'price-history': PriceHistory;
@@ -103,6 +106,9 @@ export interface Config {
     orders: {
       items: 'order-items';
     };
+    tickets: {
+      messages: 'ticket-messages';
+    };
   };
   collectionsSelect: {
     customers: CustomersSelect<false> | CustomersSelect<true>;
@@ -116,6 +122,9 @@ export interface Config {
     plans: PlansSelect<false> | PlansSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     'stripe-events': StripeEventsSelect<false> | StripeEventsSelect<true>;
+    tickets: TicketsSelect<false> | TicketsSelect<true>;
+    'ticket-messages': TicketMessagesSelect<false> | TicketMessagesSelect<true>;
+    'ticket-files': TicketFilesSelect<false> | TicketFilesSelect<true>;
     tlds: TldsSelect<false> | TldsSelect<true>;
     'email-plans': EmailPlansSelect<false> | EmailPlansSelect<true>;
     'price-history': PriceHistorySelect<false> | PriceHistorySelect<true>;
@@ -707,6 +716,113 @@ export interface StripeEvent {
   createdAt: string;
 }
 /**
+ * Newest activity first. Filter by status “Open” to see what needs a reply.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tickets".
+ */
+export interface Ticket {
+  id: number;
+  reference: string;
+  subject: string;
+  organisation: number | Organisation;
+  /**
+   * Who opened it
+   */
+  customer?: (number | null) | Customer;
+  /**
+   * The service it’s about, if any
+   */
+  service?: (number | null) | Service;
+  status: 'open' | 'waiting_customer' | 'on_hold' | 'closed';
+  category: 'domains' | 'email' | 'billing' | 'account' | 'other';
+  priority?: ('normal' | 'high' | 'urgent') | null;
+  assignee?: (number | null) | User;
+  /**
+   * Saved as a new message and emailed to the customer. Leave empty to only change status or assignee.
+   */
+  reply?: string | null;
+  replyInternal?: boolean | null;
+  messages?: {
+    docs?: (number | TicketMessage)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  lastMessageAt?: string | null;
+  lastCustomerMessageAt?: string | null;
+  closedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name?: string | null;
+  /**
+   * Owner: everything. Admin: all but ownership. Support: customers & tickets. Billing: invoices & payments. Content: website pages.
+   */
+  role: 'owner' | 'admin' | 'support' | 'billing' | 'content';
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ticket-messages".
+ */
+export interface TicketMessage {
+  id: number;
+  ticket: number | Ticket;
+  organisation: number | Organisation;
+  authorType: 'customer' | 'staff' | 'system';
+  authorName?: string | null;
+  customer?: (number | null) | Customer;
+  staffUser?: (number | null) | User;
+  body: string;
+  attachments?: (number | TicketFile)[] | null;
+  internal?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ticket-files".
+ */
+export interface TicketFile {
+  id: number;
+  organisation: number | Organisation;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
  * Prices are in US dollars per year. Only enabled extensions can be searched and bought in the portal.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -925,37 +1041,6 @@ export interface Media {
   focalY?: number | null;
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  name?: string | null;
-  /**
-   * Owner: everything. Admin: all but ownership. Support: customers & tickets. Billing: invoices & payments. Content: website pages.
-   */
-  role: 'owner' | 'admin' | 'support' | 'billing' | 'content';
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
-}
-/**
  * Who did what, and when. Entries cannot be edited or deleted.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1050,6 +1135,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'stripe-events';
         value: number | StripeEvent;
+      } | null)
+    | ({
+        relationTo: 'tickets';
+        value: number | Ticket;
+      } | null)
+    | ({
+        relationTo: 'ticket-messages';
+        value: number | TicketMessage;
+      } | null)
+    | ({
+        relationTo: 'ticket-files';
+        value: number | TicketFile;
       } | null)
     | ({
         relationTo: 'tlds';
@@ -1412,6 +1509,64 @@ export interface StripeEventsSelect<T extends boolean = true> {
   type?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tickets_select".
+ */
+export interface TicketsSelect<T extends boolean = true> {
+  reference?: T;
+  subject?: T;
+  organisation?: T;
+  customer?: T;
+  service?: T;
+  status?: T;
+  category?: T;
+  priority?: T;
+  assignee?: T;
+  reply?: T;
+  replyInternal?: T;
+  messages?: T;
+  lastMessageAt?: T;
+  lastCustomerMessageAt?: T;
+  closedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ticket-messages_select".
+ */
+export interface TicketMessagesSelect<T extends boolean = true> {
+  ticket?: T;
+  organisation?: T;
+  authorType?: T;
+  authorName?: T;
+  customer?: T;
+  staffUser?: T;
+  body?: T;
+  attachments?: T;
+  internal?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ticket-files_select".
+ */
+export interface TicketFilesSelect<T extends boolean = true> {
+  organisation?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

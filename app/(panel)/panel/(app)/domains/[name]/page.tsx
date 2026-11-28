@@ -39,7 +39,7 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
   return (
     <>
       <div className="enter"><Link href="/panel/domains" className="link-arrow" style={{ fontSize: 14, color: 'var(--muted)' }}>← All domains</Link></div>
-      <PageHead title={d.name} action={<StatusPill status={d.status} />} />
+      <PageHead title={d.name} action={<span style={{ display: 'flex', gap: 10, alignItems: 'center' }}><StatusPill status={d.status} />{d.service && <Link href={`/panel/support/new?service=${typeof d.service === 'object' ? d.service.id : d.service}`} className="btn btn--light btn--sm">Get help</Link>}</span>} />
       {d.status === 'pending_transfer' && <Notice tone="info">The transfer is in progress. If the registry emails you to approve it, please do — most transfers finish within 5–7 days.</Notice>}
       {d.status === 'expired' && <Notice tone="error">This domain has expired. Contact support to restore it before it’s released.</Notice>}
       {!canManage && <Notice tone="info">You have view access. Owners and developers can change settings.</Notice>}

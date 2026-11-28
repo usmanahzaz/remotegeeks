@@ -9,6 +9,7 @@ import * as migration_20261128_003011_email from './20261128_003011_email';
 import * as migration_20261128_004048_premium_email from './20261128_004048_premium_email';
 import * as migration_20261128_005657_renewals_refunds from './20261128_005657_renewals_refunds';
 import * as migration_20261128_010925_cloudflare from './20261128_010925_cloudflare';
+import * as migration_20261128_011815_support from './20261128_011815_support';
 
 export const migrations = [
   {
@@ -64,6 +65,11 @@ export const migrations = [
   {
     up: migration_20261128_010925_cloudflare.up,
     down: migration_20261128_010925_cloudflare.down,
-    name: '20261128_010925_cloudflare'
+    name: '20261128_010925_cloudflare',
+  },
+  {
+    up: migration_20261128_011815_support.up,
+    down: migration_20261128_011815_support.down,
+    name: '20261128_011815_support'
   },
 ];
