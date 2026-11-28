@@ -53,12 +53,18 @@ export class RcClient {
 }
 
 /** ResellerClub answered with its own {"status":"ERROR","message":…} (often with HTTP 500). */
-const isRcError = (body: unknown) => !!body && typeof body === 'object' && String((body as Record<string, unknown>).status ?? '').toUpperCase() === 'ERROR';
+/** The Titan REST API answers with {"error":"…"} instead (and "NoError" on success). */
+const restError = (body: unknown) => {
+  const e = body && typeof body === 'object' ? (body as Record<string, unknown>).error : undefined;
+  return typeof e === 'string' && e && e !== 'NoError' ? e : null;
+};
+const isRcError = (body: unknown) => (!!body && typeof body === 'object' && String((body as Record<string, unknown>).status ?? '').toUpperCase() === 'ERROR') || !!restError(body);
 
 function rcError(status: number, body: unknown): string | null {
   if (body && typeof body === 'object') {
     const b = body as Record<string, unknown>;
     if (String(b.status ?? '').toUpperCase() === 'ERROR') return String(b.message ?? b.error ?? 'Unknown ResellerClub error');
+    if (status >= 400 && restError(body)) return restError(body);
   }
   if (status >= 400) return typeof body === 'string' && body ? body.slice(0, 300) : `HTTP ${status}`;
   return null;

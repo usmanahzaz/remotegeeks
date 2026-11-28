@@ -17,7 +17,7 @@ const PATHS = {
 };
 
 /** ResellerClub's answers meaning "there is no Titan order for that domain/ID". */
-const NO_ORDER = /no (such )?(order|record|entity)|not found|does ?n[o']t exist|no data|invalid (order|domain)/i;
+const NO_ORDER = /couldn.?t find (the )?order|no (such )?(order|record|entity)|not found|does ?n[o']t exist|no data|invalid (order|domain)/i;
 
 export class TitanResellerClub implements EmailProvider {
   readonly name = 'titan-resellerclub' as const;
