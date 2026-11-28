@@ -30,7 +30,7 @@ export const getDomainPrices = cache(async (): Promise<DomainPrice[]> => {
 
 export const getEmailPlanPrices = cache(async (): Promise<EmailPlanPrice[]> => {
   const payload = await getPayload({ config });
-  const { docs } = await payload.find({ collection: 'email-plans', where: { enabled: { equals: true } }, sort: 'sortOrder', limit: 50, depth: 0, overrideAccess: true });
+  const { docs } = await payload.find({ collection: 'email-plans', where: { enabled: { equals: true } }, sort: ['sortOrder', 'priceMonthly'], limit: 50, depth: 0, overrideAccess: true });
   return docs
     .filter((d) => d.priceMonthly != null)
     .map((d) => ({

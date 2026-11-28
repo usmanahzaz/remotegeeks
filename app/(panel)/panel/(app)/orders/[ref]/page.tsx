@@ -19,7 +19,7 @@ function steps(i: OrderItem): { label: string; state: 'done' | 'now' | 'todo' | 
   const bad = i.status === 'failed' || i.status === 'refunded' || i.status === 'cancelled';
   return [
     { label: paid ? 'Payment received' : 'Waiting for payment', state: paid ? 'done' : bad ? 'bad' : 'now' },
-    { label: i.kind === 'domain_transfer' ? (i.status === 'waiting_customer' ? 'Waiting for the registry' : 'Transferring') : 'Registering', state: ready ? 'done' : bad ? 'bad' : paid ? 'now' : 'todo' },
+    { label: i.kind === 'email_new' ? 'Setting up email' : i.kind === 'domain_transfer' ? (i.status === 'waiting_customer' ? 'Waiting for the registry' : 'Transferring') : 'Registering', state: ready ? 'done' : bad ? 'bad' : paid ? 'now' : 'todo' },
     { label: 'Ready', state: ready ? 'done' : 'todo' },
   ];
 }
@@ -53,9 +53,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {items.map((i) => (
             <div key={i.id} className={s.item}>
               <div className={s.itemHead}>
-                <strong>{i.label}</strong>
-                {i.status === 'completed' && i.kind !== 'email_new'
-                  ? <Link href={`/panel/domains/${i.label}`} className="btn btn--light btn--sm">Manage domain</Link>
+                <strong>{i.kind === 'email_new' ? `Premium Email · ${i.label} · ${i.quantity} mailbox${(i.quantity ?? 1) > 1 ? 'es' : ''}` : i.label}</strong>
+                {i.status === 'completed'
+                  ? <Link href={i.kind === 'email_new' ? `/panel/email/${i.label}` : `/panel/domains/${i.label}`} className="btn btn--light btn--sm">{i.kind === 'email_new' ? 'Set up mailboxes' : 'Manage domain'}</Link>
                   : <StatusPill status={i.status} />}
               </div>
               <div className={s.steps}>
@@ -71,7 +71,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
       </Section>
       <div style={{ display: 'flex', gap: 10 }}>
-        <Link href="/panel/domains" className="btn btn--light btn--sm">Back to domains</Link>
+        {items.every((i) => i.kind === 'email_new')
+          ? <Link href="/panel/email" className="btn btn--light btn--sm">Back to Premium Email</Link>
+          : <Link href="/panel/domains" className="btn btn--light btn--sm">Back to domains</Link>}
       </div>
     </>
   );

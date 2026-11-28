@@ -1,0 +1,53 @@
+.planPick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.planOption { display: flex; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid var(--line-2); cursor: pointer; transition: border-color 160ms, box-shadow 160ms, transform 120ms var(--ease-out); }
+.planOption:hover { border-color: #bdbab0; }
+.planOption:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.planOption:active { transform: scale(0.99); }
+.planOption input { margin-top: 3px; accent-color: var(--ink); }
+.planBody { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.planName { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.planPrice { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.planPrice small { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.planMeta { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.planMeta svg { color: var(--green); }
+.save { color: var(--green); font-weight: 600; }
+.seatsRow { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.seatsRow > div:first-child { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.seatsRow span { font-size: 13px; color: var(--muted); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-2); border-radius: 999px; background: #fff; overflow: hidden; }
+.stepper button { width: 40px; height: 40px; border: 0; background: transparent; font-size: 18px; cursor: pointer; color: var(--ink); transition: background-color 140ms; }
+.stepper button:hover:not(:disabled) { background: var(--bg-2); }
+.stepper button:disabled { color: var(--line-2); cursor: default; }
+.stepper input { width: 56px; height: 40px; border: 0; text-align: center; font: inherit; font-size: 16px; font-weight: 600; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper input:focus { outline: 0; background: var(--bg-2); }
+
+/* Email service page */
+.usage { display: flex; flex-direction: column; gap: 8px; }
+.usageBar { height: 8px; border-radius: 999px; background: var(--bg-2); overflow: hidden; }
+.usageBar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 400ms var(--ease-out); }
+.mailbox { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.mailbox:last-child { border-bottom: 0; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex: none; }
+.mailboxMain { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 180px; }
+.mailboxMain strong { font-size: 14px; }
+.mailboxMain span { font-size: 13px; color: var(--muted); }
+.addForm { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; padding: 16px 20px; border-top: 1px solid var(--line); background: #fcfbf8; }
+@media (max-width: 860px) { .addForm { grid-template-columns: 1fr; } }
+.addressInput { display: flex; align-items: center; border: 1px solid var(--line-2); border-radius: 9px; background: #fff; overflow: hidden; }
+.addressInput input { flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; }
+.addressInput span { padding: 0 10px; font-size: 13px; color: var(--muted); white-space: nowrap; background: var(--bg-2); align-self: stretch; display: flex; align-items: center; border-left: 1px solid var(--line); }
+.inlineForm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; padding-top: 6px; }
+.inlineForm input { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); font: inherit; font-size: 14px; flex: 1; min-width: 160px; }
+.dnsRow { display: grid; grid-template-columns: 26px 70px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.dnsRow:last-child { border-bottom: 0; }
+.dnsState { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+.dnsOk { background: var(--green-soft); color: var(--green); }
+.dnsMissing { background: #fbeceb; color: #a1281f; }
+.dnsConflict { background: #fbf1df; color: #93610f; }
+.dnsDetail { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dnsDetail code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; background: var(--bg-2); padding: 3px 7px; border-radius: 6px; word-break: break-all; user-select: all; }
+.dnsDetail small { color: var(--muted); font-size: 12px; }
+.dnsBanner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.dnsBanner strong { font-size: 15px; }

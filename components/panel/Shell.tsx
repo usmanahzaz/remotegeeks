@@ -33,7 +33,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
 const NEW_MENU: { label: string; text: string; href: string; icon: IconName }[] = [
   { label: 'Register a domain', text: 'Find and buy a new name', href: '/panel/domains?new=register', icon: 'search' },
   { label: 'Transfer a domain', text: 'Move a domain you own to us', href: '/panel/domains?new=transfer', icon: 'migrate' },
-  { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email?new=1', icon: 'mail' },
+  { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email/new', icon: 'mail' },
 ];
 
 const initials = (text: string) =>

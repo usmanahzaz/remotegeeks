@@ -5,9 +5,11 @@ import { SupplierError, type Availability, type DnsRecord, type DomainInfo, type
  * Rules so every path can be tried: names containing "taken" are unavailable, "slow" fails twice
  * with a temporary error, "nofunds" fails for low balance, "broken" fails permanently.
  */
-const domains = new Map<string, DomainInfo>();
-const attempts = new Map<string, number>();
-const dns = new Map<string, DnsRecord[]>();
+// Shared across the web server and the background worker (Next.js loads them as separate module copies)
+type MockStore = { domains: Map<string, DomainInfo>; attempts: Map<string, number>; dns: Map<string, DnsRecord[]> };
+const g = globalThis as { __rgMockRegistrar?: MockStore };
+const store: MockStore = (g.__rgMockRegistrar ??= { domains: new Map<string, DomainInfo>(), attempts: new Map<string, number>(), dns: new Map<string, DnsRecord[]>() });
+const { domains, attempts, dns } = store;
 const yearFrom = (iso: string | null, years: number) => {
   const d = iso ? new Date(iso) : new Date();
   d.setFullYear(d.getFullYear() + years);

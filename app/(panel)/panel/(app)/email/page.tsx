@@ -24,21 +24,22 @@ export default async function EmailPage() {
 
   return (
     <>
-      <PageHead title="Premium Email" lead="Business email on your own domain." action={<SoonNote>Plans and checkout open shortly</SoonNote>} />
+      <PageHead title="Premium Email" lead="Business email on your own domain." action={plans.length ? <Link href="/panel/email/new" className="btn btn--dark btn--sm">Set up Premium Email</Link> : <SoonNote>Plans open shortly</SoonNote>} />
 
       <Section title="Your email" delay={60}>
         {docs.length === 0 ? (
           <EmptyState icon="mail" title="No email plans yet" text="Pick a domain, choose how many mailboxes you need, and you're ready in minutes. Add or remove mailboxes any time.">
-            <Link href="/panel/domains" className="btn btn--light btn--sm">See your domains</Link>
+            {plans.length > 0 ? <Link href="/panel/email/new" className="btn btn--dark btn--sm">Choose a plan</Link> : <Link href="/panel/domains" className="btn btn--light btn--sm">See your domains</Link>}
           </EmptyState>
         ) : (
           <div className={s.rows}>
             {docs.map((d) => (
-              <div key={d.id} className={s.row}>
+              <Link key={d.id} href={`/panel/email/${d.domain ?? d.label}`} className={s.row}>
                 <span className="icon-tile icon-tile--accent"><Icon name="mail" stroke="var(--accent)" /></span>
-                <span className={s.rowMain}><span className={s.rowTitle}>{d.label}</span><span className={s.rowSub}>Renews {formatDate(d.currentPeriodEnd)}</span></span>
+                <span className={s.rowMain}><span className={s.rowTitle}>{d.label}</span><span className={s.rowSub}>{d.quantity ?? 1} mailbox{(d.quantity ?? 1) > 1 ? 'es' : ''} · {d.cancelAtPeriodEnd ? 'Ends' : 'Renews'} {formatDate(d.currentPeriodEnd)}</span></span>
                 <StatusPill status={d.status} />
-              </div>
+                <Icon name="chevron" size={16} style={{ color: 'var(--faint)' }} />
+              </Link>
             ))}
           </div>
         )}
@@ -59,7 +60,7 @@ export default async function EmailPage() {
                 {p.storageGb != null && <li><Icon name="check" size={14} strokeWidth={2.4} />{p.storageGb} GB per mailbox</li>}
                 {p.features.map((f) => <li key={f}><Icon name="check" size={14} strokeWidth={2.4} />{f}</li>)}
               </ul>
-              <button type="button" className={`btn ${p.featured ? 'btn--dark' : 'btn--light'} btn--sm btn--block`} disabled style={{ opacity: 0.55, cursor: 'not-allowed' }}>Checkout opens shortly</button>
+              <Link href={`/panel/email/new?plan=${p.slug}`} className={`btn ${p.featured ? 'btn--dark' : 'btn--light'} btn--sm btn--block`}>Choose {p.name}</Link>
             </div>
           ))}
         </div>

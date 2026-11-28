@@ -237,6 +237,13 @@ worker started with the server (`instrumentation.ts`) that runs every minute.
 - `customers/details.json` "not found" response, `domains/details-by-name.json` fields (`endtime`, `ns1…`,
   `orderstatus`, `isprivacyprotected`)
 
+**Milestone 6 (Premium Email) — to confirm with the demo account:** the Titan API paths in
+`lib/suppliers/resellerclub/titan.ts` (`PATHS`: add order, order details/by domain, seats, renew, autologin)
+and their field names, and whether mailboxes can be created through ResellerClub's API. Until confirmed,
+`manageMailboxes` is false for Titan: customers create mailboxes in Titan's admin panel via one-click sign-in,
+while we manage the plan, the number of mailboxes, billing and DNS. Email renewals at the supplier follow the
+Stripe subscription in milestone 7.
+
 ## 9. Needed from you (before the matching milestone)
 
 1. **ResellerClub reseller account** with demo/test API access: reseller ID and API key (milestone 4).

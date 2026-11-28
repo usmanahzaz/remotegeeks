@@ -1,7 +1,8 @@
 import type { Payload } from 'payload';
 import { sql } from '@payloadcms/db-postgres';
 import { decrypt, isEncrypted } from '../crypto';
-import { getRegistrar, supplierLogger } from '../suppliers';
+import { getEmailProvider, getRegistrar, supplierLogger } from '../suppliers';
+import type { EmailOrderInfo, EmailProvider } from '../suppliers/email-types';
 import { SupplierError, type Contact, type DomainInfo, type Registrar } from '../suppliers/types';
 import { notifyStaff } from './notify';
 import type { OrderItem, Organisation } from '@/cms/payload-types';
@@ -26,6 +27,9 @@ type Details = {
   authCodeEncrypted?: string;
   domainId?: number;
   priorExpiry?: string;
+  emailPlanId?: number;
+  providerPlanId?: string;
+  interval?: 'month' | 'year';
 };
 
 /** Atomically take an item for up to 5 minutes. Returns false if another worker has it. */
@@ -60,13 +64,9 @@ export async function processItem(payload: Payload, id: number) {
   try {
     if (!DUE.includes(item.status as (typeof DUE)[number])) return;
 
-    if (item.kind === 'email_new') {
-      await update(payload, id, { status: 'waiting_supplier', statusNote: 'Premium Email setup is being finished', lastError: 'Titan provisioning arrives in milestone 6', nextAttemptAt: minutesFromNow(60) });
-      return;
-    }
-
     const supplier = await getRegistrar(payload, supplierLogger(payload, id));
-    if (!supplier) {
+    const email = item.kind === 'email_new' ? await getEmailProvider(payload, supplierLogger(payload, id)) : null;
+    if (!supplier || (item.kind === 'email_new' && !email)) {
       await update(payload, id, { status: 'waiting_supplier', lastError: 'Supplier connection is off or not configured (Suppliers → ResellerClub)', nextAttemptAt: minutesFromNow(10) });
       return;
     }
@@ -80,6 +80,7 @@ export async function processItem(payload: Payload, id: number) {
     if (item.kind === 'domain_register') await doRegister(payload, item, org, details, r, supplier.mode);
     else if (item.kind === 'domain_transfer') await doTransfer(payload, item, org, details, r, supplier.mode);
     else if (item.kind === 'domain_renew') await doRenew(payload, item, details, r);
+    else if (item.kind === 'email_new') await doEmailNew(payload, item, org, details, r, email!);
   } catch (err) {
     await handleError(payload, item, err);
   } finally {
@@ -92,17 +93,17 @@ export async function processItem(payload: Payload, id: number) {
 
 async function supplierAccount(payload: Payload, org: Organisation, details: Details, r: Registrar) {
   const contact = details.contact;
-  if (!contact) throw new SupplierError('fatal', 'Registrant contact details are missing from this order');
   let customerId = org.supplier?.customerId ?? null;
   let contactId = org.supplier?.contactId ?? null;
-  if (!customerId) {
+  if ((!customerId || !contactId) && !contact) throw new SupplierError('fatal', 'Contact details are missing from this order');
+  if (!customerId && contact) {
     customerId = await r.ensureCustomer({ reference: String(org.id), email: org.billingEmail || contact.email, name: contact.name, company: org.name, contact });
   }
-  if (!contactId) contactId = await r.createContact(customerId, contact);
+  if (!contactId && contact) contactId = await r.createContact(customerId!, contact);
   if (customerId !== org.supplier?.customerId || contactId !== org.supplier?.contactId) {
     await payload.update({ collection: 'organisations', id: org.id, data: { supplier: { customerId, contactId } }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
   }
-  return { customerId, contactId };
+  return { customerId: customerId!, contactId: contactId! };
 }
 
 async function defaultNameservers(payload: Payload, details: Details) {
@@ -159,6 +160,47 @@ async function doRenew(payload: Payload, item: OrderItem, details: Details, r: R
   await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
   const after = await r.findDomain(domain);
   if (after) return finishDomain(payload, item, after, 'resellerclub');
+}
+
+async function doEmailNew(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, email: EmailProvider) {
+  const domain = item.label.toLowerCase();
+  if (!details.providerPlanId) throw new SupplierError('fatal', 'This email plan has no ResellerClub plan ID (Pricing → Email plans)');
+  const { customerId } = await supplierAccount(payload, org, details, r);
+  const existing = await email.findOrder(domain);
+  if (existing) {
+    if (existing.customerId && existing.customerId !== customerId && existing.orderId !== item.supplierOrderId) throw new SupplierError('fatal', `${domain} already has Titan email on another account`);
+    return finishEmail(payload, item, details, existing);
+  }
+  const months = details.interval === 'year' ? 12 : 1;
+  const result = await email.createOrder({ domain, customerId, planId: details.providerPlanId, seats: item.quantity ?? 1, months });
+  await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
+  const info = await email.findOrder(domain);
+  if (info) return finishEmail(payload, item, details, info);
+  await update(payload, item.id, { statusNote: 'Email order submitted — confirming with Titan', nextAttemptAt: minutesFromNow(5) });
+}
+
+async function finishEmail(payload: Payload, item: OrderItem, details: Details, info: EmailOrderInfo) {
+  const order = await payload.findByID({ collection: 'orders', id: item.order as number, depth: 0, overrideAccess: true });
+  const data = {
+    label: info.domain.toLowerCase(),
+    organisation: item.organisation as number,
+    product: 'email' as const,
+    status: 'active' as const,
+    interval: (details.interval ?? 'month') as 'month' | 'year',
+    domain: info.domain.toLowerCase(),
+    emailPlan: details.emailPlanId,
+    quantity: item.quantity ?? info.seats,
+    supplierOrderId: info.orderId,
+    supplierStatus: info.supplierStatus,
+    currentPeriodEnd: info.expiresAt,
+    activatedAt: new Date().toISOString(),
+    ...(order.stripeSubscriptionId ? { stripeSubscriptionId: order.stripeSubscriptionId } : {}),
+  };
+  const { docs } = await payload.find({ collection: 'services', where: { product: { equals: 'email' }, supplierOrderId: { equals: info.orderId } }, limit: 1, depth: 0, overrideAccess: true });
+  const service = docs[0]
+    ? await payload.update({ collection: 'services', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
+    : await payload.create({ collection: 'services', data, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus });
 }
 
 // ---------- Recording results ----------

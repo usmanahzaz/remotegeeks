@@ -309,6 +309,10 @@ export interface Service {
   status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
   interval?: ('month' | 'year') | null;
   domain?: string | null;
+  emailPlan?: (number | null) | EmailPlan;
+  quantity?: number | null;
+  supplierOrderId?: string | null;
+  supplierStatus?: string | null;
   currentPeriodEnd?: string | null;
   cancelAtPeriodEnd?: boolean | null;
   /**
@@ -380,6 +384,76 @@ export interface Plan {
   createdAt: string;
 }
 /**
+ * Prices are in US dollars per mailbox. Only enabled plans are offered in the portal.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-plans".
+ */
+export interface EmailPlan {
+  id: number;
+  /**
+   * Shown to customers, e.g. Business Starter
+   */
+  name: string;
+  /**
+   * Used in links, e.g. email-starter
+   */
+  slug: string;
+  /**
+   * Customers can buy it
+   */
+  enabled?: boolean | null;
+  featured?: boolean | null;
+  sortOrder?: number | null;
+  /**
+   * One or two sentences under the plan name
+   */
+  blurb?: string | null;
+  storageGb?: number | null;
+  minMailboxes?: number | null;
+  features?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.
+   */
+  priceMode?: ('auto' | 'manual') | null;
+  /**
+   * What we pay — per mailbox per month, billed monthly
+   */
+  costMonthly?: number | null;
+  /**
+   * What we pay — per mailbox per year, billed yearly
+   */
+  costYearly?: number | null;
+  /**
+   * What customers pay — per mailbox per month, billed monthly
+   */
+  priceMonthly?: number | null;
+  /**
+   * What customers pay — per mailbox per year, billed yearly
+   */
+  priceYearly?: number | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginMonthly?: string | null;
+  /**
+   * Profit · % of price. LOW = below the minimum in Pricing settings.
+   */
+  marginYearly?: string | null;
+  /**
+   * Filled in when the ResellerClub connection is set up (milestone 4)
+   */
+  providerPlanId?: string | null;
+  costSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "domains".
  */
@@ -434,6 +508,10 @@ export interface Order {
   };
   stripeCheckoutSessionId?: string | null;
   stripePaymentIntentId?: string | null;
+  /**
+   * For email plans (billed monthly or yearly)
+   */
+  stripeSubscriptionId?: string | null;
   staffNotes?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -644,76 +722,6 @@ export interface Tld {
    * Unticked when the supplier stops offering it
    */
   supplierAvailable?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Prices are in US dollars per mailbox. Only enabled plans are offered in the portal.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "email-plans".
- */
-export interface EmailPlan {
-  id: number;
-  /**
-   * Shown to customers, e.g. Business Starter
-   */
-  name: string;
-  /**
-   * Used in links, e.g. email-starter
-   */
-  slug: string;
-  /**
-   * Customers can buy it
-   */
-  enabled?: boolean | null;
-  featured?: boolean | null;
-  sortOrder?: number | null;
-  /**
-   * One or two sentences under the plan name
-   */
-  blurb?: string | null;
-  storageGb?: number | null;
-  minMailboxes?: number | null;
-  features?:
-    | {
-        text: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.
-   */
-  priceMode?: ('auto' | 'manual') | null;
-  /**
-   * What we pay — per mailbox per month, billed monthly
-   */
-  costMonthly?: number | null;
-  /**
-   * What we pay — per mailbox per year, billed yearly
-   */
-  costYearly?: number | null;
-  /**
-   * What customers pay — per mailbox per month, billed monthly
-   */
-  priceMonthly?: number | null;
-  /**
-   * What customers pay — per mailbox per year, billed yearly
-   */
-  priceYearly?: number | null;
-  /**
-   * Profit · % of price. LOW = below the minimum in Pricing settings.
-   */
-  marginMonthly?: string | null;
-  /**
-   * Profit · % of price. LOW = below the minimum in Pricing settings.
-   */
-  marginYearly?: string | null;
-  /**
-   * Filled in when the ResellerClub connection is set up (milestone 4)
-   */
-  providerPlanId?: string | null;
-  costSyncedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1124,6 +1132,10 @@ export interface ServicesSelect<T extends boolean = true> {
   status?: T;
   interval?: T;
   domain?: T;
+  emailPlan?: T;
+  quantity?: T;
+  supplierOrderId?: T;
+  supplierStatus?: T;
   currentPeriodEnd?: T;
   cancelAtPeriodEnd?: T;
   activatedAt?: T;
@@ -1176,6 +1188,7 @@ export interface OrdersSelect<T extends boolean = true> {
   items?: T;
   stripeCheckoutSessionId?: T;
   stripePaymentIntentId?: T;
+  stripeSubscriptionId?: T;
   staffNotes?: T;
   updatedAt?: T;
   createdAt?: T;

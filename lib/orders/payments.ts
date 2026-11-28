@@ -11,5 +11,8 @@ export async function fulfilOrderSession(payload: Payload, sessionId: string) {
   const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true });
   if (order.stripeCheckoutSessionId && order.stripeCheckoutSessionId !== sessionId) throw new Error(`Session ${sessionId} does not belong to order ${orderId}`);
   const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  // Email plans are subscriptions: remember it so the service can follow renewals and cancellations
+  const sub = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
+  if (sub && order.stripeSubscriptionId !== sub) await payload.update({ collection: 'orders', id: orderId, data: { stripeSubscriptionId: sub }, overrideAccess: true, depth: 0 });
   return markOrderPaid(payload, orderId, { sessionId, paymentIntentId: pi });
 }

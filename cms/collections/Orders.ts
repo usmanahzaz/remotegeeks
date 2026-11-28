@@ -45,6 +45,7 @@ export const Orders: CollectionConfig = {
       fields: [
         { name: 'stripeCheckoutSessionId', type: 'text', unique: true, index: true, admin: { readOnly: true } },
         { name: 'stripePaymentIntentId', type: 'text', index: true, admin: { readOnly: true } },
+        { name: 'stripeSubscriptionId', type: 'text', index: true, admin: { readOnly: true, description: 'For email plans (billed monthly or yearly)' } },
       ],
     },
     { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },

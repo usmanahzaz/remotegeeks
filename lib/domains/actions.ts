@@ -1,6 +1,5 @@
 'use server';
 
-import crypto from 'crypto';
 import { revalidatePath } from 'next/cache';
 import { audit } from '@/cms/audit';
 import { encrypt } from '@/lib/crypto';
@@ -11,16 +10,12 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
 import { getDomainPrices, type DomainPrice } from '@/lib/pricing/catalog';
 import { getRegistrar, supplierLogger } from '@/lib/suppliers';
-import { DNS_TYPES, SupplierError, type Contact, type DnsRecord } from '@/lib/suppliers/types';
+import { DNS_TYPES, type DnsRecord } from '@/lib/suppliers/types';
 import { isValidDomain, linePrice, parseQuery, tldOf, type CartItem } from './names';
+import { CONTACT_FIELDS, friendly, readContact, reference } from '@/lib/orders/forms';
 
 const canBuy = (role: string) => role === 'owner' || role === 'billing';
 const canManage = (role: string) => role === 'owner' || role === 'developer';
-const friendly = (err: unknown) =>
-  err instanceof SupplierError
-    ? err.kind === 'fatal' ? err.message : 'Our domain provider didn’t respond. Please try again in a minute.'
-    : 'Something went wrong. Please try again.';
-
 // ---------------- Search ----------------
 
 export type SearchResult = {
@@ -73,23 +68,6 @@ export async function searchDomains(query: string, mode: 'register' | 'transfer'
 
 export type CheckoutState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 
-const CONTACT_FIELDS = ['name', 'email', 'company', 'address1', 'city', 'state', 'country', 'zipcode', 'phoneCc', 'phone'] as const;
-
-function readContact(fd: FormData): { contact?: Contact; errors: Record<string, string> } {
-  const v = Object.fromEntries(CONTACT_FIELDS.map((k) => [k, String(fd.get(k) ?? '').trim()])) as Record<(typeof CONTACT_FIELDS)[number], string>;
-  const errors: Record<string, string> = {};
-  if (v.name.length < 2) errors.name = 'Enter the owner’s full name';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) errors.email = 'Enter a valid email';
-  if (v.address1.length < 3) errors.address1 = 'Enter a street address';
-  if (!v.city) errors.city = 'Enter a city';
-  if (!/^[A-Za-z]{2}$/.test(v.country)) errors.country = 'Pick a country';
-  if (!v.zipcode) errors.zipcode = 'Enter a postal code';
-  if (!/^\d{1,4}$/.test(v.phoneCc.replace(/\D/g, ''))) errors.phoneCc = 'e.g. 92';
-  if (v.phone.replace(/\D/g, '').length < 6) errors.phone = 'Enter a phone number';
-  return Object.keys(errors).length ? { errors } : { contact: { ...v, country: v.country.toUpperCase(), phoneCc: v.phoneCc.replace(/\D/g, ''), phone: v.phone.replace(/\D/g, '') }, errors };
-}
-
-const reference = () => `RG-${crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 7)}`;
 
 /** Validates the cart against live prices and availability, creates the order, and starts payment. */
 export async function placeDomainOrder(prev: CheckoutState, fd: FormData): Promise<CheckoutState & { redirectTo?: string }> {

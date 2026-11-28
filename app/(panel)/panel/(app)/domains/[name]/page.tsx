@@ -28,6 +28,7 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
   const canBill = role === 'owner' || role === 'billing';
   const dns = manageable && d.dnsMode === 'supplier' ? await listDnsRecords(name) : null;
   const ns = (d.nameservers ?? []).map((n) => n.host);
+  const { docs: mail } = await payload.find({ collection: 'services', where: { product: { equals: 'email' }, domain: { equals: name }, status: { not_equals: 'cancelled' } }, limit: 1, depth: 0, overrideAccess: true });
 
   return (
     <>
@@ -56,6 +57,15 @@ export default async function DomainPage({ params }: { params: Promise<{ name: s
       {dns && (
         <Section title="DNS records" delay={180}>
           {dns.error ? <div style={{ padding: 20, fontSize: 14, color: 'var(--muted)' }}><Icon name="shield" size={14} /> {dns.error}</div> : <DnsRecords domain={name} records={dns.records ?? []} disabled={!canManage} />}
+        </Section>
+      )}
+
+      {manageable && (
+        <Section title="Email" delay={200}>
+          <div style={{ padding: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 14, color: 'var(--muted)' }}>{mail[0] ? `Premium Email is active with ${mail[0].quantity ?? 1} mailbox${(mail[0].quantity ?? 1) > 1 ? 'es' : ''}.` : `Get professional addresses like you@${name}.`}</span>
+            <Link href={mail[0] ? `/panel/email/${name}` : `/panel/email/new?domain=${name}`} className="btn btn--light btn--sm">{mail[0] ? 'Manage email' : 'Add Premium Email'}</Link>
+          </div>
         </Section>
       )}
 

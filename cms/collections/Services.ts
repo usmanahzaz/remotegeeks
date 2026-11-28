@@ -42,6 +42,22 @@ export const Services: CollectionConfig = {
       ],
     },
     { name: 'domain', type: 'text' },
+    {
+      type: 'row',
+      admin: { condition: (data) => data?.product === 'email' },
+      fields: [
+        { name: 'emailPlan', type: 'relationship', relationTo: 'email-plans' },
+        { name: 'quantity', type: 'number', min: 1, label: 'Mailboxes' },
+      ],
+    },
+    {
+      type: 'row',
+      admin: { condition: (data) => data?.product === 'email' || data?.product === 'domain' },
+      fields: [
+        { name: 'supplierOrderId', type: 'text', index: true, admin: { readOnly: true } },
+        { name: 'supplierStatus', type: 'text', admin: { readOnly: true } },
+      ],
+    },
     { name: 'currentPeriodEnd', type: 'date', label: 'Renews / ends' },
     { name: 'cancelAtPeriodEnd', type: 'checkbox' },
     { name: 'activatedAt', type: 'date', admin: { description: 'When the service was first set up and running (set by provisioning, or by staff for now).' } },
