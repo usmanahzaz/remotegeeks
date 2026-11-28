@@ -33,8 +33,8 @@ export function PeopleMarquee() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.img} alt="" loading="lazy" />
                 <figcaption>
-                  <span><Icon name="globe" size={14} /><b>{p.domain}</b>{p.tld}</span>
-                  <span><Icon name="mail" size={14} /><b>{p.mail}</b>@{p.domain}{p.tld}</span>
+                  <span><Icon name="globe" size={14} /><span><b>{p.domain}</b>{p.tld}</span></span>
+                  <span><Icon name="mail" size={14} /><span><b>{p.mail}</b>@{p.domain}{p.tld}</span></span>
                 </figcaption>
               </figure>
             ))}

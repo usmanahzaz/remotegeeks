@@ -12,7 +12,8 @@
 .person img { width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--ease-out); }
 .person:hover img { transform: scale(1.05); }
 .person figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: rgba(255,255,255,0.86); background: linear-gradient(180deg, transparent, rgba(20,20,19,0.82) 35%); padding-top: 34px; }
-.person figcaption span { display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person figcaption > span { display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person figcaption > span > span { overflow: hidden; text-overflow: ellipsis; }
 .person figcaption b { color: #fff; font-weight: 600; }
 @keyframes rg-marquee { to { transform: translateX(calc(-50% - 8px)); } }
 @media (max-width: 900px) {
