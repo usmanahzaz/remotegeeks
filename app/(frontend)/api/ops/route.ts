@@ -1,0 +1,123 @@
+import crypto from 'crypto';
+import { NextResponse } from 'next/server';
+import { getPayload } from 'payload';
+import config from '@payload-config';
+import { audit } from '@/cms/audit';
+import { getRegistrar, supplierLogger } from '@/lib/suppliers';
+
+/**
+ * Private operations endpoint for the developer (no customer data, no secrets in responses).
+ * Every request needs header `x-ops-key: <OPS_KEY>`. Remove OPS_KEY on Railway to switch it off.
+ *   GET  /api/ops                      → supplier status, catalogue counts, recent supplier errors
+ *   GET  /api/ops?raw=plan-details     → ResellerClub plan details (read-only, for parsing checks)
+ *   GET  /api/ops?raw=cost-titan       → ResellerClub cost prices, Titan entries only
+ *   GET  /api/ops?raw=available&name=x&tlds=com,net → availability check
+ *   POST /api/ops {"action":"sync"}    → queue a price sync (the worker runs it within a minute)
+ *   POST /api/ops {"action":"email-prices","prices":{"professional":1.99,...},"yearlyMonths":12}
+ *   POST /api/ops {"action":"enable-tlds","extensions":[".com",".net"]}
+ */
+export const dynamic = 'force-dynamic';
+
+function authorised(req: Request) {
+  const key = process.env.OPS_KEY;
+  const given = req.headers.get('x-ops-key') ?? '';
+  return !!key && key.length >= 24 && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+}
+const no = () => NextResponse.json({ error: 'not found' }, { status: 404 });
+
+export async function GET(req: Request) {
+  if (!authorised(req)) return no();
+  const payload = await getPayload({ config });
+  const url = new URL(req.url);
+  const raw = url.searchParams.get('raw');
+
+  if (raw) {
+    const s = await getRegistrar(payload, supplierLogger(payload));
+    if (!s) return NextResponse.json({ error: 'supplier off or not configured' });
+    const rc = (s.registrar as unknown as { rc?: { call: (m: string, p: string, params: Record<string, unknown>, a: string) => Promise<unknown> }; resellerId?: string });
+    if (!rc.rc) return NextResponse.json({ error: 'not ResellerClub' });
+    try {
+      if (raw === 'plan-details') {
+        const r = (await rc.rc.call('GET', 'products/plan-details.json', {}, 'ops.plan-details')) as Record<string, unknown>;
+        const keys = Object.keys(r ?? {});
+        return NextResponse.json({ productKeys: keys.slice(0, 400), titan: Object.fromEntries(keys.filter((k) => k.includes('titan')).map((k) => [k, r[k]])) });
+      }
+      if (raw === 'cost-titan' || raw === 'cost-sample') {
+        const r = (await rc.rc.call('GET', 'products/reseller-cost-price.json', { 'reseller-id': rc.resellerId }, 'ops.cost')) as Record<string, unknown>;
+        const keys = Object.keys(r ?? {});
+        if (raw === 'cost-titan') return NextResponse.json({ count: keys.length, titan: Object.fromEntries(keys.filter((k) => k.includes('titan')).map((k) => [k, r[k]])) });
+        const pick = ['domcno', 'dotnet', 'domorg', 'dotxyz', 'dotco', 'dotio', 'dotin'].filter((k) => k in r);
+        return NextResponse.json({ count: keys.length, keys: keys.slice(0, 600), sample: Object.fromEntries((pick.length ? pick : keys.slice(0, 3)).map((k) => [k, r[k]])) });
+      }
+      if (raw === 'available') {
+        const name = (url.searchParams.get('name') ?? 'rgcheck12345').replace(/[^a-z0-9-]/gi, '');
+        const tlds = (url.searchParams.get('tlds') ?? 'com').split(',').map((t) => t.replace(/[^a-z0-9.]/gi, '')).filter(Boolean).slice(0, 25);
+        return NextResponse.json(await rc.rc.call('GET', 'domains/available.json', { 'domain-name': name, tlds }, 'ops.available'));
+      }
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : String(err) });
+    }
+    return NextResponse.json({ error: 'unknown raw view' });
+  }
+
+  const o = { overrideAccess: true, depth: 0 } as const;
+  const s = (await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true })) as Record<string, unknown>;
+  const pricing = await payload.findGlobal({ slug: 'pricing-settings', overrideAccess: true });
+  const { docs: tlds } = await payload.find({ collection: 'tlds', limit: 5000, sort: 'sortOrder', ...o });
+  const { docs: plans } = await payload.find({ collection: 'email-plans', limit: 100, ...o });
+  const { docs: tx } = await payload.find({ collection: 'supplier-transactions', sort: '-createdAt', limit: 15, ...o });
+  return NextResponse.json({
+    supplier: { mode: s.mode, hasResellerId: !!s.resellerId, hasKey: !!s.apiKeyLast4, lastTest: s.lastTest, balance: s.balance, lastSync: s.lastSync, lastSyncAt: s.lastSyncAt, syncRequestedAt: s.syncRequestedAt, defaultNameservers: s.defaultNameservers },
+    pricing,
+    tlds: {
+      total: tlds.length,
+      enabled: tlds.filter((t) => t.enabled).length,
+      withCost: tlds.filter((t) => t.costRegister != null).length,
+      withProductKey: tlds.filter((t) => t.supplierProductKey).length,
+      list: tlds.slice(0, 40).map((t) => ({ ext: t.extension, on: t.enabled, key: t.supplierProductKey, cost: t.costRegister, renewCost: t.costRenew, price: t.priceRegister, renew: t.priceRenew, mode: t.priceMode })),
+    },
+    emailPlans: plans.map((p) => ({ id: p.id, name: p.name, tier: p.tier, on: p.enabled, provider: p.providerPlanId, costM: p.costMonthly, costY: p.costYearly, priceM: p.priceMonthly, priceY: p.priceYearly, mode: p.priceMode })),
+    recentSupplierRequests: tx.map((t) => ({ at: t.createdAt, action: t.action, ok: t.ok, error: t.error })),
+  });
+}
+
+export async function POST(req: Request) {
+  if (!authorised(req)) return no();
+  const payload = await getPayload({ config });
+  const body = (await req.json().catch(() => ({}))) as { action?: string; prices?: Record<string, number>; yearlyMonths?: number; extensions?: string[] };
+
+  if (body.action === 'sync') {
+    await payload.updateGlobal({ slug: 'supplier-settings', overrideAccess: true, context: { skipActions: true }, data: { syncRequestedAt: new Date().toISOString(), lastSync: 'Queued — runs within a minute' } });
+    await audit(payload, { action: 'ops.sync_requested', actorType: 'system' });
+    return NextResponse.json({ ok: true, queued: true });
+  }
+
+  if (body.action === 'email-prices' && body.prices) {
+    const { docs } = await payload.find({ collection: 'email-plans', limit: 100, overrideAccess: true, depth: 0 });
+    const done: unknown[] = [];
+    for (const p of docs) {
+      const monthly = p.tier ? body.prices[p.tier] : undefined;
+      if (monthly == null || !(monthly > 0)) continue;
+      const yearly = body.yearlyMonths ? Math.round(monthly * body.yearlyMonths * 100) / 100 : null;
+      await payload.update({ collection: 'email-plans', id: p.id, overrideAccess: true, depth: 0, context: { priceSource: 'staff' }, data: { priceMode: 'manual', priceMonthly: monthly, priceYearly: yearly, enabled: true } });
+      done.push({ name: p.name, tier: p.tier, monthly, yearly });
+    }
+    await audit(payload, { action: 'ops.email_prices', actorType: 'system', meta: { done } });
+    return NextResponse.json({ ok: true, updated: done });
+  }
+
+  if (body.action === 'enable-tlds' && Array.isArray(body.extensions)) {
+    const out: unknown[] = [];
+    for (const ext of body.extensions.slice(0, 50)) {
+      const { docs } = await payload.find({ collection: 'tlds', where: { extension: { equals: ext } }, limit: 1, overrideAccess: true, depth: 0 });
+      if (!docs[0]) { out.push({ ext, error: 'not found' }); continue; }
+      try {
+        await payload.update({ collection: 'tlds', id: docs[0].id, overrideAccess: true, depth: 0, data: { enabled: true } });
+        out.push({ ext, ok: true });
+      } catch (err) { out.push({ ext, error: err instanceof Error ? err.message : String(err) }); }
+    }
+    return NextResponse.json({ ok: true, result: out });
+  }
+
+  return NextResponse.json({ error: 'unknown action' }, { status: 400 });
+}
