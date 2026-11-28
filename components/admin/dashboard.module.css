@@ -1,0 +1,46 @@
+/* Admin dashboard — uses Payload's theme variables so it works in light and dark mode */
+.wrap { display: flex; flex-direction: column; gap: 16px; margin-bottom: 40px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.head h2 { margin: 0; font-size: 22px; }
+.head span { font-size: 13px; color: var(--theme-elevation-500); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 10px; background: var(--theme-elevation-50); border: 1px solid var(--theme-elevation-100); }
+.kpi span { font-size: 12px; color: var(--theme-elevation-500); }
+.kpi strong { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 12px; color: var(--theme-elevation-500); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; }
+.card { padding: 18px; border-radius: 10px; background: var(--theme-elevation-50); border: 1px solid var(--theme-elevation-100); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card h3 { margin: 0; font-size: 15px; }
+.muted { color: var(--theme-elevation-500); font-size: 13px; margin: 0; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.list a { display: block; padding: 9px 12px; border-radius: 8px; font-size: 13px; text-decoration: none; border-left: 3px solid; background: var(--theme-elevation-0); color: var(--theme-text); }
+.list a:hover { background: var(--theme-elevation-100); }
+.bad { border-color: var(--theme-error-500) !important; }
+.warn { border-color: var(--theme-warning-500) !important; }
+.info { border-color: var(--theme-elevation-400) !important; }
+.chart { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; height: 170px; align-items: end; }
+.bar { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
+.bar i { position: relative; display: flex; align-items: flex-end; width: 100%; max-width: 46px; border-radius: 6px 6px 2px 2px; background: #c6613f; }
+.bar i b { display: block; width: 100%; border-radius: 0 0 2px 2px; background: rgba(0, 0, 0, 0.28); }
+.bar small { font-size: 11px; color: var(--theme-elevation-500); }
+.barValue { font-size: 10px; color: var(--theme-elevation-600); white-space: nowrap; }
+.legend { font-size: 12px; color: var(--theme-elevation-500); margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.swatchRev, .swatchCost { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.swatchRev { background: #c6613f; }
+.swatchCost { background: #6f3a26; margin-left: 10px; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table td { padding: 8px 6px; border-bottom: 1px solid var(--theme-elevation-100); }
+.table tr:last-child td { border-bottom: 0; }
+.table td:nth-child(3) { font-variant-numeric: tabular-nums; text-align: right; }
+.table td:last-child { text-align: right; }
+.pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--theme-elevation-100); text-transform: capitalize; white-space: nowrap; }
+.st_completed { background: rgba(79, 122, 58, 0.18); color: var(--theme-success-500); }
+.st_attention { background: rgba(179, 38, 30, 0.15); color: var(--theme-error-500); }
+.st_awaiting_payment { background: rgba(224, 164, 59, 0.2); }
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.checks li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.checks li > div { display: flex; flex-direction: column; gap: 2px; }
+.checks small { color: var(--theme-elevation-500); font-size: 12px; }
+.checkOk, .checkBad { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex: none; }
+.checkOk { background: rgba(79, 122, 58, 0.18); color: var(--theme-success-500); }
+.checkBad { background: rgba(179, 38, 30, 0.15); color: var(--theme-error-500); }

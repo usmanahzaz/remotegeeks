@@ -41,6 +41,12 @@ export const OrderItems: CollectionConfig = {
   },
   hooks: {
     ...auditHooks('order-items'),
+    beforeChange: [
+      ({ data }) => {
+        if (data.retryNow) Object.assign(data, { retryNow: false, status: 'paid', attempts: 0, nextAttemptAt: null, lastError: null, lockedUntil: null, statusNote: 'Retrying' });
+        return data;
+      },
+    ],
     afterChange: [
       ...auditHooks('order-items').afterChange,
       async ({ doc, previousDoc, req, context }) => {
@@ -72,6 +78,7 @@ export const OrderItems: CollectionConfig = {
       { name: 'attempts', type: 'number', defaultValue: 0, admin: { readOnly: true } },
       { name: 'nextAttemptAt', type: 'date', index: true, admin: { date: { pickerAppearance: 'dayAndTime' }, description: 'Clear it to retry now' } },
     ] },
+    { name: 'retryNow', type: 'checkbox', label: 'Retry now', admin: { description: 'Tick and save to queue a failed or stuck item again (clears the error and attempt count).', condition: (data) => ['failed', 'waiting_funds', 'waiting_supplier', 'provisioning'].includes(data?.status) } },
     { name: 'lastError', type: 'textarea', admin: { readOnly: true } },
     { name: 'statusNote', type: 'text', admin: { description: 'Shown to the customer while it is in progress' } },
     {

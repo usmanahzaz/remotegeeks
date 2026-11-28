@@ -64,5 +64,16 @@ export const Organisations: CollectionConfig = {
     },
     { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },
     { name: 'members', type: 'join', collection: 'memberships', on: 'organisation' },
+    // Everything about this customer in one place (staff only)
+    {
+      type: 'tabs',
+      admin: { condition: (_, __, { user }) => (user as { collection?: string } | null)?.collection === 'users' },
+      tabs: [
+        { label: 'Services', fields: [{ name: 'allServices', type: 'join', collection: 'services', on: 'organisation', defaultSort: '-createdAt', admin: { defaultColumns: ['label', 'product', 'status', 'currentPeriodEnd'] } }] },
+        { label: 'Domains', fields: [{ name: 'allDomains', type: 'join', collection: 'domains', on: 'organisation', defaultSort: 'name', admin: { defaultColumns: ['name', 'status', 'expiresAt', 'autoRenew', 'dnsMode'] } }] },
+        { label: 'Orders', fields: [{ name: 'allOrders', type: 'join', collection: 'orders', on: 'organisation', defaultSort: '-createdAt', admin: { defaultColumns: ['reference', 'status', 'total', 'paidAt'] } }] },
+        { label: 'Tickets', fields: [{ name: 'allTickets', type: 'join', collection: 'tickets', on: 'organisation', defaultSort: '-lastMessageAt', admin: { defaultColumns: ['reference', 'subject', 'status', 'lastMessageAt'] } }] },
+      ],
+    },
   ],
 };

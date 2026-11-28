@@ -102,6 +102,10 @@ export interface Config {
     };
     organisations: {
       members: 'memberships';
+      allServices: 'services';
+      allDomains: 'domains';
+      allOrders: 'orders';
+      allTickets: 'tickets';
     };
     orders: {
       items: 'order-items';
@@ -297,6 +301,26 @@ export interface Organisation {
   staffNotes?: string | null;
   members?: {
     docs?: (number | Membership)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  allServices?: {
+    docs?: (number | Service)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  allDomains?: {
+    docs?: (number | Domain)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  allOrders?: {
+    docs?: (number | Order)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  allTickets?: {
+    docs?: (number | Ticket)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -632,6 +656,10 @@ export interface OrderItem {
    * Clear it to retry now
    */
   nextAttemptAt?: string | null;
+  /**
+   * Tick and save to queue a failed or stuck item again (clears the error and attempt count).
+   */
+  retryNow?: boolean | null;
   lastError?: string | null;
   /**
    * Shown to the customer while it is in progress
@@ -669,49 +697,6 @@ export interface OrderItem {
   };
   lockedUntil?: string | null;
   completedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invoices".
- */
-export interface Invoice {
-  id: number;
-  number?: string | null;
-  organisation: number | Organisation;
-  stripeInvoiceId: string;
-  stripeSubscriptionId?: string | null;
-  status?: ('draft' | 'open' | 'paid' | 'void' | 'uncollectible') | null;
-  currency?: string | null;
-  /**
-   * In cents
-   */
-  total?: number | null;
-  /**
-   * In cents
-   */
-  amountDue?: number | null;
-  /**
-   * In cents
-   */
-  tax?: number | null;
-  hostedInvoiceUrl?: string | null;
-  invoicePdf?: string | null;
-  issuedAt?: string | null;
-  periodStart?: string | null;
-  periodEnd?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "stripe-events".
- */
-export interface StripeEvent {
-  id: number;
-  eventId: string;
-  type?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -821,6 +806,49 @@ export interface TicketFile {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices".
+ */
+export interface Invoice {
+  id: number;
+  number?: string | null;
+  organisation: number | Organisation;
+  stripeInvoiceId: string;
+  stripeSubscriptionId?: string | null;
+  status?: ('draft' | 'open' | 'paid' | 'void' | 'uncollectible') | null;
+  currency?: string | null;
+  /**
+   * In cents
+   */
+  total?: number | null;
+  /**
+   * In cents
+   */
+  amountDue?: number | null;
+  /**
+   * In cents
+   */
+  tax?: number | null;
+  hostedInvoiceUrl?: string | null;
+  invoicePdf?: string | null;
+  issuedAt?: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stripe-events".
+ */
+export interface StripeEvent {
+  id: number;
+  eventId: string;
+  type?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Prices are in US dollars per year. Only enabled extensions can be searched and bought in the portal.
@@ -1290,6 +1318,10 @@ export interface OrganisationsSelect<T extends boolean = true> {
       };
   staffNotes?: T;
   members?: T;
+  allServices?: T;
+  allDomains?: T;
+  allOrders?: T;
+  allTickets?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1420,6 +1452,7 @@ export interface OrderItemsSelect<T extends boolean = true> {
   status?: T;
   attempts?: T;
   nextAttemptAt?: T;
+  retryNow?: T;
   lastError?: T;
   statusNote?: T;
   details?: T;
