@@ -47,10 +47,13 @@ export class RcClient {
     try { body = JSON.parse(text); } catch { /* some endpoints return a bare number or text */ }
     const errorMessage = rcError(res.status, body);
     await this.log?.({ action, request: safe, response: scrub(body), ok: !errorMessage, error: errorMessage ?? undefined, durationMs: Date.now() - started });
-    if (errorMessage) throw classify(res.status, errorMessage);
+    if (errorMessage) throw classify(res.status, errorMessage, isRcError(body));
     return body as T;
   }
 }
+
+/** ResellerClub answered with its own {"status":"ERROR","message":…} (often with HTTP 500). */
+const isRcError = (body: unknown) => !!body && typeof body === 'object' && String((body as Record<string, unknown>).status ?? '').toUpperCase() === 'ERROR';
 
 function rcError(status: number, body: unknown): string | null {
   if (body && typeof body === 'object') {
@@ -61,10 +64,13 @@ function rcError(status: number, body: unknown): string | null {
   return null;
 }
 
-function classify(status: number, message: string): SupplierError {
+function classify(status: number, message: string, explicitError = false): SupplierError {
   const m = message.toLowerCase();
   if (/insufficient|not enough (funds|balance)|low balance|add funds/.test(m)) return new SupplierError('funds', message);
-  if (status === 401 || status === 403 || /auth|api.?key|access denied|ip address|not authori[sz]ed|whitelist|invalid credentials|inactive|suspended/.test(m)) return new SupplierError('auth', message);
-  if (status >= 500 || status === 429 || /timeout|temporar|try again|service unavailable/.test(m)) return new SupplierError('retry', message);
+  if (status === 401 || status === 403 || /\bauth|api.?key|access denied|ip address|not authori[sz]ed|whitelist|invalid credentials|inactive|suspended/.test(m)) return new SupplierError('auth', message);
+  if (status === 429 || /timeout|temporar|try again|service unavailable/.test(m)) return new SupplierError('retry', message);
+  // ResellerClub sends its normal "not found"/validation errors with HTTP 500, so a 500 only means
+  // "try again later" when it isn't one of its explicit error answers
+  if (status >= 500 && !explicitError) return new SupplierError('retry', message);
   return new SupplierError('fatal', message);
 }

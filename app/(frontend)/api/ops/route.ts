@@ -66,6 +66,8 @@ export async function GET(req: Request) {
   const { docs: tlds } = await payload.find({ collection: 'tlds', limit: 5000, sort: 'sortOrder', ...o });
   const { docs: plans } = await payload.find({ collection: 'email-plans', limit: 100, ...o });
   const { docs: tx } = await payload.find({ collection: 'supplier-transactions', sort: '-createdAt', limit: 15, ...o });
+  const { docs: items } = await payload.find({ collection: 'order-items', sort: '-createdAt', limit: 15, ...o });
+  const { docs: orders } = await payload.find({ collection: 'orders', sort: '-createdAt', limit: 10, ...o });
   return NextResponse.json({
     supplier: { mode: s.mode, hasResellerId: !!s.resellerId, hasKey: !!s.apiKeyLast4, lastTest: s.lastTest, balance: s.balance, lastSync: s.lastSync, lastSyncAt: s.lastSyncAt, syncRequestedAt: s.syncRequestedAt, defaultNameservers: s.defaultNameservers },
     pricing,
@@ -79,6 +81,8 @@ export async function GET(req: Request) {
     },
     emailPlans: plans.map((p) => ({ id: p.id, name: p.name, tier: p.tier, on: p.enabled, provider: p.providerPlanId, costM: p.costMonthly, costY: p.costYearly, priceM: p.priceMonthly, priceY: p.priceYearly, mode: p.priceMode })),
     recentSupplierRequests: tx.map((t) => ({ at: t.createdAt, action: t.action, ok: t.ok, error: t.error })),
+    recentOrders: orders.map((x) => ({ ref: x.reference, status: x.status, total: x.total, paid: !!x.paidAt, at: x.createdAt })),
+    recentItems: items.map((i) => ({ id: i.id, order: i.order, kind: i.kind, label: i.label, status: i.status, attempts: i.attempts, next: i.nextAttemptAt, error: i.lastError, note: i.statusNote })),
   });
 }
 
@@ -105,6 +109,13 @@ export async function POST(req: Request) {
     }
     await audit(payload, { action: 'ops.email_prices', actorType: 'system', meta: { done } });
     return NextResponse.json({ ok: true, updated: done });
+  }
+
+  if (body.action === 'retry-now') {
+    // Re-queue every item that's waiting or retrying, to run on the next worker tick
+    const { docs } = await payload.find({ collection: 'order-items', where: { status: { in: ['paid', 'provisioning', 'waiting_supplier', 'waiting_funds'] } }, limit: 100, overrideAccess: true, depth: 0 });
+    for (const i of docs) await payload.update({ collection: 'order-items', id: i.id, overrideAccess: true, depth: 0, context: { skipAudit: true }, data: { nextAttemptAt: null, lockedUntil: null } });
+    return NextResponse.json({ ok: true, requeued: docs.map((i) => ({ id: i.id, kind: i.kind, label: i.label, status: i.status })) });
   }
 
   if (body.action === 'nameservers' && Array.isArray((body as { nameservers?: string[] }).nameservers)) {
