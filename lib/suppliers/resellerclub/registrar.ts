@@ -28,8 +28,10 @@ function orderResult(r: Record<string, unknown>): OrderResult {
 export class ResellerClubRegistrar implements Registrar {
   readonly name = 'resellerclub' as const;
   private rc: RcClient;
+  private resellerId: string;
   constructor(cfg: RcConfig, log?: SupplierLogger) {
     this.rc = new RcClient(cfg, log);
+    this.resellerId = cfg.resellerId;
   }
 
   async checkAvailability(domains: string[]): Promise<Availability[]> {
@@ -180,12 +182,13 @@ export class ResellerClubRegistrar implements Registrar {
   }
 
   async getBalance() {
-    const r = await this.rc.call<Record<string, unknown>>('GET', 'billing/reseller-balance.json', {}, 'billing.balance');
+    // ResellerClub requires reseller-id here (on top of auth-userid)
+    const r = await this.rc.call<Record<string, unknown>>('GET', 'billing/reseller-balance.json', { 'reseller-id': this.resellerId }, 'billing.balance');
     return num(r?.availabletocredit ?? r?.sellingcurrencybalance ?? r?.availablebalance) ?? null;
   }
 
   async getCostPrices(): Promise<TldCosts[]> {
-    const r = await this.rc.call<Record<string, Record<string, Record<string, string | number>>>>('GET', 'products/reseller-cost-price.json', {}, 'products.cost-price');
+    const r = await this.rc.call<Record<string, Record<string, Record<string, string | number>>>>('GET', 'products/reseller-cost-price.json', { 'reseller-id': this.resellerId }, 'products.cost-price');
     const out: TldCosts[] = [];
     for (const [productKey, actions] of Object.entries(r ?? {})) {
       if (!actions || typeof actions !== 'object' || !('addnewdomain' in actions)) continue; // domains only
@@ -202,7 +205,7 @@ export class ResellerClubRegistrar implements Registrar {
   async getEmailPlanCosts(): Promise<EmailPlanCost[]> {
     const [details, costs] = await Promise.all([
       this.rc.call<Record<string, Record<string, Record<string, unknown>>>>('GET', 'products/plan-details.json', {}, 'products.plan-details'),
-      this.rc.call<Record<string, Record<string, unknown>>>('GET', 'products/reseller-cost-price.json', {}, 'products.cost-price'),
+      this.rc.call<Record<string, Record<string, unknown>>>('GET', 'products/reseller-cost-price.json', { 'reseller-id': this.resellerId }, 'products.cost-price'),
     ]);
     const out: EmailPlanCost[] = [];
     for (const productKey of Object.keys(costs ?? {}).filter((k) => k.startsWith('titanmail'))) {
