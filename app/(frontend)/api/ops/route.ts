@@ -61,7 +61,7 @@ export async function GET(req: Request) {
   }
 
   const o = { overrideAccess: true, depth: 0 } as const;
-  const s = (await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true })) as Record<string, unknown>;
+  const s = (await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true })) as unknown as Record<string, unknown>;
   const pricing = await payload.findGlobal({ slug: 'pricing-settings', overrideAccess: true });
   const { docs: tlds } = await payload.find({ collection: 'tlds', limit: 5000, sort: 'sortOrder', ...o });
   const { docs: plans } = await payload.find({ collection: 'email-plans', limit: 100, ...o });
