@@ -20,6 +20,7 @@ const { docs: plans } = await payload.find({ collection: 'email-plans', where: {
 // D: registered here but DNS really on Cloudflare (discord.com)
 const fixtures = [
   { domain: 'scenario-a.test', registered: 'supplier' },
+  { domain: 'scenario-auto.test', registered: 'supplier' }, // left alone: the worker should set it up by itself
   { domain: 'example.com' },
   { domain: 'canva.com' },
   { domain: 'namecheap.com' },

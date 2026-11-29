@@ -186,6 +186,18 @@ export async function refreshBalance(payload: Payload) {
 
 // ---------- The worker's minute-by-minute job ----------
 
+async function learnDefaultNameservers(payload: Payload) {
+  const sup = await getRegistrar(payload, supplierLogger(payload));
+  if (!sup?.registrar.getDefaultNameservers || sup.mode === 'mock') return;
+  const { docs } = await payload.find({ collection: 'organisations', where: { 'supplier.customerId': { exists: true } }, limit: 1, depth: 0, overrideAccess: true });
+  const customerId = docs[0]?.supplier?.customerId;
+  if (!customerId) return; // needs any ResellerClub customer; the first order creates one
+  const ns = await sup.registrar.getDefaultNameservers(customerId);
+  if (ns.length < 2) return;
+  await payload.updateGlobal({ slug: 'supplier-settings', overrideAccess: true, context: { skipActions: true }, data: { defaultNameservers: ns.map((host) => ({ host })) } });
+  console.log(`[supplier] RemoteGeeks DNS nameservers: ${ns.join(', ')}`);
+}
+
 let running = false;
 export async function tick(payload: Payload) {
   if (running) return; // one tick at a time in this server
@@ -209,6 +221,12 @@ export async function tick(payload: Payload) {
       await setStatus(payload, { lastDomainSyncAt: iso() });
     }
     if (age(s.balanceCheckedAt) > HOUR) await refreshBalance(payload);
+    // RemoteGeeks DNS nameservers: learn them from ResellerClub when they've never been set
+    const gn = globalThis as { __rgDefaultNsAt?: number };
+    if (!(s.defaultNameservers ?? []).length && Date.now() - (gn.__rgDefaultNsAt ?? 0) > HOUR) {
+      gn.__rgDefaultNsAt = Date.now();
+      await learnDefaultNameservers(payload).catch((err) => console.warn(`[supplier] default nameservers: ${err instanceof Error ? err.message : String(err)}`));
+    }
     const g = globalThis as { __rgCfCheckedAt?: number };
     if (Date.now() - (g.__rgCfCheckedAt ?? 0) > 5 * 60_000) {
       g.__rgCfCheckedAt = Date.now();

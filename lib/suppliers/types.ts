@@ -58,6 +58,8 @@ export interface Registrar {
   activateDns(orderId: string): Promise<void>;
   /** Available prepaid balance in USD, or null if the supplier doesn't say. */
   getBalance(): Promise<number | null>;
+  /** The registrar's own DNS nameservers ("RemoteGeeks DNS"), if it can tell us. */
+  getDefaultNameservers?(customerId: string): Promise<string[]>;
   /** Cost price per product key, 1-year prices. */
   getCostPrices(): Promise<TldCosts[]>;
   /** DNS records on the supplier's nameservers (domains using RemoteGeeks DNS). */

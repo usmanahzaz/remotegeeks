@@ -198,6 +198,13 @@ export class ResellerClubRegistrar implements Registrar {
     return num(r?.availabletocredit ?? r?.sellingcurrencybalance ?? r?.availablebalance) ?? null;
   }
 
+  async getDefaultNameservers(customerId: string) {
+    // ResellerClub: "Get Customer Default Name Servers" — the nameservers its DNS service uses
+    const r = await this.rc.call<unknown>('GET', 'domains/customer-default-ns.json', { 'customer-id': customerId }, 'domains.default-ns');
+    const list = Array.isArray(r) ? r : r && typeof r === 'object' ? Object.values(r as Record<string, unknown>) : [];
+    return list.map((n) => String(n).toLowerCase().trim().replace(/\.$/, '')).filter((n) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(n)).slice(0, 4);
+  }
+
   async getCostPrices(): Promise<TldCosts[]> {
     const r = await this.rc.call<Record<string, Record<string, Record<string, string | number>>>>('GET', 'products/reseller-cost-price.json', { 'reseller-id': this.resellerId }, 'products.cost-price');
     const out: TldCosts[] = [];

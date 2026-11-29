@@ -163,17 +163,22 @@ export function DnsSetupPanel({ domain, detection, checks, otherMx, checkedAt, c
               <button type="submit" className="btn btn--accent btn--sm" disabled={fixing}>{fixing ? <><Spin />Adding records…</> : 'Add DNS records'}</button>
             </form>
           )}
-          {detection.hosting === 'cloudflare' && !detection.cloudflare?.connected && canManage && (
-            <button type="button" className="btn btn--accent btn--sm" onClick={() => setShowCf((v) => !v)}>Connect Cloudflare</button>
-          )}
           <button type="button" className="btn btn--light btn--sm" onClick={() => setShowGuide((v) => !v)}>{showGuide ? 'Hide instructions' : detection.canConfigure ? 'Set up manually instead' : 'View DNS instructions'}</button>
         </div>
       </div>
 
+      {detection.hosting === 'remotegeeks' && (
+        <div className={x.callout}>
+          <Icon name="check" size={18} />
+          <span>{todo.length ? <>Your domain uses <b>RemoteGeeks DNS</b>, so we can add these records for you{canManage ? ' — press “Add DNS records”' : ''}. New email plans are set up automatically.</> : <>Your domain uses <b>RemoteGeeks DNS</b> — we’ve added your email records for you.</>}</span>
+        </div>
+      )}
       {detection.hosting === 'cloudflare' && !detection.cloudflare?.connected && (
         <div className={x.callout}>
           <Icon name="cloud" size={18} />
-          <span>Your domain is using Cloudflare. Connect your Cloudflare account to set up your email DNS automatically — records are added as <b>DNS only</b> (never proxied) and nothing else in your zone is touched.</span>
+          <span>Your domain’s DNS is managed in <b>Cloudflare</b>. Add the records below in your Cloudflare dashboard and set each one to <b>DNS only</b> (grey cloud). Then press “Scan DNS again”.
+            {canManage && <> <button type="button" className={x.linkBtn} onClick={() => setShowCf((v) => !v)}>{showCf ? 'Hide advanced option' : 'Advanced: let us add them with a Cloudflare API token'}</button></>}
+          </span>
         </div>
       )}
       {showCf && <div className={`fade-in ${x.cfBox}`}><CloudflareTokenForm returnTo={`/panel/email/${domain}`} /></div>}

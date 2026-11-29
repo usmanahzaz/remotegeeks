@@ -51,7 +51,11 @@ export async function detectDnsHost(payload: Payload, service: Service): Promise
   }
 
   const registeredHere = !!doc;
-  if (provider?.key === 'resellerclub' || (!provider && doc?.dnsMode === 'supplier' && nameservers.length > 0 && own.length === 0 && nameservers.some((n) => /resellerclub|foundationapi|myorderbox/.test(n)))) {
+  // Registered here on RemoteGeeks DNS, and the live nameservers are the ones ResellerClub has on record
+  const recorded = (doc?.nameservers ?? []).map((n) => n.host.toLowerCase().replace(/\.$/, ''));
+  const sameSet = (a: string[], b: string[]) => a.length > 0 && a.length === b.length && a.every((x) => b.includes(x));
+  const onOurDns = !!doc && doc.dnsMode === 'supplier' && nameservers.length > 0 && (sameSet(nameservers, recorded) || (own.length > 0 && nameservers.every((n) => own.includes(n))));
+  if (provider?.key === 'resellerclub' || (onOurDns && (!provider || provider.key === 'resellerclub'))) {
     return { nameservers, hosting: 'remotegeeks', provider: { key: 'resellerclub', name: 'RemoteGeeks DNS' }, registeredHere, canConfigure: registeredHere };
   }
   if (provider?.key === 'cloudflare') {
@@ -224,5 +228,7 @@ export async function autoSetupNewEmail(payload: Payload, service: Service) {
   if (service.emailSetup?.autoConfiguredAt) return;
   const snap = await emailSetup(payload, service, { force: true });
   if (snap.stage === 'ready' || !snap.detection.canConfigure || (snap.result?.otherMx.length ?? 0) > 0) return;
-  await applyDnsSetup(payload, service, { replaceMx: false }).catch(() => null);
+  const fresh = await payload.findByID({ collection: 'services', id: service.id, depth: 0, overrideAccess: true });
+  const r = await applyDnsSetup(payload, fresh, { replaceMx: false }).catch(() => null);
+  console.log(`[email-dns] ${service.domain}: automatic DNS setup ${r?.ok ? `done (${r.added} added, ${r.updated} updated)` : `not done${r && !r.ok ? ` — ${r.error}` : ''}`}`);
 }
