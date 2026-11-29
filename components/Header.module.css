@@ -9,9 +9,12 @@
 .scrolled { border-bottom-color: var(--line); box-shadow: 0 8px 24px -20px rgba(20, 20, 19, 0.35); background: rgba(250, 249, 245, 0.92); }
 
 .bar { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.logo { display: flex; transition: opacity 160ms; }
+/* Full logo at the top; on scroll it narrows to just the "rg" icon (the left of the same image) */
+.logo { display: flex; overflow: hidden; width: 166px; flex: none; transition: opacity 160ms, width 420ms var(--ease-out); }
 .logo:hover { opacity: 0.75; }
-.logo img { height: 24px; width: auto; }
+.logo img { height: 24px; width: auto; max-width: none; flex: none; }
+.scrolled .logo { width: 25px; }
+@media (prefers-reduced-motion: reduce) { .logo { transition: opacity 160ms; } }
 
 .nav { align-items: center; gap: 2px; flex: 1; justify-content: center; }
 .actions { align-items: center; gap: 6px; }
