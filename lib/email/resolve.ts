@@ -2,18 +2,30 @@ import { Resolver } from 'dns/promises';
 
 /**
  * DNS lookups that can't hang a page:
- *  - plain DNS (UDP/TCP 53) to 1.1.1.1 / 8.8.8.8 with a short timeout
- *  - if that fails (some hosts block port 53), DNS-over-HTTPS via Cloudflare, and plain DNS is
- *    skipped for 10 minutes so later lookups go straight to HTTPS
+ *  - DNS-over-HTTPS via Cloudflare first (fast everywhere; Railway blocks plain DNS on port 53)
+ *  - plain DNS to 1.1.1.1 / 8.8.8.8 only as a fallback, and only where a quick hourly test shows it works
  * Authoritative lookups (asking the domain's own nameservers) only use plain DNS; when it's
  * unavailable they're skipped and records simply show as missing/verified from public DNS.
  */
 export type RType = 'NS' | 'MX' | 'TXT' | 'A';
 export type MxRow = { exchange: string; priority: number };
 
-const g = globalThis as { __rgUdpDnsBlockedUntil?: number };
-const udpBlocked = () => (g.__rgUdpDnsBlockedUntil ?? 0) > Date.now();
-const markUdpBlocked = () => { g.__rgUdpDnsBlockedUntil = Date.now() + 10 * 60_000; };
+// Is plain DNS (port 53) usable from this server? Learned once and re-tested hourly.
+const g = globalThis as { __rgUdpDns?: { ok: boolean; at: number }; __rgUdpTest?: Promise<boolean> };
+const UDP_RECHECK_MS = 60 * 60_000;
+function udpUsable(): Promise<boolean> {
+  const known = g.__rgUdpDns;
+  if (known && Date.now() - known.at < UDP_RECHECK_MS) return Promise.resolve(known.ok);
+  // one shared test, however many lookups ask at once
+  g.__rgUdpTest ??= (async () => {
+    let ok = false;
+    try { const r = new Resolver({ timeout: 1500, tries: 1 }); r.setServers(['1.1.1.1']); await r.resolveNs('cloudflare.com'); ok = true; } catch { ok = false; }
+    g.__rgUdpDns = { ok, at: Date.now() };
+    g.__rgUdpTest = undefined;
+    return ok;
+  })();
+  return g.__rgUdpTest;
+}
 
 const resolver = (servers: string[]) => {
   const r = new Resolver({ timeout: 2500, tries: 1 });
@@ -42,26 +54,20 @@ async function doh(name: string, type: RType): Promise<unknown[]> {
   return rows.map((d) => d.replace(/\.$/, ''));
 }
 
-/** Public DNS answer (empty when the record doesn't exist or nothing answered). */
+/** Public DNS answer (empty when the record doesn't exist or nothing answered). DNS-over-HTTPS first. */
 export async function lookup(name: string, type: 'MX'): Promise<MxRow[]>;
 export async function lookup(name: string, type: 'NS' | 'TXT' | 'A'): Promise<string[]>;
 export async function lookup(name: string, type: RType): Promise<unknown[]> {
-  if (!udpBlocked()) {
-    try { return await udp(['1.1.1.1', '8.8.8.8'], name, type); }
-    catch (err) {
-      const code = (err as { code?: string }).code ?? '';
-      if (NO_ANSWER.has(code)) return [];
-      markUdpBlocked(); // timeout / refused: assume port 53 is blocked here
-    }
-  }
-  try { return await doh(name, type); } catch { return []; }
+  try { return await doh(name, type); } catch { /* fall back to plain DNS */ }
+  if (!(await udpUsable())) return [];
+  try { return await udp(['1.1.1.1', '8.8.8.8'], name, type); } catch { return []; }
 }
 
 /** Ask the domain's own nameservers directly (shows records the moment they're saved). */
 export async function lookupAt(servers: string[], name: string, type: 'MX'): Promise<MxRow[] | null>;
 export async function lookupAt(servers: string[], name: string, type: 'TXT'): Promise<string[] | null>;
 export async function lookupAt(servers: string[], name: string, type: 'MX' | 'TXT'): Promise<unknown[] | null> {
-  if (!servers.length || udpBlocked()) return null;
+  if (!servers.length || !(await udpUsable())) return null;
   try { return await udp(servers, name, type); }
   catch (err) {
     const code = (err as { code?: string }).code ?? '';
@@ -70,4 +76,3 @@ export async function lookupAt(servers: string[], name: string, type: 'MX' | 'TX
   }
 }
 
-export const canAskAuthoritative = () => !udpBlocked();
