@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Fragment } from 'react';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { ButtonLink, CtaBanner, FeatureGrid, SectionHead } from '@/components/ui';
 import { BillingPlans } from '@/components/hosting/BillingPlans';
@@ -18,15 +18,25 @@ export const metadata: Metadata = {
   description: 'Business Gmail on your own domain with Drive, Meet, Calendar, Docs and Gemini — set up and supported by RemoteGeeks.',
 };
 
-const APPS: { name: string; icon: IconName; text: string; tone: string }[] = [
-  { name: 'Gmail', icon: 'mail', text: 'Business email on your domain, with Google’s spam and phishing protection.', tone: 'a' },
-  { name: 'Drive', icon: 'drive', text: 'Store, share and find every file — with shared drives for teams.', tone: 'b' },
-  { name: 'Meet', icon: 'headset', text: 'Secure video meetings that open in a browser, no downloads needed.', tone: 'c' },
-  { name: 'Calendar', icon: 'layout', text: 'Shared calendars, room booking and appointment pages.', tone: 'd' },
-  { name: 'Docs', icon: 'file', text: 'Write together in real time, with comments and suggestions.', tone: 'a' },
-  { name: 'Sheets', icon: 'database', text: 'Spreadsheets for budgets, trackers and reports — shared live.', tone: 'b' },
-  { name: 'Slides', icon: 'layers', text: 'Presentations your whole team can build at once.', tone: 'c' },
-  { name: 'Gemini', icon: 'sparkle', text: 'Google’s AI assistant to draft, summarise and organise.', tone: 'd' },
+/** Official Google product icons, served unaltered from Google's own image server (used only to identify the products). */
+const G = 'https://www.gstatic.com/images/branding/product/2x';
+const GEMINI = 'https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg';
+const APPS: { name: string; logo: string; text: string }[] = [
+  { name: 'Gmail', logo: `${G}/gmail_2020q4_48dp.png`, text: 'Business email on your domain, with Google’s spam and phishing protection.' },
+  { name: 'Drive', logo: `${G}/drive_2020q4_48dp.png`, text: 'Store, share and find every file — with shared drives for teams.' },
+  { name: 'Meet', logo: `${G}/meet_2020q4_48dp.png`, text: 'Secure video meetings that open in a browser, no downloads needed.' },
+  { name: 'Calendar', logo: `${G}/calendar_2020q4_48dp.png`, text: 'Shared calendars, room booking and appointment pages.' },
+  { name: 'Docs', logo: `${G}/docs_2020q4_48dp.png`, text: 'Write together in real time, with comments and suggestions.' },
+  { name: 'Sheets', logo: `${G}/sheets_2020q4_48dp.png`, text: 'Spreadsheets for budgets, trackers and reports — shared live.' },
+  { name: 'Slides', logo: `${G}/slides_2020q4_48dp.png`, text: 'Presentations your whole team can build at once.' },
+  { name: 'Gemini', logo: GEMINI, text: 'Google’s AI assistant to draft, summarise and organise.' },
+];
+const MORE: { name: string; logo: string }[] = [
+  { name: 'Chat', logo: `${G}/chat_2020q4_48dp.png` },
+  { name: 'Forms', logo: `${G}/forms_2020q4_48dp.png` },
+  { name: 'Keep', logo: `${G}/keep_2020q4_48dp.png` },
+  { name: 'Sites', logo: `${G}/sites_2020q4_48dp.png` },
+  { name: 'Admin', logo: `${G}/admin_2020q4_48dp.png` },
 ];
 
 const FAQ = [
@@ -69,7 +79,8 @@ export default async function GoogleWorkspacePage() {
         </div>
         <div className={`wrap ${s.heroGrid}`}>
           <div className={s.heroText}>
-            <span className="eyebrow enter">Google Workspace</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span className={`enter ${x.lockup}`}><img src="https://www.gstatic.com/images/branding/googlelogo/svg/googlelogo_clr_74x24px.svg" alt="Google" width={74} height={24} /><span>Workspace</span></span>
             <h1 className={`enter ${s.heroTitle}`} style={{ ['--delay' as string]: '80ms' }}>
               Gmail on your domain. <span className="serif-accent">Everything your team needs.</span>
             </h1>
@@ -94,8 +105,9 @@ export default async function GoogleWorkspacePage() {
                 <div className={x.suiteHead}><span>Your workspace</span><span className={x.suiteDomain}>@yourbusiness.com</span></div>
                 <div className={x.suiteGrid}>
                   {APPS.map((a, i) => (
-                    <span key={a.name} className={`${x.app} ${x[`tone${a.tone.toUpperCase()}`]}`} style={{ animationDelay: `${450 + i * 70}ms` }}>
-                      <Icon name={a.icon} size={18} /><small>{a.name}</small>
+                    <span key={a.name} className={x.app} style={{ animationDelay: `${450 + i * 70}ms` }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={a.logo} alt="" width={32} height={32} /><small>{a.name}</small>
                     </span>
                   ))}
                 </div>
@@ -106,6 +118,18 @@ export default async function GoogleWorkspacePage() {
         </div>
       </section>
 
+      {/* ---------- Product logo strip ---------- */}
+      <section className={x.strip} aria-label="Included Google apps">
+        <div className={x.stripTrack}>
+          {[...APPS, ...MORE, ...APPS, ...MORE].map((a, i) => (
+            <span key={i} className={x.stripItem} aria-hidden={i >= APPS.length + MORE.length}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={a.logo} alt="" width={28} height={28} />{a.name}
+            </span>
+          ))}
+        </div>
+      </section>
+
       {/* ---------- Apps ---------- */}
       <section className="section section--tint">
         <div className={`wrap ${s.stackGap}`}>
@@ -113,7 +137,8 @@ export default async function GoogleWorkspacePage() {
           <Reveal stagger className={x.apps}>
             {APPS.map((a) => (
               <div key={a.name} className={`card ${x.appCard}`}>
-                <span className={`${x.appIcon} ${x[`tone${a.tone.toUpperCase()}`]}`}><Icon name={a.icon} size={18} /></span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <span className={x.appIcon}><img src={a.logo} alt={`${a.name} logo`} width={30} height={30} /></span>
                 <b>{a.name}</b>
                 <span>{a.text}</span>
               </div>
@@ -127,12 +152,14 @@ export default async function GoogleWorkspacePage() {
         <div aria-hidden="true" className={x.geminiGlow} />
         <div className={`wrap ${x.geminiInner}`}>
           <Reveal className={x.geminiText}>
-            <span className={x.geminiEyebrow}><Icon name="sparkle" size={14} /> Gemini AI</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span className={x.geminiEyebrow}><img src={GEMINI} alt="" width={18} height={18} /> Gemini AI</span>
             <h2>Write, summarise and plan <span>in seconds.</span></h2>
             <p>Gemini works inside the apps you already use: draft replies in Gmail, summarise long threads, turn notes into a plan in Docs and build formulas in Sheets. Features vary by plan.</p>
           </Reveal>
           <Reveal className={x.geminiCard}>
-            <div className={x.prompt}><Icon name="sparkle" size={14} />Summarise this thread and draft a reply</div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <div className={x.prompt}><img src={GEMINI} alt="" width={16} height={16} />Summarise this thread and draft a reply</div>
             <div className={x.answer}>
               <b>Summary</b>
               <span>The client approved the quote and wants delivery by Friday. They asked for an invoice to their finance team.</span>
@@ -250,6 +277,7 @@ export default async function GoogleWorkspacePage() {
         </div>
       </section>
 
+      <p className={x.tm}>Google Workspace, Gmail, Google Drive, Google Meet, Google Calendar, Google Docs, Google Sheets, Google Slides, Gemini and related logos are trademarks of Google LLC. RemoteGeeks resells Google Workspace and is not affiliated with or endorsed by Google.</p>
       <FaqSection eyebrow="FAQ" title="Questions, answered." note={{ before: 'Something else? ', link: { label: 'Contact us', href: '/contact' }, after: ' and we’ll help.' }} items={FAQ} />
       <CtaBanner title="Give your team Google Workspace today." text={from != null ? `Plans from ${formatUsd(from)} per user per month, set up on your domain by RemoteGeeks.` : 'Set up on your domain by RemoteGeeks.'} primary={{ label: 'Choose a plan', href: '#plans' }} secondary={{ label: 'Need a domain?', href: '/domains' }} />
     </>
