@@ -147,11 +147,19 @@ export class ResellerClubRegistrar implements Registrar {
   }
 
   async activateDns(orderId: string) {
+    // Documented as dns/activate.xml; most ResellerClub calls also answer as .json, so try that first
+    const already = (err: unknown) => err instanceof SupplierError && err.kind === 'fatal' && /already/i.test(err.message);
     try {
       await this.rc.call('POST', 'dns/activate.json', { 'order-id': orderId }, 'dns.activate');
+      return;
     } catch (err) {
-      // Already active is fine; anything else is passed on
-      if (err instanceof SupplierError && err.kind === 'fatal' && /already|active/i.test(err.message)) return;
+      if (already(err)) return;
+      if (!(err instanceof SupplierError) || err.kind === 'auth' || err.kind === 'funds') throw err;
+    }
+    try {
+      await this.rc.call('POST', 'dns/activate.xml', { 'order-id': orderId }, 'dns.activate-xml');
+    } catch (err) {
+      if (already(err)) return;
       throw err;
     }
   }
@@ -185,11 +193,14 @@ export class ResellerClubRegistrar implements Registrar {
   }
 
   async addDns(domain: string, r: DnsRecord) {
-    await this.rc.call('POST', `dns/manage/add-${ResellerClubRegistrar.DNS_PATH[r.type]}-record.json`, { 'domain-name': domain, host: r.host === '@' ? '' : r.host, value: r.value, ttl: r.ttl, priority: r.type === 'MX' ? (r.priority ?? 10) : undefined }, 'dns.add');
+    // host is optional and defaults to the domain itself, so it's left out for "@"
+    await this.rc.call('POST', `dns/manage/add-${ResellerClubRegistrar.DNS_PATH[r.type]}-record.json`, { 'domain-name': domain, host: r.host === '@' ? undefined : r.host, value: r.value, ttl: r.ttl, priority: r.type === 'MX' ? (r.priority ?? 10) : undefined }, 'dns.add');
   }
 
   async deleteDns(domain: string, r: DnsRecord) {
-    await this.rc.call('POST', `dns/manage/delete-${ResellerClubRegistrar.DNS_PATH[r.type]}-record.json`, { 'domain-name': domain, host: r.host === '@' ? '' : r.host, value: r.value }, 'dns.delete');
+    // TXT deletes require a host ("@" for the domain itself); for the others the host is optional
+    const host = r.host === '@' ? (r.type === 'TXT' ? '@' : undefined) : r.host;
+    await this.rc.call('POST', `dns/manage/delete-${ResellerClubRegistrar.DNS_PATH[r.type]}-record.json`, { 'domain-name': domain, host, value: r.value }, 'dns.delete');
   }
 
   async getBalance() {

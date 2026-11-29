@@ -67,7 +67,8 @@ function rcError(status: number, body: unknown): string | null {
   if (body && typeof body === 'object') {
     const b = body as Record<string, unknown>;
     if (String(b.status ?? '').toUpperCase() === 'ERROR') return String(b.message ?? b.error ?? 'Unknown ResellerClub error');
-    if (status >= 400 && restError(body)) return restError(body);
+    // DNS and Titan calls report failures as {"error": "..."}, sometimes with HTTP 200
+    if (restError(body)) return restError(body);
   }
   if (status >= 400) return typeof body === 'string' && body ? (/<html/i.test(body) ? `ResellerClub returned an error page (HTTP ${status}): ${body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)}` : body.slice(0, 300)) : `HTTP ${status}`;
   return null;
