@@ -38,7 +38,7 @@ export function pricingFields(kinds: PriceKind[], unit: string): Field[] {
         { label: 'Auto — cost + markup from Pricing settings', value: 'auto' },
         { label: 'Manual — I set each price', value: 'manual' },
       ],
-      admin: { layout: 'horizontal', description: 'Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.' },
+      admin: { layout: 'horizontal', description: 'Auto prices update when the supplier cost or the pricing rule changes. Typing a price yourself switches this to Manual so your price is kept; switch back to Auto to follow the markup again.' },
     },
     {
       type: 'collapsible',
@@ -79,6 +79,14 @@ export function pricingFields(kinds: PriceKind[], unit: string): Field[] {
 export const autoPriceHook =
   (catalogue: Catalogue, kinds: PriceKind[], required: PriceKind[], label: string): CollectionBeforeChangeHook =>
   async ({ data, originalDoc, req }) => {
+    // A staff member typing a price (not the supplier sync) means "use my price": switch to manual so it's kept.
+    // Switching an item back from manual to auto in the same save is respected.
+    const staffEdit = req.context?.priceSource !== 'supplier' && (req.user as { collection?: string } | null)?.collection === 'users';
+    const backToAuto = originalDoc?.priceMode === 'manual' && data.priceMode === 'auto';
+    if (staffEdit && !backToAuto && originalDoc && originalDoc.priceMode !== 'manual'
+      && kinds.some((k) => data[priceField(k)] !== undefined && (data[priceField(k)] ?? null) !== (originalDoc[priceField(k)] ?? null))) {
+      data.priceMode = 'manual';
+    }
     const merged = { ...originalDoc, ...data } as Record<string, unknown>;
     if (merged.priceMode !== 'manual') {
       const settings = await pricingSettings(req.payload, req);

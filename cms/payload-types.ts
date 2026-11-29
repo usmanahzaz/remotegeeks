@@ -502,7 +502,7 @@ export interface EmailPlan {
       }[]
     | null;
   /**
-   * Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.
+   * Auto prices update when the supplier cost or the pricing rule changes. Typing a price yourself switches this to Manual so your price is kept; switch back to Auto to follow the markup again.
    */
   priceMode?: ('auto' | 'manual') | null;
   /**
@@ -915,7 +915,7 @@ export interface Tld {
    */
   popular?: boolean | null;
   /**
-   * Auto prices update when the supplier cost or the pricing rule changes. Switch to manual to type your own.
+   * Auto prices update when the supplier cost or the pricing rule changes. Typing a price yourself switches this to Manual so your price is kept; switch back to Auto to follow the markup again.
    */
   priceMode?: ('auto' | 'manual') | null;
   /**
