@@ -355,6 +355,41 @@ export interface Service {
   quantity?: number | null;
   supplierOrderId?: string | null;
   supplierStatus?: string | null;
+  /**
+   * Filled in automatically from live DNS checks.
+   */
+  emailSetup?: {
+    stage?: ('provisioned' | 'dns_needed' | 'dns_saved' | 'ready') | null;
+    dnsHosting?: ('remotegeeks' | 'cloudflare' | 'external' | 'unknown') | null;
+    /**
+     * Detected from the nameservers
+     */
+    dnsProvider?: string | null;
+    nameservers?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * Latest DNS verification result
+     */
+    lastCheck?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    checkedAt?: string | null;
+    autoConfiguredAt?: string | null;
+    readyAt?: string | null;
+  };
   currentPeriodEnd?: string | null;
   cancelAtPeriodEnd?: boolean | null;
   /**
@@ -1357,6 +1392,18 @@ export interface ServicesSelect<T extends boolean = true> {
   quantity?: T;
   supplierOrderId?: T;
   supplierStatus?: T;
+  emailSetup?:
+    | T
+    | {
+        stage?: T;
+        dnsHosting?: T;
+        dnsProvider?: T;
+        nameservers?: T;
+        lastCheck?: T;
+        checkedAt?: T;
+        autoConfiguredAt?: T;
+        readyAt?: T;
+      };
   currentPeriodEnd?: T;
   cancelAtPeriodEnd?: T;
   activatedAt?: T;

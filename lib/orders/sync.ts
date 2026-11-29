@@ -215,6 +215,12 @@ export async function tick(payload: Payload) {
       const { checkPendingZones } = await import('../cloudflare/service');
       await checkPendingZones(payload);
     }
+    const gm = globalThis as { __rgEmailDnsAt?: number };
+    if (Date.now() - (gm.__rgEmailDnsAt ?? 0) > 5 * 60_000) {
+      gm.__rgEmailDnsAt = Date.now();
+      const { followUpEmailDns } = await import('../email/worker');
+      await followUpEmailDns(payload);
+    }
     if (age(s.lastBillingRunAt) > HOUR) {
       const { runBilling } = await import('../billing/renewals');
       await runBilling(payload);

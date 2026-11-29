@@ -116,7 +116,8 @@ export class MockCloudflare implements CloudflareApi {
   constructor(private token: string) {}
   async verify() { if (this.token.includes('bad')) throw new CloudflareError('auth', 'Cloudflare didn’t accept this API token. Check it was copied in full and hasn’t expired.'); }
   async accounts() { return [{ id: 'mock-account', name: 'Mock Cloudflare account' }]; }
-  async findZone(name: string) { return zones.get(name) ?? null; }
+  // a mock token containing "allzones" behaves like an account that already hosts every zone (testing email DNS)
+  async findZone(name: string) { return zones.get(name) ?? (this.token.includes('allzones') ? { ...(await this.createZone(name, 'mock-account')), status: 'active' } : null); }
   async createZone(name: string, accountId: string) {
     const existing = zones.get(name);
     if (existing) return existing;

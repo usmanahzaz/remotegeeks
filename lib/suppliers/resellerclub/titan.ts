@@ -104,17 +104,29 @@ export class TitanResellerClub implements EmailProvider {
     const url = String(r?.sso_url ?? '');
     return /^https:\/\//.test(url) ? url : null;
   }
+  async adminEmbedUrl(orderId: string) {
+    // ResellerClub returns a single-use, 48-hour iframe URL alongside the SSO link
+    const r = await this.rc.call<Record<string, unknown>>('GET', PATHS.sso(this.productKey, orderId), {}, 'titan.sso-embed');
+    const url = String(r?.iframe_url ?? '');
+    return /^https:\/\//.test(url) ? url : null;
+  }
   webmailUrl() { return 'https://app.titan.email/'; }
   async requiredRecords(orderId: string, domain: string): Promise<RequiredRecord[]> {
-    // The order's own DNS list carries the per-domain DKIM key
+    // Use the exact records Titan lists for this order (MX, SPF, per-domain DKIM); the standard set fills gaps
     try {
       const d = await this.details({ 'order-id': orderId, filter: 'dns_records' }, 'titan.dns');
-      const recs = (d?.dns_records ?? []) as { type?: string; host?: string; value?: string }[];
-      const dkim = recs.find((x) => x.type === 'TXT' && /_domainkey/i.test(x.host ?? ''));
-      if (dkim?.value) {
-        const host = String(dkim.host).replace(new RegExp(`\\.?${domain.replace(/\./g, '\\.')}\\.?$`, 'i'), '') || 'titan1._domainkey';
-        return [...TITAN_RECORDS, { purpose: 'DKIM', type: 'TXT', host, value: dkim.value }];
-      }
+      const recs = (d?.dns_records ?? []) as { type?: string; host?: string; value?: string; priority?: number | string }[];
+      const rel = (h?: string) => String(h ?? '').replace(new RegExp(`\\.?${domain.replace(/\./g, '\\.')}\\.?$`, 'i'), '') || '@';
+      const real = (v?: string) => !!v && !/^[A-Z_]+$/.test(v); // the docs use placeholders like "SPF_RECORD"
+      const out: RequiredRecord[] = [];
+      const mx = recs.filter((x) => x.type === 'MX' && real(x.value)).map((x) => String(x.value).toLowerCase().replace(/\.$/, '')).sort();
+      mx.forEach((value, i) => out.push({ purpose: 'MX', type: 'MX', host: '@', value, priority: Number(recs.find((x) => x.value === value)?.priority) || (i === 0 ? 10 : 20) }));
+      const spf = recs.find((x) => x.type === 'TXT' && /^v=spf1/i.test(String(x.value ?? '')));
+      if (spf && real(spf.value)) out.push({ purpose: 'SPF', type: 'TXT', host: rel(spf.host), value: String(spf.value) });
+      const dkim = recs.find((x) => x.type === 'TXT' && /_domainkey/i.test(x.host ?? '') && real(x.value));
+      if (dkim) out.push({ purpose: 'DKIM', type: 'TXT', host: rel(dkim.host), value: String(dkim.value) });
+      for (const std of TITAN_RECORDS) if (!out.some((r) => r.purpose === std.purpose)) out.push(std);
+      return out;
     } catch { /* fall back to the standard records */ }
     return TITAN_RECORDS;
   }

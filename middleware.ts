@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 /**
  * Routing helpers (cheap checks only — real auth happens server-side):
+ *  - mail.<domain> serves the branded webmail sign-in (/webmail)
  *  - portal.<domain> serves the customer portal at the root: portal.remotegeeks.com/domains → /panel/domains.
  *    The app's own links use /panel/…, which on the portal host are redirected to the short form.
  *  - passes the current panel URL to server components (x-url) so sign-in can return you there
@@ -12,9 +13,18 @@ const PASS_THROUGH = /^\/(api|admin|_next|images|media|coming-soon|legal|favicon
 
 export const isPortalHost = (host: string | null) => !!host && /^portal\./i.test(host);
 
+export const isMailHost = (host: string | null) => !!host && /^(mail|webmail)\./i.test(host);
+
 export function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const portal = isPortalHost(req.headers.get('host'));
+
+  // mail.remotegeeks.com → the branded webmail sign-in page
+  if (isMailHost(req.headers.get('host')) && !PASS_THROUGH.test(url.pathname) && url.pathname !== '/webmail') {
+    const to = url.clone();
+    to.pathname = '/webmail';
+    return NextResponse.rewrite(to);
+  }
 
   if (portal && !PASS_THROUGH.test(url.pathname)) {
     // /panel/domains → /domains (keeps the address bar short)

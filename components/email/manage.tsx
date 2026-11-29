@@ -1,10 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useActionState, useState, useTransition } from 'react';
 import { Icon } from '@/components/Icon';
-import { addMailbox, changeSeats, fixDns, openEmailAdmin, removeMailbox, resetMailboxPassword, type EmailManageState } from '@/lib/email/actions';
-import type { RecordCheck } from '@/lib/email/dns';
+import { addMailbox, changeSeats, openEmailAdmin, removeMailbox, resetMailboxPassword, type EmailManageState } from '@/lib/email/actions';
 import type { Mailbox } from '@/lib/suppliers/email-types';
 import { formatUsd } from '@/lib/pricing/rules';
 import e from './email.module.css';
@@ -113,49 +111,10 @@ export function EmailAdminButton({ domain }: { domain: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 6 }}>
-      <button type="button" className="btn btn--dark btn--sm" disabled={pending} onClick={() => start(async () => { const r = await openEmailAdmin(domain); if (r.url) window.open(r.url, '_blank', 'noopener'); else setError(r.error ?? null); })}>
-        {pending ? <><Spin />Opening…</> : <>Manage mailboxes in Titan <Icon name="arrow" size={14} className="arrow" /></>}
+      <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => start(async () => { const r = await openEmailAdmin(domain); if (r.url) window.open(r.url, '_blank', 'noopener'); else setError(r.error ?? null); })}>
+        {pending ? <><Spin />Opening…</> : <>Open in a new tab <Icon name="arrow" size={14} className="arrow" /></>}
       </button>
       {error && <span className={s.inlineErr} style={{ fontSize: 13 }}>{error}</span>}
     </span>
-  );
-}
-
-const STATE_ICON = { ok: 'check', missing: 'close', conflict: 'sparkle' } as const;
-
-export function DnsStatus({ domain, checks, ready, canFix, error }: { domain: string; checks?: RecordCheck[]; ready?: boolean; canFix?: boolean; error?: string }) {
-  const router = useRouter();
-  const [refreshing, start] = useTransition();
-  const [state, action, fixing] = useActionState(fixDns, {});
-  const todo = (checks ?? []).filter((c) => c.state !== 'ok');
-  return (
-    <>
-      <div className={e.dnsBanner}>
-        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <strong>{error ? 'We couldn’t check DNS' : ready ? 'Email DNS is set up' : 'Finish setting up DNS'}</strong>
-          <span style={{ fontSize: 13, color: 'var(--muted)' }}>{error ?? (ready ? (todo.length ? 'Required records are in place. The optional ones below improve delivery.' : 'Everything’s in place — mail will flow to your new inboxes.') : 'Mail can’t reach your inboxes until these records are added where your domain’s DNS is hosted.')}</span>
-        </span>
-        <span style={{ display: 'flex', gap: 8 }}>
-          {canFix && todo.some((c) => c.state === 'missing') && (
-            <form action={action}><input type="hidden" name="domain" value={domain} /><button type="submit" className="btn btn--accent btn--sm" disabled={fixing}>{fixing ? <><Spin />Fixing…</> : 'Fix it for me'}</button></form>
-          )}
-          <button type="button" className="btn btn--light btn--sm" disabled={refreshing} onClick={() => start(() => router.refresh())}>{refreshing ? <><Spin />Checking…</> : 'Check again'}</button>
-        </span>
-      </div>
-      <Msg state={state} />
-      {(checks ?? []).map((c, i) => (
-        <div key={i} className={e.dnsRow}>
-          <span className={`${e.dnsState} ${c.state === 'ok' ? e.dnsOk : c.state === 'missing' ? e.dnsMissing : e.dnsConflict}`} title={c.state}><Icon name={STATE_ICON[c.state]} size={12} strokeWidth={2.6} /></span>
-          <span><span className={s.dnsType}>{c.purpose}</span>{!c.required && <small style={{ display: 'block', color: 'var(--faint)', fontSize: 11, marginTop: 4 }}>optional</small>}</span>
-          <span className={e.dnsDetail}>
-            <span>{c.type} record on <code>{c.host === '@' ? domain : `${c.host}.${domain}`}</code>{c.priority != null ? <> · priority {c.priority}</> : null}</span>
-            <code>{c.value}</code>
-            {c.note && <small>{c.note}</small>}
-            {c.state !== 'ok' && c.found && !c.note && <small>Found instead: {c.found}</small>}
-          </span>
-          <span style={{ fontSize: 13, color: c.state === 'ok' ? 'var(--green)' : 'var(--muted)' }}>{c.state === 'ok' ? 'Found' : c.state === 'missing' ? 'Missing' : 'Needs a change'}</span>
-        </div>
-      ))}
-    </>
   );
 }

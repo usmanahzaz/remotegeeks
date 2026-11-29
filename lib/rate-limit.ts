@@ -20,6 +20,8 @@ export const LIMITS = {
   form: { max: 5, windowMs: 10 * 60_000 },
   cloudflare: { max: 10, windowMs: 60 * 60_000 },
   ticket: { max: 30, windowMs: 10 * 60_000 },
+  dnsscan: { max: 12, windowMs: 10 * 60_000 },
+  dnsfix: { max: 6, windowMs: 10 * 60_000 },
 } as const;
 
 export async function clientIp() {

@@ -58,6 +58,33 @@ export const Services: CollectionConfig = {
         { name: 'supplierStatus', type: 'text', admin: { readOnly: true } },
       ],
     },
+    {
+      // Premium Email: where the domain's DNS lives and how far setup has got (written by lib/email/setup.ts)
+      name: 'emailSetup',
+      type: 'group',
+      label: 'Email setup',
+      admin: { condition: (data) => data?.product === 'email', description: 'Filled in automatically from live DNS checks.' },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            { name: 'stage', type: 'select', options: [{ label: 'Provisioned', value: 'provisioned' }, { label: 'DNS needed', value: 'dns_needed' }, { label: 'DNS saved — waiting to propagate', value: 'dns_saved' }, { label: 'Ready', value: 'ready' }], admin: { readOnly: true } },
+            { name: 'dnsHosting', type: 'select', options: [{ label: 'RemoteGeeks DNS', value: 'remotegeeks' }, { label: 'Cloudflare', value: 'cloudflare' }, { label: 'Another provider', value: 'external' }, { label: 'Unknown', value: 'unknown' }], admin: { readOnly: true } },
+            { name: 'dnsProvider', type: 'text', admin: { readOnly: true, description: 'Detected from the nameservers' } },
+          ],
+        },
+        { name: 'nameservers', type: 'json', admin: { readOnly: true } },
+        { name: 'lastCheck', type: 'json', admin: { readOnly: true, description: 'Latest DNS verification result' } },
+        {
+          type: 'row',
+          fields: [
+            { name: 'checkedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+            { name: 'autoConfiguredAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+            { name: 'readyAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+          ],
+        },
+      ],
+    },
     { name: 'currentPeriodEnd', type: 'date', label: 'Renews / ends' },
     { name: 'cancelAtPeriodEnd', type: 'checkbox' },
     { name: 'activatedAt', type: 'date', admin: { description: 'When the service was first set up and running (set by provisioning, or by staff for now).' } },

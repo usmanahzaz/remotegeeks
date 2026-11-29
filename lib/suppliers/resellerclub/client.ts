@@ -10,7 +10,7 @@ type Params = Record<string, string | number | boolean | (string | number)[] | u
 
 const SECRET_PARAMS = new Set(['api-key', 'auth-userid', 'passwd', 'auth-code', 'new-passwd']);
 /** Response fields never written to the supplier log (transfer codes, passwords). */
-const SECRET_FIELD = /domsecret|auth.?code|passw|secret|password/i;
+const SECRET_FIELD = /domsecret|auth.?code|passw|secret|password|sso_?url|iframe_?url/i;
 function scrub(v: unknown, depth = 0): unknown {
   if (depth > 8 || v == null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map((x) => scrub(x, depth + 1));

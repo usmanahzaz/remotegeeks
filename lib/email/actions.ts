@@ -10,9 +10,8 @@ import { friendly, readContact, reference } from "@/lib/orders/forms";
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
 import { getEmailProvider, supplierLogger } from '@/lib/suppliers';
-import { dnsBackend } from '@/lib/cloudflare/service';
 import { SupplierError } from '@/lib/suppliers/types';
-import { checkEmailDns, type RecordCheck } from './dns';
+import { applyDnsSetup, emailSetup, type SetupSnapshot } from './setup';
 
 const canBuy = (role: string) => role === 'owner' || role === 'billing';
 const canManage = (role: string) => role === 'owner' || role === 'developer';
@@ -175,48 +174,52 @@ export async function openEmailAdmin(domain: string): Promise<{ url?: string; er
   try {
     const url = await provider.adminLoginUrl(service.supplierOrderId);
     if (url) await log(ctx, 'email.admin_opened', domain);
-    return url ? { url } : { error: 'One-click sign-in isn’t available. Sign in to the Titan admin with your admin mailbox.' };
+    return url ? { url } : { error: 'One-click sign-in isn’t available right now. Try again in a minute or contact support.' };
   } catch (err) { return { error: friendly(err) }; }
 }
 
 // ---------------- DNS ----------------
 
-export async function checkDns(domain: string): Promise<{ checks?: RecordCheck[]; ready?: boolean; canFix?: boolean; error?: string }> {
-  const { payload, service, provider } = await ownedService(domain);
-  if (!provider || !service.supplierOrderId) return { error: 'Email is temporarily unavailable.' };
-  try {
-    const required = await provider.requiredRecords(service.supplierOrderId, domain);
-    const result = await checkEmailDns(domain, required);
-    const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: domain }, organisation: { equals: service.organisation as number } }, limit: 1, depth: 0, overrideAccess: true });
-    return { ...result, canFix: docs[0]?.status === 'active' && (docs[0]?.dnsMode === 'supplier' || docs[0]?.dnsMode === 'cloudflare') };
-  } catch (err) { return { error: friendly(err) }; }
+/** For the dashboard: where DNS lives and what's verified (cached for 5 minutes). */
+export async function loadEmailSetup(domain: string): Promise<SetupSnapshot> {
+  const { payload, service } = await ownedService(domain);
+  return emailSetup(payload, service);
 }
 
-/** Add the missing records for domains on RemoteGeeks DNS. Leaves existing records alone (except old MX). */
-export async function fixDns(_: EmailManageState, fd: FormData): Promise<EmailManageState> {
+export type DnsActionState = EmailManageState & { needsMxConfirm?: string[] };
+
+/** "Scan DNS again": fresh lookups of the nameservers, MX, SPF, DKIM and DMARC. */
+export async function scanDnsNow(_: DnsActionState, fd: FormData): Promise<DnsActionState> {
   const domain = String(fd.get('domain'));
-  const { ctx, payload, service, provider } = await ownedService(domain);
-  if (!canManage(ctx.role)) return { error: 'Only owners and developers can change DNS.' };
-  const check = await checkDns(domain);
-  if (!check.checks || !check.canFix || !provider || !service.supplierOrderId) return { error: check.error ?? 'We can only fix DNS automatically for domains using RemoteGeeks DNS or a connected Cloudflare account.' };
-  const { docs: domainDocs } = await payload.find({ collection: 'domains', where: { name: { equals: domain }, organisation: { equals: service.organisation as number } }, limit: 1, depth: 0, overrideAccess: true });
-  const backend = domainDocs[0] ? await dnsBackend(payload, domainDocs[0]) : null;
-  if (!backend) return { error: 'DNS is temporarily unavailable.' };
-  const current = await backend.list();
-  let added = 0;
-  try {
-    for (const c of check.checks.filter((x) => x.state === 'missing')) {
-      await backend.add({ type: c.type, host: c.host, value: c.value, ttl: 3600, priority: c.priority });
-      added++;
-    }
-    // Old mail servers would steal incoming mail: remove MX records that aren't the provider's
-    const wanted = new Set(check.checks.filter((x) => x.purpose === 'MX').map((x) => x.value.toLowerCase()));
-    for (const r of current.filter((r) => r.type === 'MX' && r.host === '@' && !wanted.has(r.value.toLowerCase().replace(/\.$/, '')))) {
-      await backend.remove(r);
-    }
-  } catch (err) { return { error: friendly(err) }; }
-  const spfConflict = check.checks.find((x) => x.purpose === 'SPF' && x.state === 'conflict');
-  await log(ctx, 'email.dns_fixed', domain, { added });
-  return done(domain, `${added} record${added === 1 ? '' : 's'} added.${spfConflict ? ' Your existing SPF record needs Titan added by hand — see below.' : ''} DNS changes can take up to an hour to show.`);
+  const { payload, service } = await ownedService(domain);
+  if (!hit('dnsscan', String(service.id))) return { error: 'You’ve checked a lot just now. DNS changes take a few minutes — try again shortly.' };
+  const snap = await emailSetup(payload, service, { force: true });
+  revalidatePath(`/panel/email/${domain}`);
+  if (snap.error) return { error: snap.error };
+  return { ok: snap.stage === 'ready' ? 'Everything checks out — your email is ready.' : snap.stage === 'dns_saved' ? 'Your records are saved. They haven’t reached every DNS server yet — we’ll keep checking.' : 'Scan complete. Some records still need adding.' };
 }
 
+/** "Add DNS records": configure the domain's DNS where we're authorised (RemoteGeeks DNS or a connected Cloudflare). */
+export async function configureDns(_: DnsActionState, fd: FormData): Promise<DnsActionState> {
+  const domain = String(fd.get('domain'));
+  const { ctx, payload, service } = await ownedService(domain);
+  if (!canManage(ctx.role)) return { error: 'Only owners and developers can change DNS.' };
+  if (!hit('dnsfix', String(service.id))) return { error: TOO_MANY };
+  const r = await applyDnsSetup(payload, service, { replaceMx: fd.get('replaceMx') === 'on', actor: { id: String(ctx.customer.id), email: ctx.customer.email } });
+  revalidatePath(`/panel/email/${domain}`);
+  if (!r.ok) return { error: r.error, needsMxConfirm: r.needsMxConfirm };
+  const parts = [r.added && `${r.added} record${r.added === 1 ? '' : 's'} added`, r.updated && 'SPF updated to include us', r.removed && `${r.removed} old mail server${r.removed === 1 ? '' : 's'} removed`].filter(Boolean);
+  return { ok: `${parts.length ? parts.join(', ') : 'Nothing needed changing'}. DNS can take a few minutes to update everywhere — we’ll keep checking.` };
+}
+
+/** Embeddable Titan admin (mailbox management) for the portal's Manage Mailboxes page. */
+export async function emailAdminEmbed(domain: string): Promise<{ url?: string; error?: string }> {
+  const { ctx, service, provider } = await ownedService(domain);
+  if (!canManage(ctx.role)) return { error: 'Only owners and developers can manage mailboxes.' };
+  if (!provider || !service.supplierOrderId || !provider.adminEmbedUrl) return { error: 'Mailbox management isn’t available right now.' };
+  try {
+    const url = await provider.adminEmbedUrl(service.supplierOrderId);
+    if (url) await log(ctx, 'email.admin_opened', domain, { embedded: true });
+    return url ? { url } : { error: 'Mailbox management isn’t available right now.' };
+  } catch (err) { return { error: friendly(err) }; }
+}

@@ -11,6 +11,7 @@ import * as migration_20261128_005657_renewals_refunds from './20261128_005657_r
 import * as migration_20261128_010925_cloudflare from './20261128_010925_cloudflare';
 import * as migration_20261128_011815_support from './20261128_011815_support';
 import * as migration_20261128_083222_staff_tools from './20261128_083222_staff_tools';
+import * as migration_20261129_111058_email_setup from './20261129_111058_email_setup';
 
 export const migrations = [
   {
@@ -76,6 +77,11 @@ export const migrations = [
   {
     up: migration_20261128_083222_staff_tools.up,
     down: migration_20261128_083222_staff_tools.down,
-    name: '20261128_083222_staff_tools'
+    name: '20261128_083222_staff_tools',
+  },
+  {
+    up: migration_20261129_111058_email_setup.up,
+    down: migration_20261129_111058_email_setup.down,
+    name: '20261129_111058_email_setup'
   },
 ];

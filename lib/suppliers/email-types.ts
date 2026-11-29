@@ -31,6 +31,8 @@ export interface EmailProvider {
   resetPassword(orderId: string, domain: string, address: string, password: string): Promise<void>;
   /** One-click sign-in to the provider's email admin panel, if supported. */
   adminLoginUrl(orderId: string): Promise<string | null>;
+  /** The same admin panel as an embeddable page (shown inside the portal), if supported. */
+  adminEmbedUrl?(orderId: string): Promise<string | null>;
   webmailUrl(domain: string): string;
   requiredRecords(orderId: string, domain: string): Promise<RequiredRecord[]>;
 }
