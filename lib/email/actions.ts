@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { hit, TOO_MANY } from '@/lib/rate-limit';
 import { audit } from '@/cms/audit';
 import { getStripe, isStripeConfigured } from '@/lib/billing/stripe';
@@ -183,6 +184,13 @@ export async function openEmailAdmin(domain: string): Promise<{ url?: string; er
 /** For the dashboard: where DNS lives and what's verified (cached for 5 minutes). */
 export async function loadEmailSetup(domain: string): Promise<SetupSnapshot> {
   const { payload, service } = await ownedService(domain);
+  const stored = service.emailSetup?.lastCheck as SetupSnapshot | undefined;
+  if (stored?.detection) {
+    // Show the last result instantly; refresh it after the response if it's over 5 minutes old
+    const age = service.emailSetup?.checkedAt ? Date.now() - new Date(service.emailSetup.checkedAt).getTime() : Infinity;
+    if (age > 5 * 60_000) after(() => emailSetup(payload, service, { force: true }).then(() => undefined).catch(() => undefined));
+    return stored;
+  }
   return emailSetup(payload, service);
 }
 

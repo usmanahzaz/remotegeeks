@@ -26,7 +26,7 @@ export type Detection = {
   canConfigure: boolean;
 };
 export type Stage = 'provisioned' | 'dns_needed' | 'dns_saved' | 'ready';
-export type SetupSnapshot = { detection: Detection; result: DnsCheckResult | null; required: RequiredRecord[]; stage: Stage; error?: string };
+export type SetupSnapshot = { detection: Detection; result: DnsCheckResult | null; required: RequiredRecord[]; requiredAt?: string; stage: Stage; error?: string };
 
 const CACHE_MS = 5 * 60_000;
 
@@ -128,10 +128,14 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
     return { detection, result: null, required: [], stage: 'provisioned', error: 'Your mailbox is still being set up. Check back in a few minutes.' };
   }
   let required: RequiredRecord[] = [];
+  let requiredAt: string | undefined;
   let result: DnsCheckResult | null = null;
   let error: string | undefined;
   try {
-    required = await provider.requiredRecords(service.supplierOrderId, domain);
+    // Titan's record list rarely changes and is the slowest call: reuse it for 6 hours
+    const reuse = stored?.required?.length && stored.requiredAt && Date.now() - new Date(stored.requiredAt).getTime() < 6 * 3600_000;
+    required = reuse ? stored!.required : await provider.requiredRecords(service.supplierOrderId, domain);
+    requiredAt = reuse ? stored!.requiredAt : new Date().toISOString();
     const ips = await nameserverIps(detection.nameservers);
     const settings = (await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true })) as { mode?: string };
     if (settings.mode === 'mock' && detection.canConfigure && !detection.nameservers.length) {
@@ -145,7 +149,7 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
   } catch (err) {
     error = err instanceof Error && /unexpected|unavailable|reach/i.test(err.message) ? 'We couldn’t reach our email partner to read your DNS settings. Try again shortly.' : 'We couldn’t check your DNS right now. Try again in a minute.';
   }
-  const snapshot: SetupSnapshot = { detection, result, required, stage: stageOf(result), ...(error ? { error } : {}) };
+  const snapshot: SetupSnapshot = { detection, result, required, requiredAt, stage: stageOf(result), ...(error ? { error } : {}) };
   const wasReady = service.emailSetup?.stage === 'ready';
   await payload.update({
     collection: 'services', id: service.id, overrideAccess: true, depth: 0, context: { skipAudit: true },

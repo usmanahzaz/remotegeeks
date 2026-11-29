@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Mailboxes, SeatsControl } from '@/components/email/manage';
 import { DnsSetupPanel, SetupTracker } from '@/components/email/setup';
 import { Notice } from '@/components/panel/forms';
 import { StatusPill } from '@/components/panel/StatusPill';
-import { Section, formatDate } from '@/components/panel/ui';
+import { Section, Skel, formatDate } from '@/components/panel/ui';
 import { loadEmailSetup } from '@/lib/email/actions';
 import { GENERIC_GUIDE, PROVIDERS } from '@/lib/email/dns-provider';
 import { formatUsd } from '@/lib/pricing/rules';
@@ -30,14 +31,10 @@ export default async function EmailServicePage({ params }: { params: Promise<{ d
 
   let mailboxes = null;
   if (provider?.manageMailboxes && svc.supplierOrderId) mailboxes = await provider.listMailboxes(svc.supplierOrderId, domain).catch(() => null);
-  const setup = await loadEmailSetup(domain);
   const seats = svc.quantity ?? 1;
   const yearly = svc.interval === 'year';
   const unit = yearly ? (plan?.priceYearly ?? null) : (plan?.priceMonthly ?? null);
   const provisioned = !!svc.supplierOrderId && svc.status === 'active';
-  const ready = setup.stage === 'ready';
-  const known = PROVIDERS.find((p) => p.key === setup.detection.provider?.key);
-  const guide = known?.guide ?? GENERIC_GUIDE;
 
   return (
     <>
@@ -66,32 +63,10 @@ export default async function EmailServicePage({ params }: { params: Promise<{ d
         </div>
       </section>
 
-      {!ready && (
-        <div className={`enter ${x.hero}`} style={{ ['--delay' as string]: '40ms' }}>
-          <h2>Let’s connect your email domain</h2>
-          <p>{provisioned ? 'Your mailbox is ready. Complete your DNS configuration to start receiving and sending emails.' : 'We’re creating your mailbox now — this usually takes a minute or two.'}</p>
-        </div>
-      )}
       {!canManage && <Notice tone="info">You have view access. Owners and developers can change DNS and manage mailboxes.</Notice>}
-
-      {/* ---------- Setup progress ---------- */}
-      <Section title="Email setup" delay={60}>
-        <SetupTracker provisioned={provisioned} detected={setup.detection.nameservers.length > 0 || setup.detection.hosting !== 'unknown'} stage={setup.stage} />
-      </Section>
-
-      {/* ---------- DNS ---------- */}
-      <Section title="DNS for email" delay={100}>
-        <DnsSetupPanel
-          domain={domain}
-          detection={setup.detection}
-          checks={setup.result?.checks ?? []}
-          otherMx={setup.result?.otherMx ?? []}
-          checkedAt={svc.emailSetup?.checkedAt ?? setup.result?.checkedAt}
-          canManage={canManage}
-          guide={guide}
-          error={setup.error}
-        />
-      </Section>
+      <Suspense fallback={<SetupSkeleton />}>
+        <SetupSections domain={domain} provisioned={provisioned} canManage={canManage} checkedAt={svc.emailSetup?.checkedAt ?? null} />
+      </Suspense>
 
       {/* ---------- Mailboxes ---------- */}
       <div id="plan" />
@@ -144,5 +119,55 @@ export default async function EmailServicePage({ params }: { params: Promise<{ d
         </div>
       </Section>
     </>
+  );
+}
+
+/** DNS detection + verification (streams in; uses the saved result when there is one). */
+async function SetupSections({ domain, provisioned, canManage, checkedAt }: { domain: string; provisioned: boolean; canManage: boolean; checkedAt: string | null }) {
+  const setup = await loadEmailSetup(domain);
+  const ready = setup.stage === 'ready';
+  const known = PROVIDERS.find((p) => p.key === setup.detection.provider?.key);
+  const guide = known?.guide ?? GENERIC_GUIDE;
+  return (
+    <>
+      {!ready && (
+        <div className={`enter ${x.hero}`} style={{ ['--delay' as string]: '40ms' }}>
+          <h2>Let’s connect your email domain</h2>
+          <p>{provisioned ? 'Your mailbox is ready. Complete your DNS configuration to start receiving and sending emails.' : 'We’re creating your mailbox now — this usually takes a minute or two.'}</p>
+        </div>
+      )}
+
+      {/* ---------- Setup progress ---------- */}
+      <Section title="Email setup" delay={60}>
+        <SetupTracker provisioned={provisioned} detected={setup.detection.nameservers.length > 0 || setup.detection.hosting !== 'unknown'} stage={setup.stage} />
+      </Section>
+
+      {/* ---------- DNS ---------- */}
+      <Section title="DNS for email" delay={100}>
+        <DnsSetupPanel
+          domain={domain}
+          detection={setup.detection}
+          checks={setup.result?.checks ?? []}
+          otherMx={setup.result?.otherMx ?? []}
+          checkedAt={checkedAt ?? setup.result?.checkedAt}
+          canManage={canManage}
+          guide={guide}
+          error={setup.error}
+        />
+      </Section>
+
+    </>
+  );
+}
+
+function SetupSkeleton() {
+  return (
+    <Section title="Email setup">
+      <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <Skel w="40%" h={18} />
+        <Skel h={60} r={14} />
+        <span style={{ fontSize: 13, color: 'var(--muted)' }}>Checking your domain’s DNS…</span>
+      </div>
+    </Section>
   );
 }
