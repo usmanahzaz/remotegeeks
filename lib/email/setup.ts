@@ -29,6 +29,7 @@ export type Stage = 'provisioned' | 'dns_needed' | 'dns_saved' | 'ready';
 export type SetupSnapshot = { detection: Detection; result: DnsCheckResult | null; required: RequiredRecord[]; requiredAt?: string; stage: Stage; error?: string };
 
 const CACHE_MS = 5 * 60_000;
+const withinTime = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('DNS check timed out — try again')), ms))]);
 
 async function domainDoc(payload: Payload, service: Service): Promise<Domain | null> {
   const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: service.domain ?? '' }, organisation: { equals: service.organisation as number }, status: { equals: 'active' } }, limit: 1, depth: 0, overrideAccess: true });
@@ -121,9 +122,10 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
     && (await payload.count({ collection: 'cloudflare-connections', where: { organisation: { equals: service.organisation as number } }, overrideAccess: true })).totalDocs > 0;
   if (!opts.force && stored?.detection && fresh && !cfStale) return stored;
 
+  const started = Date.now();
   const provider = await getEmailProvider(payload, supplierLogger(payload));
   const domain = String(service.domain).toLowerCase();
-  const detection = await detectDnsHost(payload, service);
+  const detection = await withinTime(detectDnsHost(payload, service), 12_000).catch((): Detection => ({ nameservers: [], hosting: 'unknown', provider: null, registeredHere: false, canConfigure: false }));
   if (!provider || !service.supplierOrderId) {
     return { detection, result: null, required: [], stage: 'provisioned', error: 'Your mailbox is still being set up. Check back in a few minutes.' };
   }
@@ -144,12 +146,13 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
       const recs = backend ? await backend.list() : [];
       result = await checkEmailDns(domain, required, [], simulated(recs, domain));
     } else {
-      result = await checkEmailDns(domain, required, ips);
+      result = await withinTime(checkEmailDns(domain, required, ips), 12_000);
     }
   } catch (err) {
     error = err instanceof Error && /unexpected|unavailable|reach/i.test(err.message) ? 'We couldn’t reach our email partner to read your DNS settings. Try again shortly.' : 'We couldn’t check your DNS right now. Try again in a minute.';
   }
   const snapshot: SetupSnapshot = { detection, result, required, requiredAt, stage: stageOf(result), ...(error ? { error } : {}) };
+  console.log(`[email-dns] ${domain}: ${detection.hosting}${detection.provider ? ` (${detection.provider.name})` : ''} → ${snapshot.stage} in ${Date.now() - started}ms${error ? ` — ${error}` : ''}`);
   const wasReady = service.emailSetup?.stage === 'ready';
   await payload.update({
     collection: 'services', id: service.id, overrideAccess: true, depth: 0, context: { skipAudit: true },

@@ -31,6 +31,19 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const raw = url.searchParams.get('raw');
 
+  if (raw === 'dns-probe') {
+    // Can this server use plain DNS (port 53), and how long do lookups take? (no secrets involved)
+    const { Resolver } = await import('dns/promises');
+    const domain = (url.searchParams.get('domain') ?? 'remotegeeks.com').toLowerCase().replace(/[^a-z0-9.-]/g, '');
+    const time = async (fn: () => Promise<unknown>) => { const t = Date.now(); try { const v = await fn(); return { ms: Date.now() - t, ok: true, v }; } catch (e) { return { ms: Date.now() - t, ok: false, err: (e as { code?: string; message?: string }).code ?? (e as Error).message }; } };
+    const r = new Resolver({ timeout: 3000, tries: 1 }); r.setServers(['1.1.1.1', '8.8.8.8']);
+    const udp = await time(() => r.resolveNs(domain));
+    const doh = await time(async () => (await (await fetch(`https://cloudflare-dns.com/dns-query?name=${domain}&type=NS`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) })).json() as { Answer?: { data: string }[] }).Answer?.map((a) => a.data));
+    const { lookupNameservers } = await import('@/lib/email/dns-provider');
+    const resilient = await time(() => lookupNameservers(domain));
+    return NextResponse.json({ domain, udp, doh, resilient });
+  }
+
   if (raw) {
     const s = await getRegistrar(payload, supplierLogger(payload));
     if (!s) return NextResponse.json({ error: 'supplier off or not configured' });

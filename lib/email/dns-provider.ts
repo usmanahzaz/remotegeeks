@@ -1,4 +1,4 @@
-import { Resolver } from 'dns/promises';
+import { lookup } from './resolve';
 
 /**
  * Where is a domain's DNS actually hosted? Answered from its live authoritative nameservers
@@ -31,30 +31,20 @@ export const PROVIDERS: KnownProvider[] = [
 
 export const GENERIC_GUIDE: ProviderGuide = { login: '', dnsSection: 'Find the “DNS”, “DNS zone” or “DNS records” page for your domain' };
 
-const publicResolver = () => {
-  const r = new Resolver({ timeout: 4000, tries: 2 });
-  r.setServers(['1.1.1.1', '8.8.8.8']);
-  return r;
-};
-
 /** The zone's authoritative nameservers (walks up from subdomains). Empty when the domain doesn't resolve. */
 export async function lookupNameservers(domain: string): Promise<string[]> {
-  const r = publicResolver();
   const labels = domain.toLowerCase().replace(/\.$/, '').split('.');
   for (let i = 0; i < labels.length - 1; i++) {
-    try {
-      const ns = await r.resolveNs(labels.slice(i).join('.'));
-      if (ns.length) return [...new Set(ns.map((n) => n.toLowerCase().replace(/\.$/, '')))].sort();
-    } catch { /* try the parent zone */ }
+    const ns = await lookup(labels.slice(i).join('.'), 'NS');
+    if (ns.length) return [...new Set(ns.map((n) => n.toLowerCase().replace(/\.$/, '')))].sort();
   }
   return [];
 }
 
 /** IP addresses of the authoritative nameservers, used to see records the moment they're saved. */
 export async function nameserverIps(nameservers: string[]): Promise<string[]> {
-  const r = publicResolver();
-  const ips = await Promise.all(nameservers.slice(0, 4).map((ns) => r.resolve4(ns).catch(() => [] as string[])));
-  return [...new Set(ips.flat())].slice(0, 4);
+  const ips = await Promise.all(nameservers.slice(0, 3).map((ns) => lookup(ns, 'A')));
+  return [...new Set(ips.flat())].slice(0, 3);
 }
 
 export function identifyProvider(nameservers: string[], ownNameservers: string[] = []): KnownProvider | null {

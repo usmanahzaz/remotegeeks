@@ -1,4 +1,4 @@
-import { Resolver } from 'dns/promises';
+import { lookup, lookupAt } from './resolve';
 import type { RequiredRecord } from '../suppliers/email-types';
 
 /**
@@ -27,32 +27,34 @@ export const RECORD_WHY: Record<RequiredRecord['purpose'], string> = {
   VERIFY: 'Proves you own the domain.',
 };
 
-const makeResolver = (servers: string[]) => {
-  const r = new Resolver({ timeout: 4000, tries: 2 });
-  r.setServers(servers);
-  return r;
-};
 export const fqdn = (host: string, domain: string) => (host === '@' ? domain : `${host}.${domain}`);
 export const normTxt = (s: string) => s.replace(/^"|"$/g, '').replace(/"\s*"/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const normHost = (h: string) => h.toLowerCase().replace(/\.$/, '');
 
 type View = { mx: string[]; txt: (name: string) => Promise<string[]> };
-async function view(r: Resolver, domain: string): Promise<View> {
-  // ignore a "null MX" (RFC 7505: the domain accepts no mail), which resolves to an empty host
-  const mx = (await r.resolveMx(domain).catch(() => [] as { exchange: string }[])).map((m) => normHost(m.exchange)).filter((h) => h && h !== '.');
-  const cache = new Map<string, Promise<string[]>>();
-  const txt = (name: string) => {
-    if (!cache.has(name)) cache.set(name, r.resolveTxt(name).then((rows) => rows.map((p) => p.join(''))).catch(() => []));
-    return cache.get(name)!;
-  };
-  return { mx, txt };
+const mxHosts = (rows: { exchange: string }[]) => rows.map((m) => normHost(m.exchange)).filter((h) => h && h !== '.'); // ignore a "null MX" (RFC 7505)
+
+/** Public view: all names fetched in parallel up front. */
+async function publicView(domain: string, names: string[]): Promise<View> {
+  const [mx, ...txts] = await Promise.all([lookup(domain, 'MX'), ...names.map((n) => lookup(n, 'TXT'))]);
+  const map = new Map(names.map((n, i) => [n, txts[i]]));
+  return { mx: mxHosts(mx), txt: async (name) => map.get(name) ?? lookup(name, 'TXT') };
+}
+
+/** The domain's own nameservers; null when they can't be asked directly from here. */
+async function authoritativeView(ips: string[], domain: string, names: string[]): Promise<View | null> {
+  if (!ips.length) return null;
+  const [mx, ...txts] = await Promise.all([lookupAt(ips, domain, 'MX'), ...names.map((n) => lookupAt(ips, n, 'TXT'))]);
+  if (mx === null) return null;
+  const map = new Map(names.map((n, i) => [n, txts[i] ?? []]));
+  return { mx: mxHosts(mx), txt: async (name) => map.get(name) ?? [] };
 }
 
 /** `simulated` replaces real lookups (mock supplier in development, whose domains aren't on the internet). */
 export async function checkEmailDns(domain: string, required: RequiredRecord[], authoritativeIps: string[] = [], simulated?: { mx: string[]; txt: Record<string, string[]> }): Promise<DnsCheckResult> {
   const sim: View | null = simulated ? { mx: simulated.mx, txt: async (name) => simulated.txt[name] ?? [] } : null;
-  const pub = sim ?? (await view(makeResolver(['1.1.1.1', '8.8.8.8']), domain));
-  const auth = sim ?? (authoritativeIps.length ? await view(makeResolver(authoritativeIps), domain) : null);
+  const names = [...new Set([domain, ...required.filter((r) => r.type === 'TXT').map((r) => fqdn(r.host, domain))])];
+  const [pub, auth] = sim ? [sim, sim] : await Promise.all([publicView(domain, names), authoritativeView(authoritativeIps, domain, names)]);
   const wantedMx = new Set(required.filter((x) => x.purpose === 'MX').map((x) => normHost(x.value)));
   const otherMx = [...new Set([...pub.mx, ...(auth?.mx ?? [])])].filter((h) => !wantedMx.has(h));
   const findSpf = (rows: string[]) => rows.find((t) => normTxt(t).startsWith('v=spf1'));
