@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from 'react';
 import { Icon } from '@/components/Icon';
 import { addMailbox, changeSeats, openEmailAdmin, removeMailbox, resetMailboxPassword, type EmailManageState } from '@/lib/email/actions';
+import { changeWorkspaceSeats } from '@/lib/workspace/actions';
 import type { Mailbox } from '@/lib/suppliers/email-types';
 import { formatUsd } from '@/lib/pricing/rules';
 import e from './email.module.css';
@@ -16,8 +17,9 @@ function Msg({ state }: { state: EmailManageState }) {
 }
 const Spin = () => <span className={p.spinner} aria-hidden="true" />;
 
-export function SeatsControl({ domain, seats, min, used, unit, period, canChange }: { domain: string; seats: number; min: number; used: number | null; unit: number | null; period: string; canChange: boolean }) {
-  const [state, action, pending] = useActionState(changeSeats, {});
+export function SeatsControl({ domain, seats, min, used, unit, period, canChange, product = 'email' }: { domain: string; seats: number; min: number; used: number | null; unit: number | null; period: string; canChange: boolean; product?: 'email' | 'workspace' }) {
+  const [state, action, pending] = useActionState(product === 'workspace' ? changeWorkspaceSeats : changeSeats, {});
+  const noun = product === 'workspace' ? 'users' : 'mailboxes';
   const [n, setN] = useState(seats);
   const floor = Math.max(min, used ?? 0);
   return (
@@ -25,19 +27,19 @@ export function SeatsControl({ domain, seats, min, used, unit, period, canChange
       <input type="hidden" name="domain" value={domain} />
       <div className={e.usage}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-          <span>{used != null ? <><strong>{used}</strong> of {seats} mailboxes in use</> : <><strong>{seats}</strong> mailboxes in your plan</>}</span>
+          <span>{used != null ? <><strong>{used}</strong> of {seats} {noun} in use</> : <><strong>{seats}</strong> {noun} in your plan</>}</span>
           {unit != null && <span style={{ color: 'var(--muted)' }}>{formatUsd(unit * seats)} / {period}</span>}
         </div>
         {used != null && <div className={e.usageBar}><i style={{ width: `${Math.min(100, (used / Math.max(1, seats)) * 100)}%` }} /></div>}
       </div>
       {canChange && (
         <div className={e.seatsRow}>
-          <div><strong>Change the number of mailboxes</strong><span>{n !== seats && unit != null ? `New price: ${formatUsd(unit * n)} / ${period} (charged pro rata)` : 'Charged or credited pro rata on your next invoice.'}</span></div>
+          <div><strong>Change the number of {noun}</strong><span>{n !== seats && unit != null ? `New price: ${formatUsd(unit * n)} / ${period} (charged pro rata)` : 'Charged or credited pro rata on your next invoice.'}</span></div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <div className={e.stepper}>
-              <button type="button" onClick={() => setN((x) => Math.max(floor, x - 1))} disabled={n <= floor} aria-label="One fewer mailbox">−</button>
-              <input name="seats" type="number" value={n} min={floor} max={300} onChange={(ev) => setN(Math.max(1, Math.min(300, Number(ev.target.value) || 1)))} aria-label="Mailboxes" />
-              <button type="button" onClick={() => setN((x) => Math.min(300, x + 1))} aria-label="One more mailbox">+</button>
+              <button type="button" onClick={() => setN((x) => Math.max(floor, x - 1))} disabled={n <= floor} aria-label={`One fewer of ${noun}`}>−</button>
+              <input name="seats" type="number" value={n} min={floor} max={300} onChange={(ev) => setN(Math.max(1, Math.min(300, Number(ev.target.value) || 1)))} aria-label={noun} />
+              <button type="button" onClick={() => setN((x) => Math.min(300, x + 1))} aria-label={`One more of ${noun}`}>+</button>
             </div>
             <button type="submit" className="btn btn--dark btn--sm" disabled={pending || n === seats}>{pending ? <><Spin />Saving…</> : 'Update'}</button>
           </div>

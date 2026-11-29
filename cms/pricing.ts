@@ -43,8 +43,12 @@ export function pricingFields(kinds: PriceKind[], unit: string): Field[] {
     {
       type: 'collapsible',
       label: `Supplier cost (${unit})`,
-      fields: [{ type: 'row', fields: kinds.map((k) => money(costField(k), `${k.label} cost`, `What we pay — ${k.hint}`)) }],
+      fields: [
+        { type: 'row', fields: kinds.map((k) => money(costField(k), `${k.label} cost`, `What we pay — ${k.hint}`)) },
+        { name: 'costLocked', type: 'checkbox', label: 'Keep my wholesale cost', admin: { description: 'Tick to stop the ResellerClub sync overwriting the costs above (untick to let it sync again).' } },
+      ],
     },
+    { name: 'lastManualEditAt', type: 'date', label: 'Last edited by staff', admin: { readOnly: true, position: 'sidebar', date: { pickerAppearance: 'dayAndTime' } } },
     {
       type: 'collapsible',
       label: `Customer price (${unit})`,
@@ -87,6 +91,11 @@ export const autoPriceHook =
       && kinds.some((k) => data[priceField(k)] !== undefined && (data[priceField(k)] ?? null) !== (originalDoc[priceField(k)] ?? null))) {
       data.priceMode = 'manual';
     }
+    // Staff typing a wholesale cost keeps it (the sync won't overwrite it until "Keep my wholesale cost" is unticked)
+    const changed = (f: string) => data[f] !== undefined && (data[f] ?? null) !== (originalDoc?.[f] ?? null);
+    const costEdited = staffEdit && !!originalDoc && kinds.some((k) => changed(costField(k)));
+    if (costEdited && data.costLocked !== false) data.costLocked = true; // unticking it in the same save is respected
+    if (staffEdit && kinds.some((k) => changed(costField(k)) || changed(priceField(k)))) data.lastManualEditAt = new Date().toISOString();
     const merged = { ...originalDoc, ...data } as Record<string, unknown>;
     if (merged.priceMode !== 'manual') {
       const settings = await pricingSettings(req.payload, req);

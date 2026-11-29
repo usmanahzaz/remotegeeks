@@ -1,11 +1,12 @@
 import crypto from 'crypto';
-import type { Payload, PayloadRequest } from 'payload';
+import type { Payload, PayloadRequest, Where } from 'payload';
 import { getRegistrar, supplierLogger } from '../suppliers';
-import { SupplierError, type Registrar, type TldCosts } from '../suppliers/types';
+import { SupplierError, type EmailPlanCost, type Registrar, type TldCosts } from '../suppliers/types';
 import { pricingSettings } from '../../cms/pricing';
 import { notifyStaff } from './notify';
 import { processDueItems } from './engine';
 import { TIER_INFO, tierFromName } from '../email/titan-plans';
+import { GW_TIER_INFO, GW_TIERS, gwTierFromName } from '../workspace/plans';
 
 /**
  * Keeping our catalogue and domains in step with ResellerClub:
@@ -88,7 +89,10 @@ export async function syncPrices(payload: Payload) {
     if (docs[0]) {
       // Extensions that were waiting for a price go on sale once priced, if new items are sold automatically
       const enable = settings.autoEnableNew && docs[0].priceRegister == null && !docs[0].enabled && docs[0].costSource !== 'resellerclub' && c.register != null && c.renew != null;
-      await payload.update({ collection: 'tlds', id: docs[0].id, data: { ...data, ...(enable ? { enabled: true } : {}) }, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+      // Costs staff locked by hand are kept (availability and product key still refresh)
+      const keep = (docs[0] as { costLocked?: boolean }).costLocked;
+      const fresh = keep ? { costSyncedAt: now, supplierAvailable: true, supplierProductKey: c.productKey } : data;
+      await payload.update({ collection: 'tlds', id: docs[0].id, data: { ...fresh, ...(enable && !keep ? { enabled: true } : {}) }, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
       updated++;
     } else {
       const enable = settings.autoEnableNew && c.register != null && c.renew != null;
@@ -106,40 +110,59 @@ export async function syncPrices(payload: Payload) {
     }
   }
 
-  // Titan email plans
-  let plansUpdated = 0, plansAdded = 0, plansWithdrawn = 0;
-  const offered = await r.getEmailPlanCosts();
-  const seenPlans = new Set(offered.map((p) => `${p.productKey}:${p.planId}`));
+  // Email plans: Titan (Premium Email) and Google Workspace — each family only adds and withdraws its own plans
+  const titan = await syncPlanFamily(payload, 'titan', await r.getEmailPlanCosts(), now, settings.autoEnableNew);
+  const google = r.getWorkspacePlanCosts
+    ? await syncPlanFamily(payload, 'google', await r.getWorkspacePlanCosts().catch((err) => { console.warn(`[supplier] google workspace prices: ${err instanceof Error ? err.message : String(err)}`); return []; }), now, settings.autoEnableNew)
+    : null;
+  return `Domains: ${updated} updated, ${added} added, ${withdrawn} withdrawn${unmapped ? `, ${unmapped} not matched` : ''}. Email plans: ${titan.updated} updated, ${titan.added} added, ${titan.withdrawn} withdrawn.${google ? ` Google Workspace plans: ${google.updated} updated, ${google.added} added, ${google.withdrawn} withdrawn.` : ''}`;
+}
+
+async function syncPlanFamily(payload: Payload, family: 'titan' | 'google', offered: EmailPlanCost[], now: string, autoEnable: boolean) {
+  let updated = 0, added = 0, withdrawn = 0;
+  const seen = new Set(offered.map((p) => `${p.productKey}:${p.planId}`));
   for (const p of offered) {
     const data = { costMonthly: p.monthly ?? null, costYearly: p.yearly ?? null, costSyncedAt: now, providerPlanId: `${p.productKey}:${p.planId}` };
     const { docs } = await payload.find({ collection: 'email-plans', where: { providerPlanId: { equals: data.providerPlanId } }, limit: 1, depth: 0, overrideAccess: true });
     try {
-    if (docs[0]) {
-      await payload.update({ collection: 'email-plans', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
-      plansUpdated++;
-    } else {
-      const slug = `email-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${p.planId}`.slice(0, 60);
-      const tier = tierFromName(p.name);
-      await payload.create({
-        collection: 'email-plans',
-        data: { name: tier ? TIER_INFO[tier].name : p.name, slug, tier, storageGb: tier ? TIER_INFO[tier].storageGb : undefined, sortOrder: tier ? (['professional', 'business', 'enterprise'].indexOf(tier) + 1) * 10 : 100, enabled: settings.autoEnableNew && p.monthly != null, priceMode: 'auto', ...data },
-        overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true },
-      });
-      plansAdded++;
-    }
+      if (docs[0]) {
+        // Costs staff locked by hand are kept; only the sync timestamp is refreshed
+        const keep = (docs[0] as { costLocked?: boolean }).costLocked;
+        await payload.update({ collection: 'email-plans', id: docs[0].id, data: keep ? { costSyncedAt: now, providerPlanId: data.providerPlanId } : data, overrideAccess: true, depth: 0, context: { priceSource: 'supplier', skipAudit: true } });
+        updated++;
+      } else if (family === 'titan') {
+        const slug = `email-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${p.planId}`.slice(0, 60);
+        const tier = tierFromName(p.name);
+        await payload.create({
+          collection: 'email-plans',
+          data: { family, name: tier ? TIER_INFO[tier].name : p.name, slug, tier, storageGb: tier ? TIER_INFO[tier].storageGb : undefined, sortOrder: tier ? (['professional', 'business', 'enterprise'].indexOf(tier) + 1) * 10 : 100, enabled: autoEnable && p.monthly != null, priceMode: 'auto', ...data },
+          overrideAccess: true, depth: 0, draft: false, context: { priceSource: 'supplier', skipAudit: true },
+        });
+        added++;
+      } else {
+        const tier = gwTierFromName(p.name);
+        const slug = `workspace-${(tier ? GW_TIER_INFO[tier].name : p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${p.planId}`.slice(0, 60);
+        await payload.create({
+          collection: 'email-plans',
+          data: { family, name: tier ? GW_TIER_INFO[tier].name : p.name, slug, tier, storageGb: tier ? GW_TIER_INFO[tier].storageGb : undefined, sortOrder: tier ? (GW_TIERS.indexOf(tier) + 1) * 10 : 100, featured: tier === 'gw_standard', enabled: autoEnable && p.monthly != null, priceMode: 'auto', ...data },
+          overrideAccess: true, depth: 0, draft: false, context: { priceSource: 'supplier', skipAudit: true },
+        });
+        added++;
+      }
     } catch (err) {
-      console.warn(`[supplier] email plan ${p.name} (${p.planId}) not saved: ${err instanceof Error ? err.message : String(err)}`);
+      console.warn(`[supplier] ${family} plan ${p.name} (${p.planId}) not saved: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  // Plans the supplier no longer offers (or old placeholders) stop being sold
+  // Plans the supplier no longer offers stop being sold (only within this family, and only when the supplier answered)
   if (offered.length) {
-    const { docs } = await payload.find({ collection: 'email-plans', where: { enabled: { equals: true } }, limit: 100, depth: 0, overrideAccess: true });
-    for (const d of docs.filter((d) => !d.providerPlanId || !seenPlans.has(d.providerPlanId))) {
+    const familyWhere: Where = family === 'titan' ? { or: [{ family: { equals: 'titan' } }, { family: { exists: false } }] } : { family: { equals: 'google' } };
+    const { docs } = await payload.find({ collection: 'email-plans', where: { and: [{ enabled: { equals: true } }, familyWhere] }, limit: 100, depth: 0, overrideAccess: true });
+    for (const d of docs.filter((d) => !d.providerPlanId || !seen.has(d.providerPlanId))) {
       await payload.update({ collection: 'email-plans', id: d.id, data: { enabled: false }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
-      plansWithdrawn++;
+      withdrawn++;
     }
   }
-  return `Domains: ${updated} updated, ${added} added, ${withdrawn} withdrawn${unmapped ? `, ${unmapped} not matched` : ''}. Email plans: ${plansUpdated} updated, ${plansAdded} added, ${plansWithdrawn} withdrawn.`;
+  return { updated, added, withdrawn };
 }
 
 // ---------- Domains ----------

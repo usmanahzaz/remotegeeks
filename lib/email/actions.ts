@@ -12,7 +12,7 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
 import { getEmailProvider, supplierLogger } from '@/lib/suppliers';
 import { SupplierError } from '@/lib/suppliers/types';
-import { applyDnsSetup, emailSetup, type SetupSnapshot } from './setup';
+import { addVerificationTxt, applyDnsSetup, emailSetup, type SetupSnapshot } from './setup';
 
 const canBuy = (role: string) => role === 'owner' || role === 'billing';
 const canManage = (role: string) => role === 'owner' || role === 'developer';
@@ -76,10 +76,10 @@ export async function placeEmailOrder(_: EmailCheckoutState, fd: FormData): Prom
 
 export type EmailManageState = { ok?: string; error?: string };
 
-async function ownedService(domain: string) {
+async function ownedService(domain: string, product: 'email' | 'workspace' = 'email') {
   const ctx = await requirePanel();
   const payload = await getPayloadClient();
-  const { docs } = await payload.find({ collection: 'services', where: { product: { equals: 'email' }, domain: { equals: domain.toLowerCase() }, organisation: { equals: ctx.organisation.id }, status: { not_equals: 'cancelled' } }, limit: 1, depth: 0, overrideAccess: true });
+  const { docs } = await payload.find({ collection: 'services', where: { product: { equals: product }, domain: { equals: domain.toLowerCase() }, organisation: { equals: ctx.organisation.id }, status: { not_equals: 'cancelled' } }, limit: 1, depth: 0, overrideAccess: true });
   const service = docs[0];
   if (!service) throw new Error('not found');
   const provider = await getEmailProvider(payload, supplierLogger(payload));
@@ -182,8 +182,8 @@ export async function openEmailAdmin(domain: string): Promise<{ url?: string; er
 // ---------------- DNS ----------------
 
 /** For the dashboard: where DNS lives and what's verified (cached for 5 minutes). */
-export async function loadEmailSetup(domain: string): Promise<SetupSnapshot> {
-  const { payload, service } = await ownedService(domain);
+export async function loadEmailSetup(domain: string, product: 'email' | 'workspace' = 'email'): Promise<SetupSnapshot> {
+  const { payload, service } = await ownedService(domain, product);
   const stored = service.emailSetup?.lastCheck as SetupSnapshot | undefined;
   if (stored?.detection) {
     // Show the last result instantly; refresh it after the response if it's over 5 minutes old
@@ -197,12 +197,16 @@ export async function loadEmailSetup(domain: string): Promise<SetupSnapshot> {
 export type DnsActionState = EmailManageState & { needsMxConfirm?: string[] };
 
 /** "Scan DNS again": fresh lookups of the nameservers, MX, SPF, DKIM and DMARC. */
+const productOf = (fd: FormData) => (fd.get('product') === 'workspace' ? 'workspace' : 'email') as 'email' | 'workspace';
+const pagePath = (product: 'email' | 'workspace', domain: string) => (product === 'workspace' ? `/panel/workspace/${domain}` : `/panel/email/${domain}`);
+
 export async function scanDnsNow(_: DnsActionState, fd: FormData): Promise<DnsActionState> {
   const domain = String(fd.get('domain'));
-  const { payload, service } = await ownedService(domain);
+  const product = productOf(fd);
+  const { payload, service } = await ownedService(domain, product);
   if (!hit('dnsscan', String(service.id))) return { error: 'You’ve checked a lot just now. DNS changes take a few minutes — try again shortly.' };
   const snap = await emailSetup(payload, service, { force: true });
-  revalidatePath(`/panel/email/${domain}`);
+  revalidatePath(pagePath(product, domain));
   if (snap.error) return { error: snap.error };
   return { ok: snap.stage === 'ready' ? 'Everything checks out — your email is ready.' : snap.stage === 'dns_saved' ? 'Your records are saved. They haven’t reached every DNS server yet — we’ll keep checking.' : 'Scan complete. Some records still need adding.' };
 }
@@ -210,11 +214,12 @@ export async function scanDnsNow(_: DnsActionState, fd: FormData): Promise<DnsAc
 /** "Add DNS records": configure the domain's DNS where we're authorised (RemoteGeeks DNS or a connected Cloudflare). */
 export async function configureDns(_: DnsActionState, fd: FormData): Promise<DnsActionState> {
   const domain = String(fd.get('domain'));
-  const { ctx, payload, service } = await ownedService(domain);
+  const product = productOf(fd);
+  const { ctx, payload, service } = await ownedService(domain, product);
   if (!canManage(ctx.role)) return { error: 'Only owners and developers can change DNS.' };
   if (!hit('dnsfix', String(service.id))) return { error: TOO_MANY };
   const r = await applyDnsSetup(payload, service, { replaceMx: fd.get('replaceMx') === 'on', actor: { id: String(ctx.customer.id), email: ctx.customer.email } });
-  revalidatePath(`/panel/email/${domain}`);
+  revalidatePath(pagePath(product, domain));
   if (!r.ok) return { error: r.error, needsMxConfirm: r.needsMxConfirm };
   const parts = [r.added && `${r.added} record${r.added === 1 ? '' : 's'} added`, r.updated && 'SPF updated to include us', r.removed && `${r.removed} old mail server${r.removed === 1 ? '' : 's'} removed`].filter(Boolean);
   return { ok: `${parts.length ? parts.join(', ') : 'Nothing needed changing'}. DNS can take a few minutes to update everywhere — we’ll keep checking.` };
@@ -230,4 +235,16 @@ export async function emailAdminEmbed(domain: string): Promise<{ url?: string; e
     if (url) await log(ctx, 'email.admin_opened', domain, { embedded: true });
     return url ? { url } : { error: 'Mailbox management isn’t available right now.' };
   } catch (err) { return { error: friendly(err) }; }
+}
+
+/** Google Workspace: add Google's ownership TXT record for the customer (RemoteGeeks DNS / connected Cloudflare). */
+export async function addGoogleVerification(_: DnsActionState, fd: FormData): Promise<DnsActionState> {
+  const domain = String(fd.get('domain'));
+  const { ctx, payload, service } = await ownedService(domain, 'workspace');
+  if (!canManage(ctx.role)) return { error: 'Only owners and developers can change DNS.' };
+  if (!hit('dnsfix', String(service.id))) return { error: TOO_MANY };
+  const r = await addVerificationTxt(payload, service, String(fd.get('value') ?? ''), { id: String(ctx.customer.id), email: ctx.customer.email });
+  if (!r.ok) return { error: r.error };
+  revalidatePath(`/panel/workspace/${domain}`);
+  return { ok: 'Verification record added. Go back to Google Admin and press “Verify” — it can take a few minutes.' };
 }

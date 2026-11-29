@@ -73,4 +73,11 @@ export class MockRegistrar implements Registrar {
       { productKey: 'titanmailglobal', planId: 'mock-enterprise', name: 'Titan Enterprise', monthly: 2.4, yearly: 26 },
     ];
   }
+  async getWorkspacePlanCosts() {
+    return [
+      { productKey: 'gappsgbl', planId: 'default', name: 'Business Starter', monthly: 5.6, yearly: 67.2 },
+      { productKey: 'gappsgbl', planId: '300324', name: 'Business Standard', monthly: 11.2, yearly: 134.4 },
+      { productKey: 'gappsgbl', planId: '300325', name: 'Business Plus', monthly: 17.6, yearly: 211.2 },
+    ];
+  }
 }

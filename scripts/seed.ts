@@ -113,6 +113,29 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
+// 2f. Google Workspace in the site navigation (right after Premium Email); only adds, never removes
+{
+  const s4 = (await payload.findGlobal({ slug: 'site-settings' })) as { hostingMenu?: { items?: { label: string; href: string; icon?: string; text?: string }[] }; footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] } };
+  const items = s4.hostingMenu?.items ?? [];
+  const cols = s4.footer?.columns ?? [];
+  const needMenu = !items.some((i) => i.href === '/google-workspace');
+  const needFooter = !cols.some((c) => c.links?.some((l) => l.href === '/google-workspace'));
+  if (needMenu || needFooter) {
+    const gwItem = { label: 'Google Workspace', href: '/google-workspace', icon: 'layers', text: 'Gmail on your domain with Drive, Meet, Docs and Gemini.' };
+    const at = items.findIndex((i) => i.href === '/premium-email');
+    const newItems = needMenu ? (at >= 0 ? [...items.slice(0, at + 1), gwItem, ...items.slice(at + 1)] : [...items, gwItem]) : items;
+    const newCols = needFooter
+      ? cols.map((c) => {
+          const links = c.links ?? [];
+          const i = links.findIndex((l) => l.href === '/premium-email');
+          return i >= 0 ? { ...c, links: [...links.slice(0, i + 1), { label: 'Google Workspace', href: '/google-workspace' }, ...links.slice(i + 1)] } : c;
+        })
+      : cols;
+    await payload.updateGlobal({ slug: 'site-settings', data: { hostingMenu: { ...s4.hostingMenu, items: newItems }, footer: { ...s4.footer, columns: newCols } } as never });
+    payload.logger.info('Added Google Workspace to the site navigation');
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

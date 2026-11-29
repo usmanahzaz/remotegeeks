@@ -13,6 +13,8 @@ const KIND: Record<string, string> = {
   domain_renew: 'Domain renewal',
   email_new: 'Premium Email',
   email_renew: 'Premium Email renewal',
+  workspace_new: 'Google Workspace',
+  workspace_renew: 'Google Workspace renewal',
 };
 const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 

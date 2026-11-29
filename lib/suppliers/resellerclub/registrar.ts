@@ -261,6 +261,41 @@ export class ResellerClubRegistrar implements Registrar {
     console.log(`[supplier] titan plans found: ${out.map((x) => `${x.name} (${x.planId}) $${x.monthly}/mo`).join(', ') || 'none'}`);
     return out;
   }
+
+  /**
+   * Google Workspace (product key gappsgbl): plans from plan-details, cost per user per month from
+   * reseller-cost-price. Handles plans listed by plan ID, or a single price tree (= Business Starter).
+   */
+  async getWorkspacePlanCosts(): Promise<EmailPlanCost[]> {
+    const productKey = 'gappsgbl';
+    const [details, costs] = await Promise.all([
+      this.rc.call<Record<string, unknown>>('GET', 'products/plan-details.json', {}, 'products.plan-details'),
+      this.rc.call<Record<string, unknown>>('GET', 'products/reseller-cost-price.json', { 'reseller-id': this.resellerId }, 'products.cost-price'),
+    ]);
+    const plansOf = (node: unknown): Record<string, unknown> => {
+      const n = (node ?? {}) as Record<string, unknown>;
+      return n.plans && typeof n.plans === 'object' && !Array.isArray(n.plans) ? (n.plans as Record<string, unknown>) : n;
+    };
+    const detailPlans = plansOf(details?.[productKey]);
+    const costNode = costs?.[productKey];
+    const out: EmailPlanCost[] = [];
+    const add = (planId: string, node: unknown, fallbackName: string) => {
+      const p = (node ?? {}) as { add?: Record<string, unknown>; renew?: Record<string, unknown> };
+      const rates = (p.renew && Object.keys(p.renew).length ? p.renew : p.add) ?? findTenures(node) ?? undefined;
+      const monthly = num(rates?.['1']);
+      const twelve = num(rates?.['12']);
+      if (!monthly || monthly <= 0) return;
+      const info = (detailPlans[planId] ?? {}) as Record<string, unknown>;
+      if (info.plan_status && String(info.plan_status).toLowerCase() !== 'active') return;
+      const name = String(info.plan_name ?? info.planname ?? info.name ?? fallbackName);
+      out.push({ productKey, planId, name, monthly, yearly: twelve != null ? Math.round(twelve * 12 * 100) / 100 : undefined });
+    };
+    const entries = Object.entries(plansOf(costNode));
+    if (entries.length && entries.every(([k]) => /^\d+$/.test(k))) for (const [planId, node] of entries) add(planId, node, `Google Workspace plan ${planId}`);
+    else if (costNode) add('default', costNode, 'Business Starter');
+    console.log(`[supplier] google workspace plans found: ${out.map((x) => `${x.name} (${x.planId}) $${x.monthly}/user/mo`).join(', ') || 'none'}`);
+    return out;
+  }
 }
 
 /** First object of tenure → price (e.g. {"1": 0.9, "12": 0.8}), preferring an "add" branch over "renew". */

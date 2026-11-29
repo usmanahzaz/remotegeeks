@@ -89,7 +89,7 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
         }
       }
       // A subscription period was paid: renew the email plan at the supplier
-      if (event.type === 'invoice.paid' && service?.product === 'email' && inv.billing_reason === 'subscription_cycle') {
+      if (event.type === 'invoice.paid' && (service?.product === 'email' || service?.product === 'workspace') && inv.billing_reason === 'subscription_cycle') {
         const { renewEmailService } = await import('@/lib/billing/renewals');
         await renewEmailService(payload, service, { stripeInvoiceId: inv.id, amount: (inv.amount_paid ?? 0) / 100 });
       }

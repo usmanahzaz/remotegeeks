@@ -6,6 +6,8 @@ import type { Registrar, SupplierLogger } from './types';
 import type { EmailProvider } from './email-types';
 import { MockEmail } from './mock-email';
 import { TitanResellerClub } from './resellerclub/titan';
+import { GoogleWorkspaceResellerClub, type WorkspaceAdmin } from './resellerclub/gworkspace';
+import { MockWorkspace } from './mock-workspace';
 
 export type SupplierMode = 'off' | 'test' | 'live' | 'mock';
 
@@ -28,6 +30,23 @@ export async function getEmailProvider(payload: Payload, log?: SupplierLogger, r
   if (mode === 'mock') return process.env.ALLOW_MOCK_SUPPLIER === 'true' ? new MockEmail() : null;
   if ((mode === 'test' || mode === 'live') && s.resellerId && s.apiKeyEncrypted && isEncrypted(s.apiKeyEncrypted)) {
     return new TitanResellerClub({ resellerId: s.resellerId, apiKey: decrypt(s.apiKeyEncrypted), test: mode === 'test' }, 'titanmailglobal', log);
+  }
+  return null;
+}
+
+/** Google Workspace provider: an email provider that also sets up the Google admin and reports order details. */
+export type WorkspaceProvider = EmailProvider & {
+  setupAdmin(orderId: string, admin: WorkspaceAdmin): Promise<void>;
+  details(orderId: string, domain?: string): Promise<import('./email-types').EmailOrderInfo>;
+};
+
+/** Google Workspace via ResellerClub (same supplier settings and client as everything else), or the mock. */
+export async function getWorkspaceProvider(payload: Payload, log?: SupplierLogger, req?: PayloadRequest): Promise<WorkspaceProvider | null> {
+  const s = (await payload.findGlobal({ slug: 'supplier-settings', overrideAccess: true, req })) as { mode?: SupplierMode; resellerId?: string | null; apiKeyEncrypted?: string | null };
+  const mode = s.mode ?? 'off';
+  if (mode === 'mock') return process.env.ALLOW_MOCK_SUPPLIER === 'true' ? new MockWorkspace() : null;
+  if ((mode === 'test' || mode === 'live') && s.resellerId && s.apiKeyEncrypted && isEncrypted(s.apiKeyEncrypted)) {
+    return new GoogleWorkspaceResellerClub({ resellerId: s.resellerId, apiKey: decrypt(s.apiKeyEncrypted), test: mode === 'test' }, log);
   }
   return null;
 }

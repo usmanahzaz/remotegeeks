@@ -53,6 +53,7 @@ export function Skel({ w = '100%', h = 14, r }: { w?: number | string; h?: numbe
 export const PRODUCT_LABEL: Record<string, string> = {
   domain: 'Domain',
   email: 'Premium Email',
+  workspace: 'Google Workspace',
   web: 'Web Hosting',
   cloud: 'Cloud Hosting',
 };

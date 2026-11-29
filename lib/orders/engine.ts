@@ -1,7 +1,7 @@
 import type { Payload } from 'payload';
 import { sql } from '@payloadcms/db-postgres';
 import { decrypt, isEncrypted } from '../crypto';
-import { getEmailProvider, getRegistrar, supplierLogger } from '../suppliers';
+import { getEmailProvider, getRegistrar, getWorkspaceProvider, supplierLogger, type WorkspaceProvider } from '../suppliers';
 import type { EmailOrderInfo, EmailProvider } from '../suppliers/email-types';
 import { SupplierError, type Contact, type DomainInfo, type Registrar } from '../suppliers/types';
 import { notifyStaff } from './notify';
@@ -32,6 +32,9 @@ type Details = {
   interval?: 'month' | 'year';
   planName?: string;
   months?: number;
+  /** Google Workspace: the administrator to create after the order is placed (new orders only). */
+  admin?: { email: string; firstName: string; lastName: string; alternateEmail: string; name: string; company: string; zip: string };
+  adminSetupAt?: string;
 };
 
 /** Atomically take an item for up to 5 minutes. Returns false if another worker has it. */
@@ -67,8 +70,9 @@ export async function processItem(payload: Payload, id: number) {
     if (!DUE.includes(item.status as (typeof DUE)[number])) return;
 
     const supplier = await getRegistrar(payload, supplierLogger(payload, id));
-    const needsEmail = item.kind === 'email_new' || item.kind === 'email_renew';
-    const email = needsEmail ? await getEmailProvider(payload, supplierLogger(payload, id)) : null;
+    const isWorkspace = item.kind === 'workspace_new' || item.kind === 'workspace_renew';
+    const needsEmail = item.kind === 'email_new' || item.kind === 'email_renew' || isWorkspace;
+    const email = needsEmail ? (isWorkspace ? await getWorkspaceProvider(payload, supplierLogger(payload, id)) : await getEmailProvider(payload, supplierLogger(payload, id))) : null;
     if (!supplier || (needsEmail && !email)) {
       await update(payload, id, { status: 'waiting_supplier', lastError: 'Supplier connection is off or not configured (Suppliers → ResellerClub)', nextAttemptAt: minutesFromNow(10) });
       return;
@@ -85,6 +89,8 @@ export async function processItem(payload: Payload, id: number) {
     else if (item.kind === 'domain_renew') await doRenew(payload, item, details, r);
     else if (item.kind === 'email_new') await doEmailNew(payload, item, org, details, r, email!);
     else if (item.kind === 'email_renew') await doEmailRenew(payload, item, details, email!);
+    else if (item.kind === 'workspace_new') await doWorkspaceNew(payload, item, org, details, r, email as WorkspaceProvider);
+    else if (item.kind === 'workspace_renew') await doEmailRenew(payload, item, details, email!, 'Google Workspace');
   } catch (err) {
     await handleError(payload, item, err);
   } finally {
@@ -195,12 +201,12 @@ async function doEmailNew(payload: Payload, item: OrderItem, org: Organisation, 
   await update(payload, item.id, { statusNote: 'Email order submitted — confirming with Titan', nextAttemptAt: minutesFromNow(5) });
 }
 
-async function finishEmail(payload: Payload, item: OrderItem, details: Details, info: EmailOrderInfo) {
+async function finishEmail(payload: Payload, item: OrderItem, details: Details, info: EmailOrderInfo, product: 'email' | 'workspace' = 'email') {
   const order = await payload.findByID({ collection: 'orders', id: item.order as number, depth: 0, overrideAccess: true });
   const data = {
     label: info.domain.toLowerCase(),
     organisation: item.organisation as number,
-    product: 'email' as const,
+    product,
     status: 'active' as const,
     interval: (details.interval ?? 'month') as 'month' | 'year',
     domain: info.domain.toLowerCase(),
@@ -212,17 +218,71 @@ async function finishEmail(payload: Payload, item: OrderItem, details: Details, 
     activatedAt: new Date().toISOString(),
     ...(order.stripeSubscriptionId ? { stripeSubscriptionId: order.stripeSubscriptionId } : {}),
   };
-  const { docs } = await payload.find({ collection: 'services', where: { product: { equals: 'email' }, supplierOrderId: { equals: info.orderId } }, limit: 1, depth: 0, overrideAccess: true });
+  const { docs } = await payload.find({ collection: 'services', where: { product: { equals: product }, supplierOrderId: { equals: info.orderId } }, limit: 1, depth: 0, overrideAccess: true });
   const service = docs[0]
     ? await payload.update({ collection: 'services', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
     : await payload.create({ collection: 'services', data, overrideAccess: true, depth: 0, context: { skipAudit: true } });
-  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus });
+  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus, ...(await wholesaleCost(payload, item, details)) });
 }
 
-async function doEmailRenew(payload: Payload, item: OrderItem, details: Details, email: EmailProvider) {
+/** Google Workspace: buy the order (check-before-buy), then create the customer's Google admin once. */
+async function doWorkspaceNew(payload: Payload, item: OrderItem, org: Organisation, details: Details, r: Registrar, gw: WorkspaceProvider) {
+  const domain = item.label.toLowerCase();
+  if (!details.providerPlanId) throw new SupplierError('fatal', 'This Google Workspace plan has no ResellerClub plan ID (Pricing → Email plans)');
+  const { customerId } = await supplierAccount(payload, org, details, r);
+  let info = await gw.findOrder(domain);
+  if (info) {
+    if (info.customerId && info.customerId !== customerId && info.orderId !== item.supplierOrderId) throw new SupplierError('fatal', `${domain} already has Google Workspace on another account`);
+  } else {
+    const months = details.interval === 'year' ? 12 : 1;
+    const result = await gw.createOrder({ domain, customerId, planId: details.providerPlanId, seats: item.quantity ?? 1, months });
+    await update(payload, item.id, { supplierOrderId: result.orderId, supplierStatus: result.supplierStatus });
+    info = await gw.details(result.orderId, domain);
+  }
+  if (details.admin && !details.adminSetupAt) {
+    try {
+      await gw.setupAdmin(info.orderId, details.admin);
+    } catch (err) {
+      // already set up (e.g. a retry after a timeout) is fine; anything else is retried / reported
+      if (!(err instanceof SupplierError && /already|exists/i.test(err.message))) throw err;
+    }
+    details = { ...details, adminSetupAt: new Date().toISOString() };
+    await update(payload, item.id, { details: details as Record<string, unknown> });
+  }
+  return finishEmail(payload, item, details, info, 'workspace');
+}
+
+/** What the supplier charges us for this item (USD), from the plan / extension costs at the time. */
+async function wholesaleCost(payload: Payload, item: OrderItem, details: Details): Promise<{ cost?: number }> {
+  if (item.cost != null) return {};
+  try {
+    const qty = item.quantity ?? 1;
+    if (item.kind.startsWith('email') || item.kind.startsWith('workspace')) {
+      let planId = details.emailPlanId;
+      if (!planId && item.service) {
+        const svc = await payload.findByID({ collection: 'services', id: item.service as number, depth: 0, overrideAccess: true });
+        planId = (svc.emailPlan as number | null) ?? undefined;
+      }
+      if (!planId) return {};
+      const plan = await payload.findByID({ collection: 'email-plans', id: planId, depth: 0, overrideAccess: true });
+      const months = details.months ?? (details.interval === 'year' ? 12 : 1);
+      const perUser = months >= 12 && plan.costYearly != null ? plan.costYearly * (months / 12) : plan.costMonthly != null ? plan.costMonthly * months : null;
+      return perUser != null ? { cost: Math.round(perUser * qty * 100) / 100 } : {};
+    }
+    const ext = `.${item.label.slice(item.label.indexOf('.') + 1)}`;
+    const { docs } = await payload.find({ collection: 'tlds', where: { extension: { equals: ext } }, limit: 1, depth: 0, overrideAccess: true });
+    const t = docs[0];
+    if (!t) return {};
+    const years = item.years ?? 1;
+    const unit = item.kind === 'domain_register' ? t.costRegister : item.kind === 'domain_transfer' ? (t.costTransfer ?? t.costRenew) : t.costRenew;
+    return unit != null ? { cost: Math.round(unit * years * 100) / 100 } : {};
+  } catch { return {}; }
+}
+
+async function doEmailRenew(payload: Payload, item: OrderItem, details: Details, email: EmailProvider, productName = 'Premium Email') {
   const domain = item.label.toLowerCase();
   const info = await email.findOrder(domain);
-  if (!info) throw new SupplierError('fatal', `No Titan order found for ${domain}`);
+  if (!info) throw new SupplierError('fatal', `No ${productName === 'Premium Email' ? 'Titan' : productName} order found for ${domain}`);
   // Already renewed? (the supplier's expiry moved past the one we saw when the renewal was paid)
   const prior = details.priorExpiry ? new Date(details.priorExpiry).getTime() : 0;
   const renewed = (i: EmailOrderInfo) => !!i.expiresAt && !!prior && new Date(i.expiresAt).getTime() > prior + 14 * 86_400_000;
@@ -232,8 +292,8 @@ async function doEmailRenew(payload: Payload, item: OrderItem, details: Details,
     after = (await email.findOrder(domain)) ?? info;
   }
   if (item.service) await payload.update({ collection: 'services', id: item.service as number, data: { status: 'active', currentPeriodEnd: after.expiresAt ?? undefined }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
-  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, supplierOrderId: after.orderId, supplierStatus: after.supplierStatus });
-  await notifyRenewed(payload, item, `Premium Email for ${domain}`, after.expiresAt);
+  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, supplierOrderId: after.orderId, supplierStatus: after.supplierStatus, ...(await wholesaleCost(payload, item, details)) });
+  await notifyRenewed(payload, item, `${productName} for ${domain}`, after.expiresAt);
 }
 
 // ---------- Recording results ----------
@@ -290,7 +350,7 @@ async function finishDomain(payload: Payload, item: OrderItem, info: DomainInfo,
     ? await payload.update({ collection: 'services', id: serviceId, data: { status: 'active', currentPeriodEnd: info.expiresAt }, overrideAccess: true, depth: 0, context: { skipAudit: true } })
     : await payload.create({ collection: 'services', data: serviceData, overrideAccess: true, depth: 0, context: { skipAudit: true } });
   if (!serviceId) await payload.update({ collection: 'domains', id: domain.id, data: { service: service.id }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
-  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, domain: domain.id, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus });
+  await update(payload, item.id, { status: 'completed', completedAt: new Date().toISOString(), lastError: null, statusNote: null, nextAttemptAt: null, domain: domain.id, service: service.id, supplierOrderId: info.orderId, supplierStatus: info.supplierStatus, ...(await wholesaleCost(payload, item, (item.details ?? {}) as Details)) });
 }
 
 async function handleError(payload: Payload, item: OrderItem, err: unknown) {
@@ -343,5 +403,7 @@ export async function markOrderPaid(payload: Payload, orderId: number, stripe: {
   const { docs } = await payload.find({ collection: 'order-items', where: { order: { equals: orderId }, status: { equals: 'awaiting_payment' } }, limit: 100, depth: 0, overrideAccess: true });
   for (const i of docs) await update(payload, i.id, { status: 'paid', nextAttemptAt: null, statusNote: 'Payment received' });
   void processDueItems(payload).catch((err) => payload.logger.error({ err }, 'processing after payment failed'));
+  // Profit reporting: Stripe's actual card fee for this payment (best effort, never blocks the order)
+  void import('../billing/fees').then(({ recordOrderFees }) => recordOrderFees(payload, orderId));
   return true;
 }

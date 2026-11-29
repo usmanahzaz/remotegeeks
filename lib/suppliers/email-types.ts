@@ -8,6 +8,8 @@ export type EmailOrderInfo = {
   status: 'active' | 'pending' | 'suspended' | 'deleted' | 'other';
   supplierStatus: string;
   seats: number;
+  /** Accounts actually created (Google Workspace reports this; seats are what's paid for). */
+  usedAccounts?: number;
   expiresAt: string | null;
   customerId?: string;
 };
@@ -18,7 +20,7 @@ export type Mailbox = { address: string; name?: string; status: 'active' | 'susp
 export type RequiredRecord = { purpose: 'MX' | 'SPF' | 'DKIM' | 'DMARC' | 'VERIFY'; type: 'MX' | 'TXT' | 'CNAME'; host: string; value: string; priority?: number };
 
 export interface EmailProvider {
-  readonly name: 'titan-resellerclub' | 'mock';
+  readonly name: 'titan-resellerclub' | 'google-resellerclub' | 'mock';
   /** Whether mailboxes can be created/deleted through the API; otherwise customers use the provider's admin panel. */
   readonly manageMailboxes: boolean;
   createOrder(input: { domain: string; customerId: string; planId: string; seats: number; months: number }): Promise<{ orderId: string; complete: boolean; supplierStatus: string }>;

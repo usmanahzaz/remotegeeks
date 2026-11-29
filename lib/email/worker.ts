@@ -13,7 +13,7 @@ export async function followUpEmailDns(payload: Payload) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const { docs } = await payload.find({
     collection: 'services',
-    where: { and: [{ product: { equals: 'email' } }, { status: { equals: 'active' } }, { supplierOrderId: { exists: true } }, { createdAt: { greater_than: since } }, { or: [{ 'emailSetup.stage': { not_equals: 'ready' } }, { 'emailSetup.stage': { exists: false } }] }] },
+    where: { and: [{ product: { in: ['email', 'workspace'] } }, { status: { equals: 'active' } }, { supplierOrderId: { exists: true } }, { createdAt: { greater_than: since } }, { or: [{ 'emailSetup.stage': { not_equals: 'ready' } }, { 'emailSetup.stage': { exists: false } }] }] },
     sort: 'emailSetup.checkedAt',
     limit: 10,
     depth: 0,

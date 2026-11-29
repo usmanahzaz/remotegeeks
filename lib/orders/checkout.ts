@@ -17,6 +17,7 @@ const label = (i: OrderItem) =>
   i.kind === 'domain_transfer' ? `${i.label} — transfer (includes 1 year)`
   : i.kind === 'domain_renew' ? `${i.label} — renewal, ${i.years ?? 1} year${(i.years ?? 1) > 1 ? 's' : ''}`
   : i.kind === 'email_new' ? `Premium Email (${i.label})`
+  : i.kind === 'workspace_new' ? `Google Workspace (${i.label})`
   : `${i.label} — registration, ${i.years ?? 1} year${(i.years ?? 1) > 1 ? 's' : ''}`;
 
 export async function startOrderPayment(payload: Payload, order: Order, items: OrderItem[], org: Organisation, origin: string): Promise<PaymentStart> {
@@ -24,7 +25,7 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
   if (isStripeConfigured()) {
     const stripe = getStripe();
     const customer = await ensureStripeCustomer(payload, org);
-    const email = items.find((i) => i.kind === 'email_new');
+    const email = items.find((i) => i.kind === 'email_new' || i.kind === 'workspace_new');
     let params: Stripe.Checkout.SessionCreateParams;
     if (email) {
       const d = (email.details ?? {}) as { interval?: 'month' | 'year'; planName?: string };
@@ -32,7 +33,7 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
       params = {
         mode: 'subscription',
         customer,
-        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: toCents(email.amount / seats), recurring: { interval: d.interval ?? 'month' }, product_data: { name: `Premium Email${d.planName ? ` — ${d.planName}` : ''} (${email.label})` } } }],
+        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: toCents(email.amount / seats), recurring: { interval: d.interval ?? 'month' }, product_data: { name: `${email.kind === 'workspace_new' ? 'Google Workspace' : 'Premium Email'}${d.planName ? ` — ${d.planName}` : ''} (${email.label})` } } }],
         subscription_data: { metadata: { orderId: String(order.id), domain: email.label } },
       };
     } else {

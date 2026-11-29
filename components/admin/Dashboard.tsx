@@ -39,8 +39,9 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
       <div className={d.kpis}>
         <div className={d.kpi}><span>Revenue this month</span><strong>{usd(s.netThis)}</strong><small>{change(s.netThis, s.netLast)}</small></div>
         <div className={d.kpi}><span>Est. gross profit</span><strong>{usd(s.profitThis)}</strong><small>{s.netThis ? `${Math.round((s.profitThis / s.netThis) * 100)}% margin` : 'after supplier costs'}{s.unknownCost ? ` · ${s.unknownCost} item${s.unknownCost > 1 ? 's' : ''} without a cost` : ''}</small></div>
+        <div className={d.kpi}><span>Net contribution</span><strong>{usd(s.netContributionThis)}</strong><small>after supplier costs and {usd(s.feesThis)} card fees</small></div>
         <div className={d.kpi}><span>Orders this month</span><strong>{s.thisMonth.orders}</strong><small>{s.thisMonth.refunds ? `${usd(s.thisMonth.refunds)} refunded` : 'no refunds'}</small></div>
-        <div className={d.kpi}><span>Active services</span><strong>{s.services.domains + s.services.email}</strong><small>{s.services.domains} domains · {s.services.email} email ({s.services.mailboxes} mailboxes)</small></div>
+        <div className={d.kpi}><span>Active services</span><strong>{s.services.domains + s.services.email + s.services.workspace}</strong><small>{s.services.domains} domains · {s.services.email} email ({s.services.mailboxes} mailboxes) · {s.services.workspace} Google Workspace ({s.services.gwSeats} users)</small></div>
         <div className={d.kpi}><span>Renewals in 30 days</span><strong>{s.renewals.domains + s.renewals.email}</strong><small>about {usd(s.renewals.expected)} expected</small></div>
         <div className={d.kpi}><span>New customers</span><strong>{s.services.newOrgs}</strong><small>accounts this month</small></div>
       </div>
@@ -61,7 +62,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
             {s.months.map((m) => {
               const v = m.revenue - m.refunds;
               return (
-                <div key={m.key} className={d.bar} title={`${m.label}: ${usd(v)} revenue, ~${usd(m.cost)} cost`}>
+                <div key={m.key} className={d.bar} title={`${m.label}: ${usd(v)} revenue, ${usd(m.cost)} wholesale, ${usd(m.fees)} fees`}>
                   <span className={d.barValue}>{v ? usd(v) : ''}</span>
                   <i style={{ height: `${Math.max(2, (v / max) * 100)}%` }}><b style={{ height: v ? `${Math.min(100, (m.cost / v) * 100)}%` : 0 }} /></i>
                   <small>{m.label}</small>
@@ -70,6 +71,37 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
             })}
           </div>
           <p className={d.legend}><span className={d.swatchRev} />Revenue <span className={d.swatchCost} />Est. supplier cost{s.testOrders ? ` · includes ${s.testOrders} test order${s.testOrders > 1 ? 's' : ''}` : ''}</p>
+        </section>
+      </div>
+
+      <div className={d.grid}>
+        <section className={d.card}>
+          <h3>Profit by product, last 6 months</h3>
+          {s.products.length === 0 ? <p className={d.muted}>No paid orders yet.</p> : (
+            <table className={d.table}>
+              <thead><tr><td className={d.muted}>Product</td><td className={d.muted}>Revenue</td><td className={d.muted}>Wholesale</td><td className={d.muted}>Gross</td><td className={d.muted}>Fees</td><td className={d.muted}>Net</td></tr></thead>
+              <tbody>
+                {s.products.map((r) => (
+                  <tr key={r.name}><td>{r.name}</td><td>{usd(r.revenue)}</td><td>{usd(r.cost)}</td><td>{usd(r.gross)}</td><td>{usd(r.fees)}</td><td><strong>{usd(r.net)}</strong></td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className={d.legend}>Revenue after refunds. Wholesale = cost recorded at provisioning (estimated from current costs for older items). Edit any item’s cost in Order items.</p>
+        </section>
+
+        <section className={d.card}>
+          <h3>Top customers, last 6 months</h3>
+          {s.customers.length === 0 ? <p className={d.muted}>No paid orders yet.</p> : (
+            <table className={d.table}>
+              <thead><tr><td className={d.muted}>Customer</td><td className={d.muted}>Revenue</td><td className={d.muted}>Gross</td><td className={d.muted}>Net</td></tr></thead>
+              <tbody>
+                {s.customers.map((r) => (
+                  <tr key={r.id}><td><a href={`/admin/collections/organisations/${r.id}`}>{r.name}</a></td><td>{usd(r.revenue)}</td><td>{usd(r.gross)}</td><td><strong>{usd(r.net)}</strong></td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       </div>
 

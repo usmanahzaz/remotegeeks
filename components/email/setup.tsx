@@ -100,14 +100,14 @@ export function RecordsTable({ domain, checks }: { domain: string; checks: Recor
 type Guide = { login: string; dnsSection: string; notes?: string[] };
 
 /** Step-by-step instructions for adding the records at the customer's DNS provider. */
-export function ProviderGuide({ providerName, guide, domain }: { providerName: string | null; guide: Guide; domain: string }) {
+export function ProviderGuide({ providerName, guide, domain, spfInclude = 'include:spf.titan.email' }: { providerName: string | null; guide: Guide; domain: string; spfInclude?: string }) {
   const where = providerName ?? 'your DNS provider';
   return (
     <ol className={x.guide}>
       <li><b>Sign in to {where}.</b>{guide.login ? <> Go to <a href={guide.login} target="_blank" rel="noopener noreferrer" className="link-inline">{guide.login.replace(/^https?:\/\//, '')}</a>.</> : ' This is usually where you bought the domain or host your website.'}</li>
       <li><b>Open the DNS settings for {domain}.</b> {guide.dnsSection}.</li>
       <li><b>Add each record in the table above.</b> Choose the type, then copy the host and value exactly. Use the priority shown for MX records and leave TTL on Auto (or 1 hour).</li>
-      <li><b>Keep only one SPF record.</b> If an SPF record (starting <code>v=spf1</code>) already exists, edit it to add <code>include:spf.titan.email</code> instead of creating a second one.</li>
+      <li><b>Keep only one SPF record.</b> If an SPF record (starting <code>v=spf1</code>) already exists, edit it to add <code>{spfInclude}</code> instead of creating a second one.</li>
       <li><b>Save your changes</b>, then come back here and press <b>Scan DNS again</b>. Most providers update within minutes; some take a few hours.</li>
       {guide.notes?.map((n) => <li key={n}><b>Tip:</b> {n}</li>)}
     </ol>
@@ -115,9 +115,10 @@ export function ProviderGuide({ providerName, guide, domain }: { providerName: s
 }
 
 /** Provider card + the right action for where the domain's DNS lives. */
-export function DnsSetupPanel({ domain, detection, checks, otherMx, checkedAt, canManage, guide, error }: {
-  domain: string; detection: Detection; checks: RecordCheck[]; otherMx: string[]; checkedAt?: string | null; canManage: boolean; guide: Guide; error?: string;
+export function DnsSetupPanel({ domain, detection, checks, otherMx, checkedAt, canManage, guide, error, product = 'email' }: {
+  domain: string; detection: Detection; checks: RecordCheck[]; otherMx: string[]; checkedAt?: string | null; canManage: boolean; guide: Guide; error?: string; product?: 'email' | 'workspace';
 }) {
+  const basePath = product === 'workspace' ? `/panel/workspace/${domain}` : `/panel/email/${domain}`;
   const [scan, scanAction, scanning] = useActionState(scanDnsNow, {});
   const [fix, fixAction, fixing] = useActionState(configureDns, {});
   const [showGuide, setShowGuide] = useState(!detection.canConfigure);
@@ -153,7 +154,7 @@ export function DnsSetupPanel({ domain, detection, checks, otherMx, checkedAt, c
         <div className={x.providerActions}>
           {detection.canConfigure && canManage && todo.length > 0 && (
             <form action={fixAction}>
-              <input type="hidden" name="domain" value={domain} />
+              <input type="hidden" name="domain" value={domain} /><input type="hidden" name="product" value={product} />
               {needMx && needMx.length > 0 && (
                 <label className={x.mxConfirm}>
                   <input type="checkbox" name="replaceMx" />
@@ -181,7 +182,7 @@ export function DnsSetupPanel({ domain, detection, checks, otherMx, checkedAt, c
           </span>
         </div>
       )}
-      {showCf && <div className={`fade-in ${x.cfBox}`}><CloudflareTokenForm returnTo={`/panel/email/${domain}`} /></div>}
+      {showCf && <div className={`fade-in ${x.cfBox}`}><CloudflareTokenForm returnTo={basePath} /></div>}
       {detection.hosting === 'unknown' || (detection.hosting === 'external' && !name) ? (
         <div className={x.callout}><Icon name="search" size={18} /><span>We couldn’t identify your DNS provider. It’s usually where you bought the domain. Follow the steps below at that provider, or contact support and we’ll help.</span></div>
       ) : null}
@@ -193,10 +194,10 @@ export function DnsSetupPanel({ domain, detection, checks, otherMx, checkedAt, c
       {error && <div className={`${x.msg} ${x.msgErr}`}>{error}</div>}
 
       {checks.length > 0 && <RecordsTable domain={domain} checks={checks} />}
-      {showGuide && <div className="fade-in"><ProviderGuide providerName={name} guide={guide} domain={domain} /></div>}
+      {showGuide && <div className="fade-in"><ProviderGuide providerName={name} guide={guide} domain={domain} spfInclude={checks.find((c) => c.purpose === 'SPF')?.value.match(/include:\S+/)?.[0]} /></div>}
 
       <form action={scanAction} className={x.scanRow}>
-        <input type="hidden" name="domain" value={domain} />
+        <input type="hidden" name="domain" value={domain} /><input type="hidden" name="product" value={product} />
         <span className={x.checked}>
           {pending ? 'Your DNS changes haven’t reached every DNS server yet. We’ll check again shortly. · ' : ''}
           Last checked: <LocalTime iso={checkedAt} />

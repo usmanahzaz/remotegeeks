@@ -124,10 +124,10 @@ export async function renewEmailService(payload: Payload, service: Service, opts
     if (totalDocs) return null; // this invoice was already handled
   }
   const amount = opts.amount ?? 0;
-  const order = await payload.create({ collection: 'orders', overrideAccess: true, depth: 0, data: { reference: reference(), organisation: service.organisation as number, total: amount, status: 'awaiting_payment', staffNotes: 'Email plan renewal', ...(opts.stripeInvoiceId ? { stripeInvoiceId: opts.stripeInvoiceId } : {}) } });
+  const order = await payload.create({ collection: 'orders', overrideAccess: true, depth: 0, data: { reference: reference(), organisation: service.organisation as number, total: amount, status: 'awaiting_payment', staffNotes: service.product === 'workspace' ? 'Google Workspace renewal' : 'Email plan renewal', ...(opts.stripeInvoiceId ? { stripeInvoiceId: opts.stripeInvoiceId } : {}) } });
   await payload.create({
     collection: 'order-items', overrideAccess: true, depth: 0, context: { skipAudit: true },
-    data: { order: order.id, organisation: service.organisation as number, kind: 'email_renew', label: service.domain ?? service.label, quantity: service.quantity ?? 1, years: 1, amount, status: 'awaiting_payment', service: service.id, details: { months: service.interval === 'year' ? 12 : 1, priorExpiry: service.currentPeriodEnd ?? undefined } },
+    data: { order: order.id, organisation: service.organisation as number, kind: service.product === 'workspace' ? 'workspace_renew' : 'email_renew', label: service.domain ?? service.label, quantity: service.quantity ?? 1, years: 1, amount, status: 'awaiting_payment', service: service.id, details: { months: service.interval === 'year' ? 12 : 1, priorExpiry: service.currentPeriodEnd ?? undefined } },
   });
   await markOrderPaid(payload, order.id, { paymentIntentId: opts.paymentIntentId });
   return order;
@@ -136,11 +136,11 @@ export async function renewEmailService(payload: Payload, service: Service, opts
 /** Test mode only (no Stripe): email plans renew themselves when due. */
 async function runTestEmailRenewals(payload: Payload) {
   if (process.env.ALLOW_MOCK_SUPPLIER !== 'true' || process.env.STRIPE_SECRET_KEY) return 0;
-  const { docs } = await payload.find({ collection: 'services', where: { product: { equals: 'email' }, status: { equals: 'active' }, stripeSubscriptionId: { exists: false }, cancelAtPeriodEnd: { not_equals: true }, currentPeriodEnd: { less_than_equal: new Date(Date.now() + DAY).toISOString() } }, limit: 100, depth: 1, overrideAccess: true });
+  const { docs } = await payload.find({ collection: 'services', where: { product: { in: ['email', 'workspace'] }, status: { equals: 'active' }, stripeSubscriptionId: { exists: false }, cancelAtPeriodEnd: { not_equals: true }, currentPeriodEnd: { less_than_equal: new Date(Date.now() + DAY).toISOString() } }, limit: 100, depth: 1, overrideAccess: true });
   let n = 0;
   for (const s of docs) {
     const since = new Date(Date.now() - 5 * DAY).toISOString();
-    const { totalDocs } = await payload.count({ collection: 'order-items', where: { kind: { equals: 'email_renew' }, service: { equals: s.id }, createdAt: { greater_than: since } }, overrideAccess: true });
+    const { totalDocs } = await payload.count({ collection: 'order-items', where: { kind: { in: ['email_renew', 'workspace_renew'] }, service: { equals: s.id }, createdAt: { greater_than: since } }, overrideAccess: true });
     if (totalDocs) continue;
     const plan = typeof s.emailPlan === 'object' ? s.emailPlan : null;
     const unit = s.interval === 'year' ? plan?.priceYearly : plan?.priceMonthly;

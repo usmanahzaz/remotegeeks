@@ -2,7 +2,7 @@ import type { Payload } from 'payload';
 import { audit } from '@/cms/audit';
 import type { Domain, Service } from '@/cms/payload-types';
 import { apiForConnection, dnsBackend, type DnsBackend } from '../cloudflare/service';
-import { getEmailProvider, getRegistrar, supplierLogger } from '../suppliers';
+import { getEmailProvider, getRegistrar, getWorkspaceProvider, supplierLogger } from '../suppliers';
 import type { RequiredRecord } from '../suppliers/email-types';
 import type { DnsRecord } from '../suppliers/types';
 import { checkEmailDns, type DnsCheckResult } from './dns';
@@ -127,7 +127,7 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
   if (!opts.force && stored?.detection && fresh && !cfStale) return stored;
 
   const started = Date.now();
-  const provider = await getEmailProvider(payload, supplierLogger(payload));
+  const provider = service.product === 'workspace' ? await getWorkspaceProvider(payload, supplierLogger(payload)) : await getEmailProvider(payload, supplierLogger(payload));
   const domain = String(service.domain).toLowerCase();
   const detection = await withinTime(detectDnsHost(payload, service), 12_000).catch((): Detection => ({ nameservers: [], hosting: 'unknown', provider: null, registeredHere: false, canConfigure: false }));
   if (!provider || !service.supplierOrderId) {
@@ -232,3 +232,20 @@ export async function autoSetupNewEmail(payload: Payload, service: Service) {
   const r = await applyDnsSetup(payload, fresh, { replaceMx: false }).catch(() => null);
   console.log(`[email-dns] ${service.domain}: automatic DNS setup ${r?.ok ? `done (${r.added} added, ${r.updated} updated)` : `not done${r && !r.ok ? ` — ${r.error}` : ''}`}`);
 }
+
+/** Google Workspace: add the ownership TXT record Google shows in its Admin console (only where we manage DNS). */
+export async function addVerificationTxt(payload: Payload, service: Service, value: string, actor: { id: string; email: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const v = value.trim().replace(/^"|"$/g, '');
+  if (!/^google-site-verification=[A-Za-z0-9_-]{20,100}$/.test(v)) return { ok: false, error: 'Paste the full value Google shows, starting with google-site-verification=' };
+  const d = await detectDnsHost(payload, service);
+  if (!d.canConfigure) return { ok: false, error: 'We can’t change DNS where this domain is hosted. Add the TXT record at your DNS provider instead.' };
+  const backend = await backendFor(payload, service, d);
+  if (!backend) return { ok: false, error: 'DNS is temporarily unavailable. Try again shortly.' };
+  const current = await backend.list().catch(() => []);
+  if (!current.some((r) => r.type === 'TXT' && r.host === '@' && normTxtValue(r.value) === v.toLowerCase())) {
+    await backend.add({ type: 'TXT', host: '@', value: v, ttl: 3600 });
+    await audit(payload, { action: 'email.dns_record_added', actorType: 'customer', actorId: actor.id, actorEmail: actor.email, entity: 'services', entityId: String(service.id), meta: { domain: service.domain, type: 'TXT', host: '@', value: v, purpose: 'VERIFY' } });
+  }
+  return { ok: true };
+}
+const normTxtValue = (s: string) => s.replace(/^"|"$/g, '').trim().toLowerCase();

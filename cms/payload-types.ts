@@ -347,7 +347,7 @@ export interface Service {
    * Hosting plans only; domains and email have none
    */
   plan?: (number | null) | Plan;
-  product: 'domain' | 'email' | 'web' | 'cloud';
+  product: 'domain' | 'email' | 'workspace' | 'web' | 'cloud';
   status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
   interval?: ('month' | 'year') | null;
   domain?: string | null;
@@ -461,7 +461,7 @@ export interface Plan {
   createdAt: string;
 }
 /**
- * Prices are in US dollars per mailbox. Only enabled plans are offered in the portal.
+ * Premium Email (Titan) and Google Workspace plans. Prices are in US dollars per mailbox / user. Only enabled plans are offered.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-plans".
@@ -483,9 +483,14 @@ export interface EmailPlan {
   featured?: boolean | null;
   sortOrder?: number | null;
   /**
-   * Which Titan plan this is. Its features, storage and comparison come from this (set automatically by the price sync).
+   * Which product this plan belongs to
    */
-  tier?: ('professional' | 'business' | 'enterprise') | null;
+  family: 'titan' | 'google';
+  /**
+   * Which plan this is. Its features, storage and comparison come from this (set automatically by the price sync).
+   */
+  tier?:
+    ('professional' | 'business' | 'enterprise' | 'gw_starter' | 'gw_standard' | 'gw_plus' | 'gw_enterprise') | null;
   /**
    * Optional. Leave empty to use the standard line for the tier.
    */
@@ -513,6 +518,11 @@ export interface EmailPlan {
    * What we pay — per mailbox per year, billed yearly
    */
   costYearly?: number | null;
+  /**
+   * Tick to stop the ResellerClub sync overwriting the costs above (untick to let it sync again).
+   */
+  costLocked?: boolean | null;
+  lastManualEditAt?: string | null;
   /**
    * What customers pay — per mailbox per month, billed monthly
    */
@@ -666,7 +676,14 @@ export interface OrderItem {
   id: number;
   order: number | Order;
   organisation: number | Organisation;
-  kind: 'domain_register' | 'domain_transfer' | 'domain_renew' | 'email_new' | 'email_renew';
+  kind:
+    | 'domain_register'
+    | 'domain_transfer'
+    | 'domain_renew'
+    | 'email_new'
+    | 'email_renew'
+    | 'workspace_new'
+    | 'workspace_renew';
   /**
    * The domain, e.g. example.com
    */
@@ -680,6 +697,14 @@ export interface OrderItem {
    * What the customer paid for this item (USD)
    */
   amount: number;
+  /**
+   * What the supplier charges us for this item (USD), recorded when it is provisioned. Editable.
+   */
+  cost?: number | null;
+  /**
+   * This item’s share of the card processing fee (USD), recorded from Stripe
+   */
+  paymentFee?: number | null;
   status:
     | 'awaiting_payment'
     | 'paid'
@@ -934,6 +959,11 @@ export interface Tld {
    * What we pay — recover after expiry (redemption)
    */
   costRestore?: number | null;
+  /**
+   * Tick to stop the ResellerClub sync overwriting the costs above (untick to let it sync again).
+   */
+  costLocked?: boolean | null;
+  lastManualEditAt?: string | null;
   /**
    * What customers pay — first year of a new registration
    */
@@ -1501,6 +1531,8 @@ export interface OrderItemsSelect<T extends boolean = true> {
   years?: T;
   quantity?: T;
   amount?: T;
+  cost?: T;
+  paymentFee?: T;
   status?: T;
   attempts?: T;
   nextAttemptAt?: T;
@@ -1667,6 +1699,8 @@ export interface TldsSelect<T extends boolean = true> {
   costRenew?: T;
   costTransfer?: T;
   costRestore?: T;
+  costLocked?: T;
+  lastManualEditAt?: T;
   priceRegister?: T;
   priceRenew?: T;
   priceTransfer?: T;
@@ -1701,6 +1735,7 @@ export interface EmailPlansSelect<T extends boolean = true> {
   enabled?: T;
   featured?: T;
   sortOrder?: T;
+  family?: T;
   tier?: T;
   blurb?: T;
   storageGb?: T;
@@ -1714,6 +1749,8 @@ export interface EmailPlansSelect<T extends boolean = true> {
   priceMode?: T;
   costMonthly?: T;
   costYearly?: T;
+  costLocked?: T;
+  lastManualEditAt?: T;
   priceMonthly?: T;
   priceYearly?: T;
   marginMonthly?: T;

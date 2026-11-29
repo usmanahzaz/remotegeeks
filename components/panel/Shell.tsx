@@ -17,6 +17,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     items: [
       { label: 'Domains', href: '/panel/domains', icon: 'globe' },
       { label: 'Premium Email', href: '/panel/email', icon: 'mail' },
+      { label: 'Google Workspace', href: '/panel/workspace', icon: 'layers' },
       { label: 'Services', href: '/panel/services', icon: 'layers' },
     ],
   },
@@ -34,6 +35,7 @@ const NEW_MENU: { label: string; text: string; href: string; icon: IconName }[] 
   { label: 'Register a domain', text: 'Find and buy a new name', href: '/panel/domains?new=register', icon: 'search' },
   { label: 'Transfer a domain', text: 'Move a domain you own to us', href: '/panel/domains?new=transfer', icon: 'migrate' },
   { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email/new', icon: 'mail' },
+  { label: 'Google Workspace', text: 'Gmail, Drive, Meet and Docs', href: '/panel/workspace/new', icon: 'layers' },
 ];
 
 const initials = (text: string) =>

@@ -8,15 +8,15 @@ export const EMAIL_KINDS: PriceKind[] = [
   { key: 'yearly', label: 'Yearly', hint: 'per mailbox per year, billed yearly' },
 ];
 
-/** Titan Premium Email plans resold from ResellerClub. Priced per mailbox. */
+/** Email plans resold from ResellerClub, priced per mailbox/user: Titan Premium Email and Google Workspace ("family"). */
 export const EmailPlans: CollectionConfig = {
   slug: 'email-plans',
   labels: { singular: 'Email plan', plural: 'Email plans' },
   admin: {
     group: 'Pricing',
     useAsTitle: 'name',
-    defaultColumns: ['name', 'enabled', 'costMonthly', 'priceMonthly', 'marginMonthly', 'priceYearly', 'marginYearly', 'priceMode'],
-    description: 'Prices are in US dollars per mailbox. Only enabled plans are offered in the portal.',
+    defaultColumns: ['name', 'family', 'enabled', 'costMonthly', 'priceMonthly', 'marginMonthly', 'priceYearly', 'marginYearly', 'priceMode'],
+    description: 'Premium Email (Titan) and Google Workspace plans. Prices are in US dollars per mailbox / user. Only enabled plans are offered.',
   },
   defaultSort: 'sortOrder',
   access: { read: staff('admin', 'billing', 'support'), create: staff('admin', 'billing'), update: staff('admin', 'billing'), delete: staff('admin') },
@@ -47,17 +47,26 @@ export const EmailPlans: CollectionConfig = {
       ],
     },
     {
-      name: 'tier',
-      type: 'select',
-      options: [{ label: 'Professional', value: 'professional' }, { label: 'Business', value: 'business' }, { label: 'Enterprise', value: 'enterprise' }],
-      admin: { description: 'Which Titan plan this is. Its features, storage and comparison come from this (set automatically by the price sync).' },
+      type: 'row',
+      fields: [
+        { name: 'family', type: 'select', defaultValue: 'titan', required: true, index: true, options: [{ label: 'Premium Email (Titan)', value: 'titan' }, { label: 'Google Workspace', value: 'google' }], admin: { description: 'Which product this plan belongs to' } },
+        {
+          name: 'tier',
+          type: 'select',
+          options: [
+            { label: 'Professional', value: 'professional' }, { label: 'Business', value: 'business' }, { label: 'Enterprise', value: 'enterprise' },
+            { label: 'Business Starter', value: 'gw_starter' }, { label: 'Business Standard', value: 'gw_standard' }, { label: 'Business Plus', value: 'gw_plus' }, { label: 'Enterprise (Google)', value: 'gw_enterprise' },
+          ],
+          admin: { description: 'Which plan this is. Its features, storage and comparison come from this (set automatically by the price sync).' },
+        },
+      ],
     },
     { name: 'blurb', type: 'textarea', admin: { description: 'Optional. Leave empty to use the standard line for the tier.' } },
     {
       type: 'row',
       fields: [
         { name: 'storageGb', type: 'number', min: 0, label: 'Storage per mailbox (GB)' },
-        { name: 'minMailboxes', type: 'number', defaultValue: 1, min: 1 },
+        { name: 'minMailboxes', type: 'number', defaultValue: 1, min: 1, label: 'Minimum mailboxes / users' },
       ],
     },
     { name: 'features', type: 'array', admin: { description: 'Optional. Leave empty to show the standard highlights for the tier.' }, fields: [{ name: 'text', type: 'text', required: true }] },

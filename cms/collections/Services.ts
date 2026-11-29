@@ -36,7 +36,7 @@ export const Services: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'product', type: 'select', required: true, options: [{ label: 'Domain', value: 'domain' }, { label: 'Premium Email', value: 'email' }, { label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
+        { name: 'product', type: 'select', required: true, options: [{ label: 'Domain', value: 'domain' }, { label: 'Premium Email', value: 'email' }, { label: 'Google Workspace', value: 'workspace' }, { label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
         { name: 'status', type: 'select', required: true, defaultValue: 'pending_payment', index: true, options: SERVICE_STATUSES.map((s) => ({ ...s })) },
         { name: 'interval', type: 'select', options: [{ label: 'Monthly', value: 'month' }, { label: 'Yearly', value: 'year' }] },
       ],
@@ -44,7 +44,7 @@ export const Services: CollectionConfig = {
     { name: 'domain', type: 'text' },
     {
       type: 'row',
-      admin: { condition: (data) => data?.product === 'email' },
+      admin: { condition: (data) => data?.product === 'email' || data?.product === 'workspace' },
       fields: [
         { name: 'emailPlan', type: 'relationship', relationTo: 'email-plans' },
         { name: 'quantity', type: 'number', min: 1, label: 'Mailboxes' },
@@ -52,7 +52,7 @@ export const Services: CollectionConfig = {
     },
     {
       type: 'row',
-      admin: { condition: (data) => data?.product === 'email' || data?.product === 'domain' },
+      admin: { condition: (data) => data?.product === 'email' || data?.product === 'workspace' || data?.product === 'domain' },
       fields: [
         { name: 'supplierOrderId', type: 'text', index: true, admin: { readOnly: true } },
         { name: 'supplierStatus', type: 'text', admin: { readOnly: true } },
@@ -63,7 +63,7 @@ export const Services: CollectionConfig = {
       name: 'emailSetup',
       type: 'group',
       label: 'Email setup',
-      admin: { condition: (data) => data?.product === 'email', description: 'Filled in automatically from live DNS checks.' },
+      admin: { condition: (data) => data?.product === 'email' || data?.product === 'workspace', description: 'Filled in automatically from live DNS checks.' },
       fields: [
         {
           type: 'row',

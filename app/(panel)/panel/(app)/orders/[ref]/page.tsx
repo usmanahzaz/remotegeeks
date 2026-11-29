@@ -20,7 +20,7 @@ function steps(i: OrderItem): { label: string; state: 'done' | 'now' | 'todo' | 
   const bad = i.status === 'failed' || i.status === 'refunded' || i.status === 'cancelled';
   return [
     { label: paid ? 'Payment received' : 'Waiting for payment', state: paid ? 'done' : bad ? 'bad' : 'now' },
-    { label: i.kind === 'email_new' ? 'Setting up email' : i.kind === 'domain_transfer' ? (i.status === 'waiting_customer' ? 'Waiting for the registry' : 'Transferring') : 'Registering', state: ready ? 'done' : bad ? 'bad' : paid ? 'now' : 'todo' },
+    { label: i.kind === 'email_new' ? 'Setting up email' : i.kind === 'workspace_new' ? 'Setting up Google Workspace' : i.kind.endsWith('_renew') ? 'Renewing' : i.kind === 'domain_transfer' ? (i.status === 'waiting_customer' ? 'Waiting for the registry' : 'Transferring') : 'Registering', state: ready ? 'done' : bad ? 'bad' : paid ? 'now' : 'todo' },
     { label: 'Ready', state: ready ? 'done' : 'todo' },
   ];
 }
@@ -61,9 +61,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {items.map((i) => (
             <div key={i.id} className={s.item}>
               <div className={s.itemHead}>
-                <strong>{i.kind === 'email_new' ? `Premium Email · ${i.label} · ${i.quantity} mailbox${(i.quantity ?? 1) > 1 ? 'es' : ''}` : i.label}</strong>
+                <strong>{i.kind === 'email_new' ? `Premium Email · ${i.label} · ${i.quantity} mailbox${(i.quantity ?? 1) > 1 ? 'es' : ''}` : i.kind === 'workspace_new' ? `Google Workspace · ${i.label} · ${i.quantity} user${(i.quantity ?? 1) > 1 ? 's' : ''}` : i.label}</strong>
                 {i.status === 'completed'
-                  ? <Link href={i.kind === 'email_new' ? `/panel/email/${i.label}` : `/panel/domains/${i.label}`} className="btn btn--light btn--sm">{i.kind === 'email_new' ? 'Set up mailboxes' : 'Manage domain'}</Link>
+                  ? <Link href={i.kind.startsWith('workspace') ? `/panel/workspace/${i.label}` : i.kind.startsWith('email') ? `/panel/email/${i.label}` : `/panel/domains/${i.label}`} className="btn btn--light btn--sm">{i.kind.startsWith('workspace') ? 'Set up Google Workspace' : i.kind.startsWith('email') ? 'Set up mailboxes' : 'Manage domain'}</Link>
                   : <StatusPill status={i.status} />}
               </div>
               <div className={s.steps}>
@@ -80,7 +80,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </Section>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {order.paidAt && <Link href={`/panel/orders/${order.reference}/receipt`} className="btn btn--light btn--sm">Receipt</Link>}
-        {items.every((i) => i.kind === 'email_new')
+        {items.every((i) => i.kind.startsWith('workspace'))
+          ? <Link href="/panel/workspace" className="btn btn--light btn--sm">Back to Google Workspace</Link>
+          : items.every((i) => i.kind.startsWith('email'))
           ? <Link href="/panel/email" className="btn btn--light btn--sm">Back to Premium Email</Link>
           : <Link href="/panel/domains" className="btn btn--light btn--sm">Back to domains</Link>}
       </div>

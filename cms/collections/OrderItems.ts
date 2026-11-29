@@ -22,6 +22,8 @@ export const ITEM_KINDS = [
   { label: 'Renew domain', value: 'domain_renew' },
   { label: 'New Premium Email', value: 'email_new' },
   { label: 'Renew Premium Email', value: 'email_renew' },
+  { label: 'New Google Workspace', value: 'workspace_new' },
+  { label: 'Renew Google Workspace', value: 'workspace_renew' },
 ] as const;
 
 /**
@@ -72,6 +74,8 @@ export const OrderItems: CollectionConfig = {
       { name: 'years', type: 'number', min: 1, max: 10, defaultValue: 1 },
       { name: 'quantity', type: 'number', min: 1, defaultValue: 1, admin: { description: 'Mailboxes, for email' } },
       { name: 'amount', type: 'number', required: true, min: 0, admin: { step: 0.01, description: 'What the customer paid for this item (USD)' } },
+      { name: 'cost', type: 'number', min: 0, label: 'Wholesale cost', admin: { step: 0.01, description: 'What the supplier charges us for this item (USD), recorded when it is provisioned. Editable.' } },
+      { name: 'paymentFee', type: 'number', min: 0, admin: { step: 0.01, description: 'This item’s share of the card processing fee (USD), recorded from Stripe' } },
     ] },
     { type: 'row', fields: [
       { name: 'status', type: 'select', required: true, defaultValue: 'awaiting_payment', index: true, options: ITEM_STATUSES.map((s) => ({ ...s })) },

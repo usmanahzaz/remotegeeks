@@ -68,6 +68,8 @@ export interface Registrar {
   deleteDns(domain: string, record: DnsRecord): Promise<void>;
   /** Titan plans with their cost per mailbox. */
   getEmailPlanCosts(): Promise<EmailPlanCost[]>;
+  /** Google Workspace plans and wholesale costs (per user per month). */
+  getWorkspacePlanCosts?(): Promise<EmailPlanCost[]>;
 }
 
 /**
