@@ -3,10 +3,8 @@ import { Fragment } from 'react';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { ButtonLink, CtaBanner, FeatureGrid, SectionHead } from '@/components/ui';
-import { BillingPlans } from '@/components/hosting/BillingPlans';
 import { FaqSection } from '@/components/hosting/sections';
-import { WorkspaceCalculator } from '@/components/workspace/Calculator';
-import type { Plan } from '@/components/interactive';
+import { PricingTable } from '@/components/workspace/PricingTable';
 import { getWorkspacePlanPrices } from '@/lib/pricing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
 import { GW_COMPARISON, GW_TIERS, GW_TIER_INFO, type GwTier } from '@/lib/workspace/plans';
@@ -51,20 +49,6 @@ const FAQ = [
 
 export default async function GoogleWorkspacePage() {
   const plans = await getWorkspacePlanPrices();
-  const hasYearly = plans.some((p) => p.yearly != null);
-  const toPlan = (p: (typeof plans)[number], interval: 'month' | 'year'): Plan => {
-    const yearly = interval === 'year' && p.yearly != null;
-    return {
-      name: p.name,
-      blurb: p.blurb ?? '',
-      price: formatUsd(yearly ? Math.round((p.yearly! / 12) * 100) / 100 : p.monthly),
-      unit: yearly ? '/user/mo, billed yearly' : '/user/month',
-      cta: 'Get started',
-      href: `/panel/workspace/new?plan=${p.slug}${yearly ? '&interval=year' : ''}`,
-      featured: p.featured || p.tier === 'gw_standard',
-      features: p.features,
-    };
-  };
   const onSale = GW_TIERS.filter((t) => plans.some((p) => p.tier === t));
   const cols = onSale.length ? onSale : (['gw_starter', 'gw_standard', 'gw_plus'] as GwTier[]);
   const from = plans.length ? Math.min(...plans.map((p) => (p.yearly != null ? p.yearly / 12 : p.monthly))) : null;
@@ -92,7 +76,7 @@ export default async function GoogleWorkspacePage() {
             </ul>
             <div className={`enter ${s.heroCtas}`} style={{ ['--delay' as string]: '240ms' }}>
               <ButtonLink href="#plans" arrow>{from != null ? `See plans from ${formatUsd(from)}` : 'See plans'}</ButtonLink>
-              <ButtonLink href="#calculator" variant="light">Price calculator</ButtonLink>
+              <ButtonLink href="#compare" variant="light">Compare plans</ButtonLink>
             </div>
           </div>
           <div className={`enter ${s.heroVisual}`} style={{ ['--delay' as string]: '300ms' }}>
@@ -173,30 +157,15 @@ export default async function GoogleWorkspacePage() {
       {/* ---------- Plans ---------- */}
       <section id="plans" className="section">
         <div className={`wrap ${s.stackCenter}`}>
-          <SectionHead center eyebrow="Plans" title="Pick the plan that fits." lead="Priced per user. Start small and add people as your team grows." />
+          <SectionHead center eyebrow="Plans and pricing" title="Choose your Google Workspace plan." lead="Priced per user. Set how many people need an account to see your total." />
           {plans.length ? (
-            <BillingPlans
-              plansByInterval={{ year: plans.map((p) => toPlan(p, 'year')), month: plans.map((p) => toPlan(p, 'month')) }}
-              billing={hasYearly ? [{ value: 'month', label: 'Monthly', unit: '/user/month' }, { value: 'year', label: 'Yearly', unit: '/user/mo, billed yearly' }] : [{ value: 'month', label: 'Monthly', unit: '/user/month' }]}
-              defaultValue={hasYearly ? 'year' : 'month'}
-              label="Billing period"
-            />
+            <Reveal style={{ width: '100%' }}><PricingTable plans={plans.map((p) => ({ slug: p.slug, name: p.name, tier: p.tier, monthly: p.monthly, yearly: p.yearly, minUsers: p.minMailboxes, featured: p.featured || p.tier === 'gw_standard' }))} /></Reveal>
           ) : (
             <div className={`card ${x.soon}`}>Google Workspace plans open shortly. <a href="/contact" className="link-inline">Talk to us</a> to get started now.</div>
           )}
-          <p className="muted" style={{ fontSize: 14 }}>Need Enterprise or more than 300 users? <a href="/contact" className="link-inline">Contact us</a>.</p>
+          <p className="muted" style={{ fontSize: 14 }}>More than 300 users or need help choosing? <a href="/contact" className="link-inline">Contact us</a>.</p>
         </div>
       </section>
-
-      {/* ---------- Calculator ---------- */}
-      {plans.length > 0 && (
-        <section id="calculator" className="section section--tint">
-          <div className={`wrap ${s.stackGap}`}>
-            <SectionHead eyebrow="Price calculator" title={<>See your price <span className="serif-accent">before you buy.</span></>} lead="Choose a plan and how many people need an account." />
-            <Reveal><WorkspaceCalculator plans={plans.map((p) => ({ slug: p.slug, name: p.name, monthly: p.monthly, yearly: p.yearly, minUsers: p.minMailboxes, featured: p.featured || p.tier === 'gw_standard' }))} /></Reveal>
-          </div>
-        </section>
-      )}
 
       {/* ---------- Comparison ---------- */}
       <section id="compare" className="section">

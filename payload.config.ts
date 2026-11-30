@@ -72,7 +72,7 @@ export default buildConfig({
     user: Users.slug,
     meta: { titleSuffix: ' — RemoteGeeks', icons: [{ rel: 'icon', type: 'image/png', url: '/images/mark-dark.png' }] },
     importMap: { baseDir: dirname },
-    components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'] },
+    components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'], afterNavLinks: ['@/components/admin/PlanLinks#PlanLinks'] },
   },
   collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
   globals: [PricingSettings, SupplierSettings, ...pageGlobals],

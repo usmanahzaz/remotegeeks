@@ -90,3 +90,52 @@ export const GW_COMPARISON: { group: string; rows: { label: string; values: [Cel
     ],
   },
 ];
+
+/** Per-plan feature list for the pricing table, Google-style ("All of Starter and: …"). Icon keys map to official Google icons. */
+export type GwIcon = 'storage' | 'gmail' | 'gemini' | 'meet' | 'docs' | 'calendar' | 'admin' | 'chat' | 'check';
+export const GW_PLAN_FEATURES: Record<GwTier, { intro: string; items: { icon: GwIcon; title: string; sub?: string }[] }> = {
+  gw_starter: {
+    intro: 'Starter includes:',
+    items: [
+      { icon: 'storage', title: '30 GB', sub: 'pooled storage per person' },
+      { icon: 'gmail', title: 'Secure custom business email', sub: 'you@your-company.com' },
+      { icon: 'gemini', title: 'Gemini AI assistant in Gmail' },
+      { icon: 'gemini', title: 'Chat with AI in the Gemini app', sub: 'your company data isn’t used to train models' },
+      { icon: 'meet', title: 'Video meetings, 100 participants' },
+      { icon: 'docs', title: 'Docs, Sheets, Slides and Forms' },
+    ],
+  },
+  gw_standard: {
+    intro: 'All of Starter and:',
+    items: [
+      { icon: 'storage', title: '2 TB', sub: 'pooled storage per person' },
+      { icon: 'gmail', title: 'Secure custom business email', sub: '+ custom layouts and mail merge' },
+      { icon: 'gemini', title: 'Gemini in Gmail, Docs, Meet and more' },
+      { icon: 'docs', title: 'NotebookLM research partner', sub: 'with expanded access' },
+      { icon: 'meet', title: 'Meeting recording and noise cancellation', sub: '150 participants' },
+      { icon: 'calendar', title: 'Appointment booking pages' },
+    ],
+  },
+  gw_plus: {
+    intro: 'All of Standard and:',
+    items: [
+      { icon: 'storage', title: '5 TB', sub: 'pooled storage per person' },
+      { icon: 'gmail', title: 'Secure custom business email', sub: '+ eDiscovery and retention' },
+      { icon: 'meet', title: 'Attendance tracking', sub: '500 participants' },
+      { icon: 'admin', title: 'Vault to retain, archive and search data' },
+      { icon: 'admin', title: 'Advanced endpoint management' },
+      { icon: 'check', title: 'Secure LDAP' },
+    ],
+  },
+  gw_enterprise: {
+    intro: 'All of Plus and:',
+    items: [
+      { icon: 'storage', title: '5 TB', sub: 'or upgrade for more' },
+      { icon: 'gmail', title: 'Secure custom business email', sub: '+ S/MIME encryption' },
+      { icon: 'meet', title: 'In-domain live streaming', sub: '1,000 participants' },
+      { icon: 'admin', title: 'Data loss prevention (DLP)' },
+      { icon: 'check', title: 'Context-aware access' },
+      { icon: 'check', title: 'Enterprise data regions' },
+    ],
+  },
+};

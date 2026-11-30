@@ -461,7 +461,7 @@ export interface Plan {
   createdAt: string;
 }
 /**
- * Premium Email (Titan) and Google Workspace plans. Prices are in US dollars per mailbox / user. Only enabled plans are offered.
+ * Titan Email and Google Workspace plans (use “Titan Email plans” / “Google Workspace plans” in the sidebar to see one product). Prices are in US dollars per mailbox / user per month or year. Typing a price switches it to Manual; tick “Keep my wholesale cost” to stop the sync changing costs.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-plans".

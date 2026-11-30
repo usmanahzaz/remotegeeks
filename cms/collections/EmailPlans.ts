@@ -11,12 +11,12 @@ export const EMAIL_KINDS: PriceKind[] = [
 /** Email plans resold from ResellerClub, priced per mailbox/user: Titan Premium Email and Google Workspace ("family"). */
 export const EmailPlans: CollectionConfig = {
   slug: 'email-plans',
-  labels: { singular: 'Email plan', plural: 'Email plans' },
+  labels: { singular: 'Email / Workspace plan', plural: 'Email & Workspace plans' },
   admin: {
     group: 'Pricing',
     useAsTitle: 'name',
     defaultColumns: ['name', 'family', 'enabled', 'costMonthly', 'priceMonthly', 'marginMonthly', 'priceYearly', 'marginYearly', 'priceMode'],
-    description: 'Premium Email (Titan) and Google Workspace plans. Prices are in US dollars per mailbox / user. Only enabled plans are offered.',
+    description: 'Titan Email and Google Workspace plans (use “Titan Email plans” / “Google Workspace plans” in the sidebar to see one product). Prices are in US dollars per mailbox / user per month or year. Typing a price switches it to Manual; tick “Keep my wholesale cost” to stop the sync changing costs.',
   },
   defaultSort: 'sortOrder',
   access: { read: staff('admin', 'billing', 'support'), create: staff('admin', 'billing'), update: staff('admin', 'billing'), delete: staff('admin') },

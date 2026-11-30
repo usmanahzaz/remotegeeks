@@ -144,7 +144,7 @@ async function syncPlanFamily(payload: Payload, family: 'titan' | 'google', offe
         const slug = `workspace-${(tier ? GW_TIER_INFO[tier].name : p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${p.planId}`.slice(0, 60);
         await payload.create({
           collection: 'email-plans',
-          data: { family, name: tier ? GW_TIER_INFO[tier].name : p.name, slug, tier, storageGb: tier ? GW_TIER_INFO[tier].storageGb : undefined, sortOrder: tier ? (GW_TIERS.indexOf(tier) + 1) * 10 : 100, featured: tier === 'gw_standard', enabled: autoEnable && p.monthly != null, priceMode: 'auto', ...data },
+          data: { family, name: p.name, slug, tier, storageGb: tier ? GW_TIER_INFO[tier].storageGb : undefined, sortOrder: tier ? (GW_TIERS.indexOf(tier) + 1) * 10 : 100, featured: tier === 'gw_standard', enabled: autoEnable && p.monthly != null, priceMode: 'auto', ...data },
           overrideAccess: true, depth: 0, draft: false, context: { priceSource: 'supplier', skipAudit: true },
         });
         added++;
