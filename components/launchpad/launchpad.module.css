@@ -61,6 +61,9 @@
 .stackLogos > span { display: inline-flex; opacity: 0.85; transition: opacity var(--dur), transform var(--dur) var(--ease-out); }
 .stackLogos > span:hover { opacity: 1; transform: translateY(-2px); }
 
+/* Pricing: launching-soon note */
+.soon { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-size: 14.5px; }
+
 /* ---------- Screenshots ---------- */
 .shotMain { width: 100%; }
 .shot { display: block; margin: 0; border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 30px 80px -40px rgba(20, 16, 10, 0.35); }

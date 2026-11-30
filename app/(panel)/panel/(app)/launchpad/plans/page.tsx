@@ -1,5 +1,6 @@
 import { Icon } from '@/components/Icon';
 import { PageHead } from '@/components/panel/ui';
+import { launchpadSalesOpen } from '@/lib/launchpad/visibility';
 import { PlanPicker, type PlanCard } from '@/components/launchpad/PlanPicker';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { isStripeConfigured } from '@/lib/billing/stripe';
@@ -53,7 +54,7 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Plans" lead={current ? `You’re on ${ent.plan}. Upgrades apply straight away; downgrades at the end of your billing period.` : ent.source === 'trial' ? 'You’re on the free trial allowance. Pick a plan for more apps, resources and custom domains.' : 'Pick a plan to start deploying.'} />
+      <PageHead title="Plans" lead={!launchpadSalesOpen() && !current ? 'Launchpad plans open soon. Here’s what each one includes.' : current ? `You’re on ${ent.plan}. Upgrades apply straight away; downgrades at the end of your billing period.` : ent.source === 'trial' ? 'You’re on the free trial allowance. Pick a plan for more apps, resources and custom domains.' : 'Pick a plan to start deploying.'} />
       {welcome && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />Thanks, your Launchpad plan is active. Your new allowance applies to all your apps now.</div>}
       {cancelled && <div className={`${p.notice} ${p.noticeInfo}`}>Checkout was cancelled. Nothing was charged.</div>}
       {over.toRemove.length > 0 && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />You’re using more than your plan includes: remove {over.toRemove.join(', ')}, or upgrade. Nothing has been deleted; you just can’t add more until you’re within the plan.</div>}
@@ -62,7 +63,8 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
           plans={cards}
           current={current}
           canPay={role === 'owner' || role === 'billing'}
-          billingOn={isStripeConfigured()}
+          billingOn={isStripeConfigured() && launchpadSalesOpen()}
+          comingSoon={!launchpadSalesOpen()}
           cancelAt={service?.cancelAtPeriodEnd && service.currentPeriodEnd ? new Date(service.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null}
           pendingPlan={pendingSlug}
         />

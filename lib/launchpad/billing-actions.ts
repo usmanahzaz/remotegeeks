@@ -1,5 +1,6 @@
 'use server';
 
+import { launchpadSalesOpen } from './visibility';
 import { revalidatePath } from 'next/cache';
 import type Stripe from 'stripe';
 import type { Plan } from '@/cms/payload-types';
@@ -39,6 +40,8 @@ const fail = (err: unknown): { ok: false; error: string } => {
   return { ok: false, error: msg && !/stripe|api|request/i.test(msg) ? msg : 'We couldn’t change the plan. Please try again in a moment.' };
 };
 
+const SALES_CLOSED = 'Launchpad plans open soon. We’ll email you as soon as you can subscribe.';
+
 async function planBySlug(slug: string) {
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'plans', where: { and: [{ slug: { equals: slug } }, { product: { equals: 'launchpad' } }, { active: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true });
@@ -48,6 +51,7 @@ async function planBySlug(slug: string) {
 
 export async function startLaunchpadCheckout(slug: string, interval: 'month' | 'year'): Promise<Result<{ url: string }>> {
   try {
+    if (!launchpadSalesOpen()) return { ok: false, error: SALES_CLOSED };
     const c = await ctx();
     if (!(await allowed('order', `lpcheckout:${c.organisation.id}`))) return { ok: false, error: TOO_MANY };
     const plan = await planBySlug(slug);
@@ -91,6 +95,7 @@ async function releaseSchedule(stripe: Stripe, sub: Stripe.Subscription) {
 
 export async function changeLaunchpadPlan(slug: string, interval: 'month' | 'year'): Promise<Result<{ when: 'now' | 'period_end' }>> {
   try {
+    if (!launchpadSalesOpen()) return { ok: false, error: SALES_CLOSED };
     const c = await ctx();
     if (!(await allowed('order', `lpchange:${c.organisation.id}`))) return { ok: false, error: TOO_MANY };
     const payload = await getPayloadClient();

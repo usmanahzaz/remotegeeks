@@ -14,11 +14,13 @@ export type PlanCard = {
 
 const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 
-export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendingPlan }: {
+export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendingPlan, comingSoon = false }: {
   plans: PlanCard[];
   current: { slug: string; interval: 'month' | 'year'; perMonth: number } | null;
   canPay: boolean;
   billingOn: boolean;
+  /** Plans can't be bought yet (live site before real servers are connected). */
+  comingSoon?: boolean;
   cancelAt: string | null;
   pendingPlan: string | null;
 }) {
@@ -51,7 +53,8 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
     <div className={s.panelBody} style={{ padding: 0, gap: 16 }}>
       {error && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />{error}</div>}
       {notice && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />{notice}</div>}
-      {!billingOn && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="briefcase" size={16} />Online payment for Launchpad isn’t switched on yet. Plans are shown so you can compare them.</div>}
+      {comingSoon && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="rocket" size={16} />Launchpad plans open soon. Compare them here; we’ll email you as soon as you can subscribe and start deploying.</div>}
+      {!billingOn && !comingSoon && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="briefcase" size={16} />Online payment for Launchpad isn’t switched on yet. Plans are shown so you can compare them.</div>}
       {hasYearly && (
         <div className={s.seg} role="group" aria-label="Billing period" style={{ alignSelf: 'flex-start' }}>
           <button type="button" aria-pressed={interval === 'month'} onClick={() => setInterval('month')}>Monthly</button>

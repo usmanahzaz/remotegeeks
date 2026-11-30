@@ -8,6 +8,14 @@ import { providerName } from './provider';
  * Automatic: hidden on the live site while deployments are simulated, shown everywhere else (staging, local).
  * Railway sets RAILWAY_ENVIRONMENT_NAME ("live" / "staging") on every service.
  */
+const isLiveSite = () => (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() === 'live';
+
+/**
+ * Whether customers can buy a Launchpad plan. On the live site only once real servers are connected
+ * (DEPLOYMENT_PROVIDER=coolify), so nobody pays for simulated hosting. Staging and local can always test checkout.
+ */
+export const launchpadSalesOpen = () => !(isLiveSite() && providerName() === 'mock');
+
 export const launchpadVisible = cache(async (): Promise<boolean> => {
   let mode = 'auto';
   try {
@@ -17,6 +25,5 @@ export const launchpadVisible = cache(async (): Promise<boolean> => {
   } catch { /* settings unreadable: fall back to automatic */ }
   if (mode === 'everyone') return true;
   if (mode === 'hidden') return false;
-  const isLive = (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() === 'live';
-  return !(isLive && providerName() === 'mock');
+  return !(isLiveSite() && providerName() === 'mock');
 });

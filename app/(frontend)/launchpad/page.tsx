@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getContent } from '@/lib/cms/get-content';
 import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { getInfraProviders } from '@/lib/launchpad/infra';
+import { launchpadSalesOpen } from '@/lib/launchpad/visibility';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { SectionHead, ButtonLink, CtaBanner, FeatureGrid } from '@/components/ui';
@@ -35,6 +36,7 @@ const SHOTS = [
 
 export default async function LaunchpadPage() {
   const [content, plans, providers] = await Promise.all([getContent('launchpad'), plansFor('launchpad'), getInfraProviders()]);
+  const salesOpen = launchpadSalesOpen();
   const { hero, deploy, ways, how, frameworks, assistant, infrastructure, features, pricing, faq, cta } = content;
 
   return (
@@ -236,7 +238,10 @@ export default async function LaunchpadPage() {
         <div className={`wrap ${s.stackCenter}`}>
           <SectionHead center eyebrow={pricing.eyebrow} title={pricing.title} lead={pricing.lead} />
           {plans.length > 0 ? (
-            <Reveal style={{ width: '100%' }}><PlanGrid plans={plans.map((p) => ({ ...toDisplay(p, 'month', { month: pricing.unit }), href: pricing.emptyCta.href }))} /></Reveal>
+            <>
+              {!salesOpen && <p className={s.soon}><Icon name="rocket" size={16} stroke="var(--accent)" />Launching soon. Create your account now and we’ll email you the moment you can deploy.</p>}
+              <Reveal style={{ width: '100%' }}><PlanGrid plans={plans.map((p) => ({ ...toDisplay(p, 'month', { month: pricing.unit }), href: pricing.emptyCta.href, ...(!salesOpen && { cta: 'Get early access' }) }))} /></Reveal>
+            </>
           ) : (
             <Reveal className={`card card--pad ${s.pricingEmpty}`}>
               <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="rocket" stroke="var(--accent)" /></span>
