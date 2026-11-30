@@ -6,6 +6,8 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Notice } from '@/components/panel/forms';
 import { EmptyState, PageHead, PRODUCT_ICON, PRODUCT_LABEL, Section, formatDate, relativeDays } from '@/components/panel/ui';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { launchpadVisible } from '@/lib/launchpad/visibility';
+import { LpStatus } from '@/components/launchpad/bits';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Overview' };
@@ -51,6 +53,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   const { docs: tickets } = await payload.find({ collection: 'tickets', where: { organisation: { equals: organisation.id }, status: { not_equals: 'closed' } }, limit: 50, depth: 0, overrideAccess: true });
   for (const tk of tickets.filter((x) => x.status === 'waiting_customer')) attention.push({ tone: 'warn', icon: 'headset', title: `We replied to “${tk.subject}”`, text: `Ticket ${tk.reference} is waiting for your answer.`, href: `/panel/support/${tk.reference}` });
+  // Launchpad summary (only where customers can see Launchpad)
+  const showLaunchpad = await launchpadVisible();
+  const lpApps = showLaunchpad ? (await payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, sort: '-updatedAt', limit: 50, depth: 0, user: customer, overrideAccess: false })).docs : [];
+  const lpLive = lpApps.filter((a) => a.status === 'live').length;
+  const lpFailed = lpApps.filter((a) => a.status === 'failed').length;
+
   const tiles = [
     { label: 'Domains', value: domains.length, sub: domains.length ? `${domains.filter((d) => d.status === 'active').length} active` : 'Search for your name', href: '/panel/domains', icon: 'globe' as IconName },
     { label: 'Premium Email', value: email.length, sub: email.length ? 'Plans on your domains' : 'Email on your own domain', href: '/panel/email', icon: 'mail' as IconName },
@@ -103,6 +111,29 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           </Link>
         ))}
       </div>
+
+      {showLaunchpad && (
+        <Section title="Launchpad" more={{ href: '/panel/launchpad', label: lpApps.length ? 'All apps' : 'Open Launchpad' }} delay={150}>
+          {lpApps.length === 0 ? (
+            <EmptyState icon="rocket" title="Host your apps with Launchpad" text="Deploy from GitHub, your AI coding tool or a prompt, and get a live HTTPS address in about a minute.">
+              <Link href="/panel/launchpad/new" className="btn btn--light btn--sm">Deploy an app</Link>
+            </EmptyState>
+          ) : (
+            <div className={s.rows}>
+              <div className={s.row} style={{ background: 'var(--bg)' }}>
+                <span className={s.rowMain}><span className={s.rowTitle}>{lpApps.length} app{lpApps.length === 1 ? '' : 's'} · {lpLive} live{lpFailed ? ` · ${lpFailed} failed` : ''}</span><span className={s.rowSub}>Usage and limits are on the Launchpad page.</span></span>
+              </div>
+              {lpApps.slice(0, 4).map((a) => (
+                <Link key={a.id} href={`/panel/launchpad/apps/${a.ref}`} className={s.row}>
+                  <span className="icon-tile icon-tile--accent"><Icon name="rocket" stroke="var(--accent)" /></span>
+                  <span className={s.rowMain}><span className={s.rowTitle}>{a.name}</span><span className={s.rowSub}>{a.network?.defaultHost}</span></span>
+                  <LpStatus status={a.status} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
 
       <div className={s.grid2}>
         <Section title="Upcoming renewals" more={services.length ? { href: '/panel/services', label: 'All services' } : undefined} delay={180}>

@@ -1232,6 +1232,10 @@ export interface LaunchpadApp {
   serverRef?: string | null;
   currentDeployment?: (number | null) | LaunchpadDeployment;
   lastDeployedAt?: string | null;
+  /**
+   * Last change to build, run or network settings (shows “Redeploy to apply”)
+   */
+  settingsChangedAt?: string | null;
   suspendedReason?: string | null;
   createdBy?: (number | null) | Customer;
   updatedAt: string;
@@ -2161,6 +2165,7 @@ export interface LaunchpadAppsSelect<T extends boolean = true> {
   serverRef?: T;
   currentDeployment?: T;
   lastDeployedAt?: T;
+  settingsChangedAt?: T;
   suspendedReason?: T;
   createdBy?: T;
   updatedAt?: T;
@@ -2450,6 +2455,10 @@ export interface SupplierSetting {
  */
 export interface LaunchpadSetting {
   id: number;
+  /**
+   * Automatic hides Launchpad on the live site while deployments are simulated (preview mode), and shows it everywhere else.
+   */
+  portalAccess?: ('auto' | 'everyone' | 'hidden') | null;
   /**
    * Only tick a provider while customer apps really run on it. The page shows its official logo if a file is in /public/brand/infra/ (e.g. google_cloud.svg), otherwise a text badge, plus the trademark line. Never claim a provider we do not use.
    */
@@ -4572,6 +4581,7 @@ export interface SupplierSettingsSelect<T extends boolean = true> {
  * via the `definition` "launchpad-settings_select".
  */
 export interface LaunchpadSettingsSelect<T extends boolean = true> {
+  portalAccess?: T;
   infraProviders?: T;
   updatedAt?: T;
   createdAt?: T;

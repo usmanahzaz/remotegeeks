@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
+import { notFound } from 'next/navigation';
 import { NavTabs } from '@/components/launchpad/NavTabs';
+import { launchpadVisible } from '@/lib/launchpad/visibility';
 
-export default function LaunchpadLayout({ children }: { children: ReactNode }) {
+export default async function LaunchpadLayout({ children }: { children: ReactNode }) {
+  if (!(await launchpadVisible())) notFound();
   return (
     <>
       <NavTabs
         variant="subnav"
         label="Launchpad"
         tabs={[
-          { href: '/panel/launchpad', label: 'Projects', exact: false },
+          { href: '/panel/launchpad', label: 'Projects' },
           { href: '/panel/launchpad/new', label: 'New deployment' },
         ]}
       />

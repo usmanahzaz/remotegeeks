@@ -32,7 +32,7 @@ export const launchpad = {
     branch: 'main',
     commit: 'Add checkout page',
     steps: ['Cloning repository', 'Detected Next.js 15 · npm', 'Installing dependencies', 'Building', 'Starting on port 3000', 'Issuing HTTPS certificate'],
-    url: 'acme-store.example.com',
+    url: 'acme-store-7k2.remotegeeks.online',
     status: 'Live',
   },
 
@@ -53,7 +53,7 @@ export const launchpad = {
         label: 'Deploy with AI',
         title: 'Deploy from Claude Code, Cursor or ChatGPT.',
         text: 'Connect your AI coding tool once with a personal token. Then ask it to deploy, read logs or set variables, right from your editor.',
-        lines: ['> deploy this app to Launchpad', '→ Using Launchpad tools', '✓ Live at acme-store.example.com'],
+        lines: ['> deploy this app to Launchpad', '→ Using Launchpad tools', '✓ Live at acme-store-7k2.remotegeeks.online'],
       },
       {
         icon: 'bolt' as IconName,

@@ -56,13 +56,18 @@ export function Shell({
   customer,
   organisation,
   role,
+  launchpad = true,
   children,
 }: {
   customer: { name: string; email: string };
   organisation: { name: string };
   role: string;
+  /** Show Launchpad in the menus (hidden on live while it is in preview). */
+  launchpad?: boolean;
   children: ReactNode;
 }) {
+  const nav = launchpad ? NAV : NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.href.startsWith("/panel/launchpad")) }));
+  const newMenu = launchpad ? NEW_MENU : NEW_MENU.filter((m) => !m.href.startsWith("/panel/launchpad"));
   const pathname = toPanelPath(usePathname());
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -78,7 +83,7 @@ export function Shell({
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [menu]);
 
-  const items = NAV.flatMap((g) => g.items);
+  const items = nav.flatMap((g) => g.items);
   const current = items.find((i) => (i.href === '/panel' ? pathname === '/panel' : pathname.startsWith(i.href)));
 
   return (
@@ -102,7 +107,7 @@ export function Shell({
           </span>
         </div>
         <nav className={s.nav}>
-          {NAV.map((group, gi) => (
+          {nav.map((group, gi) => (
             <div key={gi} className={s.navGroup}>
               {group.label && <span className={s.navLabel}>{group.label}</span>}
               {group.items.map((item) => (
@@ -151,7 +156,7 @@ export function Shell({
             </button>
             {menu && (
               <div className={s.newMenu} role="menu">
-                {NEW_MENU.map((m) => (
+                {newMenu.map((m) => (
                   <Link key={m.label} href={m.href} className={s.newItem} role="menuitem">
                     <span className="icon-tile icon-tile--sm"><Icon name={m.icon} size={15} /></span>
                     <span className={s.newText}><span>{m.label}</span><span>{m.text}</span></span>

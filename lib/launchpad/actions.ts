@@ -9,6 +9,9 @@ import { detectFramework, type Detection } from './detect';
 import { getGithub, githubConfigured, repoFiles, type Commit, type Repo } from './github';
 import { ProviderError } from './provider';
 import { cancelDeployment, createApp, deleteApp, setAppRunning, startDeployment, type Actor } from './service';
+import { getEntitlements } from './entitlements';
+import { addAppDomain, autoConfigure, checkAppDomain, removeAppDomain } from './domains';
+import { connectionInfo, createDatabase, deleteDatabase, linkDatabase, parseDotEnv, revealEnv, setEnv, updateSettings, type SettingsInput } from './manage';
 
 /* Server actions behind the Launchpad portal. Each one checks the customer's role and that the record belongs to their organisation. */
 
@@ -227,6 +230,168 @@ export async function removeApp(ref: string, typedName: string): Promise<Result>
     if (typedName.trim() !== app.name) return { ok: false, error: `Type ${app.name} exactly to confirm.` };
     await deleteApp(app.id, actor);
     revalidatePath('/panel/launchpad');
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+/* ---------------- Variables ---------------- */
+
+export async function revealVariable(ref: string, key: string): Promise<Result<{ value: string }>> {
+  try {
+    const { organisation, actor } = await ctx();
+    const app = await ownApp(ref, organisation.id);
+    return { ok: true, value: await revealEnv(app.id, key, actor) };
+  } catch (err) { return fail(err); }
+}
+
+export async function saveVariables(ref: string, set: { key: string; value: string; isBuildTime?: boolean }[], remove: string[]): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    if (!(await allowed('lpedit', `env:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    await setEnv(app, set.map((v) => ({ key: v.key.trim(), value: v.value, isBuildTime: !!v.isBuildTime })), remove, actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+export async function importDotEnv(ref: string, text: string): Promise<Result<{ count: number; errors: string[] }>> {
+  try {
+    if (text.length > 200_000) return { ok: false, error: 'That file is too large (200 KB maximum).' };
+    const { vars, errors } = parseDotEnv(text);
+    const usable = vars.filter((v) => v.key !== 'PORT');
+    if (!usable.length) return { ok: false, error: errors[0] ?? 'No variables found. Each line should look like NAME=value.' };
+    const r = await saveVariables(ref, usable, []);
+    return r.ok ? { ok: true, count: usable.length, errors } : r;
+  } catch (err) { return fail(err); }
+}
+
+/* ---------------- Settings ---------------- */
+
+export async function saveSettings(ref: string, input: SettingsInput): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    const app = await ownApp(ref, organisation.id);
+    if (input.branch !== undefined && input.branch !== app.source?.branch && app.source?.installation) {
+      const inst = await ownInstallation(idOf(app.source.installation), organisation.id);
+      const branches = await getGithub().listBranches(inst.installationId, app.source.repo ?? '');
+      if (!branches.includes(input.branch)) return { ok: false, error: 'That branch doesn’t exist in the repository.' };
+    }
+    await updateSettings(app, input, actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+/* ---------------- Domains ---------------- */
+
+async function ownDomainRec(app: LaunchpadApp, id: number) {
+  const payload = await getPayloadClient();
+  const rec = await payload.findByID({ collection: 'launchpad-app-domains', id, depth: 0, overrideAccess: true }).catch(() => null);
+  if (!rec || idOf(rec.app) !== app.id) throw new ProviderError('That domain isn’t on this app.');
+  return rec;
+}
+
+export async function addDomain(ref: string, hostname: string): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    if (!(await allowed('lpedit', `domain:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    const ent = await getEntitlements(organisation.id);
+    if (!ent.customDomains) return { ok: false, error: 'Custom domains are included on paid plans.' };
+    await addAppDomain(app, hostname, actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}/domains`);
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+export async function checkDomainNow(ref: string, id: number): Promise<Result> {
+  try {
+    const { organisation } = await ctx(false);
+    if (!(await allowed('dnsscan', `lpdns:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    await checkAppDomain(await ownDomainRec(app, id), app);
+    revalidatePath(`/panel/launchpad/apps/${ref}/domains`);
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+export async function configureDomainDns(ref: string, id: number): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    if (!(await allowed('dnsfix', `lpdnsfix:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    const rec = await ownDomainRec(app, id);
+    await autoConfigure(rec, app, actor);
+    await checkAppDomain(rec, app);
+    revalidatePath(`/panel/launchpad/apps/${ref}/domains`);
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+export async function deleteDomain(ref: string, id: number): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    const app = await ownApp(ref, organisation.id);
+    await removeAppDomain(await ownDomainRec(app, id), app, actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}/domains`);
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+/* ---------------- Databases ---------------- */
+
+async function ownDb(organisationId: number, id: number) {
+  const payload = await getPayloadClient();
+  const db = await payload.findByID({ collection: 'launchpad-databases', id, depth: 0, overrideAccess: true }).catch(() => null);
+  if (!db || idOf(db.organisation) !== organisationId) throw new ProviderError('That database doesn’t exist, or belongs to another account.');
+  return db;
+}
+
+export async function addDatabase(ref: string, engine: 'postgresql' | 'mysql' | 'redis', name: string, connect: boolean): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    if (!(await allowed('order', `lpdb:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    const db = await createDatabase(idOf(app.project), engine, name, actor);
+    if (connect) {
+      const payload = await getPayloadClient();
+      await linkDatabase(await payload.findByID({ collection: 'launchpad-databases', id: db.id, depth: 0, overrideAccess: true }), app, true, actor);
+    }
+    revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+export async function setDatabaseLink(ref: string, dbId: number, link: boolean): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    const app = await ownApp(ref, organisation.id);
+    await linkDatabase(await ownDb(organisation.id, dbId), app, link, actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+export async function revealDatabase(dbId: number): Promise<Result<{ url: string; internalUrl: string; host: string; port: number; user?: string; password: string; database?: string }>> {
+  try {
+    const { organisation, actor } = await ctx();
+    const db = await ownDb(organisation.id, dbId);
+    const conn = await connectionInfo(db);
+    if (!conn) return { ok: false, error: 'The database isn’t ready yet.' };
+    const payload = await getPayloadClient();
+    await audit(payload, { action: 'launchpad.database_revealed', actorType: 'customer', actorId: String(actor.customerId), entity: 'launchpad-databases', entityId: String(db.id) });
+    return { ok: true, url: conn.url, internalUrl: conn.internalUrl, host: conn.host, port: conn.port, user: conn.user, password: conn.password, database: conn.database };
+  } catch (err) { return fail(err); }
+}
+
+export async function removeDatabase(dbId: number, typedName: string): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    const db = await ownDb(organisation.id, dbId);
+    if (typedName.trim() !== db.name) return { ok: false, error: `Type ${db.name} exactly to confirm.` };
+    await deleteDatabase(db, actor);
+    revalidatePath('/panel/launchpad', 'layout');
     return { ok: true };
   } catch (err) { return fail(err); }
 }

@@ -22,6 +22,7 @@ export const LIMITS = {
   ticket: { max: 30, windowMs: 10 * 60_000 },
   dnsscan: { max: 12, windowMs: 10 * 60_000 },
   dnsfix: { max: 6, windowMs: 10 * 60_000 },
+  lpedit: { max: 60, windowMs: 10 * 60_000 },
 } as const;
 
 export async function clientIp() {

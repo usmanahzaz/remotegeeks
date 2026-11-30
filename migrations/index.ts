@@ -17,6 +17,7 @@ import * as migration_20261129_232922_pricing_cost_lock from './20261129_232922_
 import * as migration_20261130_002034_plan_intro_offer from './20261130_002034_plan_intro_offer';
 import * as migration_20261130_145330_launchpad_page from './20261130_145330_launchpad_page';
 import * as migration_20261130_150947_launchpad_core from './20261130_150947_launchpad_core';
+import * as migration_20261130_152952_launchpad_settings_fields from './20261130_152952_launchpad_settings_fields';
 
 export const migrations = [
   {
@@ -112,6 +113,11 @@ export const migrations = [
   {
     up: migration_20261130_150947_launchpad_core.up,
     down: migration_20261130_150947_launchpad_core.down,
-    name: '20261130_150947_launchpad_core'
+    name: '20261130_150947_launchpad_core',
+  },
+  {
+    up: migration_20261130_152952_launchpad_settings_fields.up,
+    down: migration_20261130_152952_launchpad_settings_fields.down,
+    name: '20261130_152952_launchpad_settings_fields'
   },
 ];

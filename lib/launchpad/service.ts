@@ -13,7 +13,7 @@ import { getEntitlements } from './entitlements';
  * database records the result. Callers (server actions, API, AI tools) check permissions first.
  */
 
-export const appDomain = () => (process.env.LAUNCHPAD_APP_DOMAIN || 'launchpad.example.com').toLowerCase();
+export const appDomain = () => (process.env.LAUNCHPAD_APP_DOMAIN || 'remotegeeks.online').toLowerCase();
 const TERMINAL: DeployStatus[] = ['live', 'failed', 'cancelled'];
 export const isTerminal = (s: string) => TERMINAL.includes(s as DeployStatus) || s === 'superseded';
 

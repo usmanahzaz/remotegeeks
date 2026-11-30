@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import s from './portal.module.css';
@@ -16,8 +17,11 @@ export function NavTabs({ tabs, variant = 'tabs', label }: { tabs: NavTab[]; var
   const active = tabs
     .filter((t) => (t.exact ? path === t.href : path === t.href || path.startsWith(`${t.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0];
+  const nav = useRef<HTMLElement>(null);
+  // Keep the current tab visible when the strip scrolls sideways (phones, many tabs)
+  useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [active?.href]);
   return (
-    <nav className={variant === 'subnav' ? s.subnav : s.tabs} aria-label={label}>
+    <nav ref={nav} className={variant === 'subnav' ? s.subnav : s.tabs} aria-label={label}>
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={active?.href === t.href ? 'page' : undefined}>
           {t.label}{t.soon && <span className={s.soonTag}>soon</span>}

@@ -101,7 +101,7 @@ export class MockProvider implements DeploymentProvider {
       finishedAt = status === 'failed' ? iso(T.healthFail) : null;
       if (status === 'failed') {
         error = outcome.kind === 'port'
-          ? { summary: 'Your app started, but it didn’t answer on the expected port, so the health check failed.', hint: `The logs show it listening on port ${outcome.listensOn}. Set the port to ${outcome.listensOn} (Settings → Networking) and redeploy.` }
+          ? { summary: 'Your app started, but it didn’t answer on the expected port, so the health check failed.', hint: `The logs show it listening on port ${outcome.listensOn}. Set the port to  in the Networking tab and redeploy.` }
           : { summary: `Your app crashed on start because ${outcome.key} is not set.`, hint: `Add ${outcome.key} in Variables, then redeploy.` };
       }
     }
@@ -218,7 +218,7 @@ export class MockProvider implements DeploymentProvider {
   async getDomainStatus(): Promise<DomainStatus> { return { ssl: 'active' }; }
   async setResourceLimits() {}
 
-  async createDatabase() { return { ref: `mockdb-${rand()}` }; }
+  async createDatabase(_projectRef: string, opts: { engine: string }) { return { ref: `mockdb-${opts.engine}-${rand()}` }; }
   async deleteDatabase() {}
   async getDatabaseConnectionInfo(ref: string): Promise<DatabaseConnection> {
     const secret = crypto.createHmac('sha256', process.env.PAYLOAD_SECRET || 'mock').update(ref).digest('base64url').slice(0, 24);

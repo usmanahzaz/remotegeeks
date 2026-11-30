@@ -47,7 +47,13 @@ export default async function AppLayout({ children, params }: { children: ReactN
           { href: base, label: 'Overview', exact: true },
           { href: `${base}/deployments`, label: 'Deployments' },
           { href: `${base}/logs`, label: 'Logs' },
+          { href: `${base}/metrics`, label: 'Metrics' },
+          { href: `${base}/variables`, label: 'Variables' },
+          { href: `${base}/domains`, label: 'Domains' },
+          { href: `${base}/databases`, label: 'Databases' },
+          { href: `${base}/networking`, label: 'Networking' },
           { href: `${base}/settings`, label: 'Settings' },
+          { href: `${base}/usage`, label: 'Usage' },
         ]}
       />
       {children}

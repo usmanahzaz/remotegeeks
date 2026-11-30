@@ -6,11 +6,13 @@ import { LiveBuildLog } from '@/components/launchpad/AppControls';
 import { getPayloadClient } from '@/lib/panel/session';
 import { loadApp } from '@/lib/launchpad/load';
 import { syncDeployment } from '@/lib/launchpad/service';
+import { needsRedeploy } from '@/lib/launchpad/manage';
+import { RedeployBanner } from '@/components/launchpad/DomainsPanel';
 import s from '@/components/launchpad/portal.module.css';
 
 export default async function AppOverview({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
-  const { app, customer } = await loadApp(ref);
+  const { app, customer, canManage } = await loadApp(ref);
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, user: customer, overrideAccess: false });
   const latest = docs[0] ? await syncDeployment(docs[0]) : null;
@@ -19,6 +21,7 @@ export default async function AppOverview({ params }: { params: Promise<{ ref: s
 
   return (
     <>
+      {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}
       <Section title="App">
         <div className={s.facts}>
           <div className={s.fact}><span>Framework</span><strong>{app.build?.framework ?? '—'}</strong></div>

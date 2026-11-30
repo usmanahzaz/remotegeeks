@@ -110,6 +110,7 @@ export const LaunchpadApps: CollectionConfig = {
     { name: 'serverRef', type: 'text', admin: { readOnly: true } },
     { name: 'currentDeployment', type: 'relationship', relationTo: 'launchpad-deployments' },
     { name: 'lastDeployedAt', type: 'date', admin: ts },
+    { name: 'settingsChangedAt', type: 'date', admin: { ...ts, description: 'Last change to build, run or network settings (shows “Redeploy to apply”)' } },
     { name: 'suspendedReason', type: 'text', admin: { readOnly: true } },
     { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
   ],

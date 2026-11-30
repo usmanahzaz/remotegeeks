@@ -181,7 +181,7 @@ packages/launchpad-cli/                           `launchpad` CLI (stub in Miles
    - If apps get `*.launchpad.remotegeeks.com` addresses, any customer's app becomes "same-site" with `portal.remotegeeks.com`. Our session cookie (`rg-token`, SameSite=Lax) would then be sent on requests started from their app, so the CSRF protection that SameSite gives us stops working.
    - Their app could also set cookies for `.remotegeeks.com` ("cookie tossing").
    - Railway, Vercel and Render use separate domains for exactly this reason (`up.railway.app`, `vercel.app`, `onrender.com`).
-   - **Recommendation:** buy a separate domain for customer apps (e.g. `remotegeeks.app` or `rglaunch.app`) and later add it to the Public Suffix List. See question 2.
+   - **Decided (2026-11-30):** customer apps use `remotegeeks.online` (`<app>-<id>.remotegeeks.online`). In the server phase it needs a wildcard DNS record to the app server, and should be added to the Public Suffix List.
 2. **Cloud Hosting overlap.** `/cloud-hosting` already markets the same product, with `plans` of product `cloud`. Two pages selling one thing would confuse customers. See question 1.
 3. **One invoice for everything.** Stripe makes one invoice per subscription. Launchpad charges will appear on the **same billing page, same Stripe customer, same card**, but as their own invoice unless we bundle subscriptions. I'd keep them separate, which is how Email and Workspace work today. See question 5.
 4. **In-memory rate limits and worker.** Both assume one `app` replica on Railway. That's fine for now; if we scale out, rate limits move to Postgres or Redis and the worker gets a single-runner lock.

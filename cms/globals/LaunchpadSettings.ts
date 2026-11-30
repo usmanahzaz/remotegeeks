@@ -33,6 +33,18 @@ export const LaunchpadSettings: GlobalConfig = {
   },
   fields: [
     {
+      name: 'portalAccess',
+      type: 'select',
+      defaultValue: 'auto',
+      label: 'Launchpad in the customer portal',
+      options: [
+        { label: 'Automatic (hidden on live until real servers are connected)', value: 'auto' },
+        { label: 'Show to every customer', value: 'everyone' },
+        { label: 'Hide from customers', value: 'hidden' },
+      ],
+      admin: { description: 'Automatic hides Launchpad on the live site while deployments are simulated (preview mode), and shows it everywhere else.' },
+    },
+    {
       type: 'collapsible',
       label: 'Infrastructure shown on the public page',
       fields: [

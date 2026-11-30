@@ -7,7 +7,7 @@ import { Resolver } from 'dns/promises';
  * Authoritative lookups (asking the domain's own nameservers) only use plain DNS; when it's
  * unavailable they're skipped and records simply show as missing/verified from public DNS.
  */
-export type RType = 'NS' | 'MX' | 'TXT' | 'A';
+export type RType = 'NS' | 'MX' | 'TXT' | 'A' | 'CNAME';
 export type MxRow = { exchange: string; priority: number };
 
 // Is plain DNS (port 53) usable from this server? Learned once and re-tested hourly.
@@ -38,6 +38,7 @@ async function udp(servers: string[], name: string, type: RType): Promise<unknow
   if (type === 'NS') return r.resolveNs(name);
   if (type === 'MX') return r.resolveMx(name);
   if (type === 'TXT') return (await r.resolveTxt(name)).map((parts) => parts.join(''));
+  if (type === 'CNAME') return r.resolveCname(name);
   return r.resolve4(name);
 }
 
@@ -47,7 +48,7 @@ async function doh(name: string, type: RType): Promise<unknown[]> {
   const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000), cache: 'no-store' });
   if (!res.ok) throw new Error(`DoH ${res.status}`);
   const body = (await res.json()) as { Status: number; Answer?: { type: number; data: string }[] };
-  const code = { NS: 2, MX: 15, TXT: 16, A: 1 }[type];
+  const code = { NS: 2, MX: 15, TXT: 16, A: 1, CNAME: 5 }[type];
   const rows = (body.Answer ?? []).filter((a) => a.type === code).map((a) => a.data);
   if (type === 'MX') return rows.map((d) => { const [p, ...h] = d.split(' '); return { priority: Number(p), exchange: h.join(' ').replace(/\.$/, '') }; });
   if (type === 'TXT') return rows.map((d) => (d.match(/"((?:[^"\\]|\\.)*)"/g) ?? [d]).map((s) => s.replace(/^"|"$/g, '').replace(/\\"/g, '"')).join(''));
@@ -56,7 +57,7 @@ async function doh(name: string, type: RType): Promise<unknown[]> {
 
 /** Public DNS answer (empty when the record doesn't exist or nothing answered). DNS-over-HTTPS first. */
 export async function lookup(name: string, type: 'MX'): Promise<MxRow[]>;
-export async function lookup(name: string, type: 'NS' | 'TXT' | 'A'): Promise<string[]>;
+export async function lookup(name: string, type: 'NS' | 'TXT' | 'A' | 'CNAME'): Promise<string[]>;
 export async function lookup(name: string, type: RType): Promise<unknown[]> {
   try { return await doh(name, type); } catch { /* fall back to plain DNS */ }
   if (!(await udpUsable())) return [];
