@@ -7,6 +7,7 @@ import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { detectFramework, type Detection } from './detect';
 import { getGithub, githubConfigured, repoFiles, type Commit, type Repo } from './github';
+import { githubAppConfig, signState, stateSecret } from './github/app';
 import { ProviderError } from './provider';
 import { cancelDeployment, createApp, deleteApp, setAppRunning, startDeployment, type Actor } from './service';
 import { getEntitlements } from './entitlements';
@@ -44,17 +45,25 @@ async function ownApp(ref: string, organisationId: number): Promise<LaunchpadApp
 async function ownInstallation(id: number, organisationId: number) {
   const payload = await getPayloadClient();
   const inst = await payload.findByID({ collection: 'launchpad-github-installations', id, depth: 0, overrideAccess: true }).catch(() => null);
-  if (!inst || idOf(inst.organisation) !== organisationId || inst.suspendedAt) throw new ProviderError('That GitHub connection isn’t available. Connect GitHub again.');
+  if (!inst || idOf(inst.organisation) !== organisationId || inst.suspendedAt || (inst.mock && githubConfigured())) throw new ProviderError('That GitHub connection isn’t available. Connect GitHub again.');
   return inst;
 }
 
 /* ---------------- GitHub ---------------- */
 
-/** Demo mode (no GitHub App yet): connects the demo repositories. With a GitHub App this redirects to GitHub instead. */
-export async function connectGithub(): Promise<Result<{ installationId: number }>> {
+/**
+ * With a GitHub App: returns the GitHub install page (the customer picks an account and repositories, then
+ * GitHub sends them back to /api/launchpad/github/callback). Without one: connects the demo repositories.
+ */
+export async function connectGithub(): Promise<Result<{ installationId?: number; redirect?: string }>> {
   try {
     const { organisation, actor } = await ctx();
-    if (githubConfigured()) throw new ProviderError('GitHub sign-in opens with the GitHub App setup.');
+    const cfg = githubAppConfig();
+    if (cfg) {
+      if (!cfg.slug || !cfg.clientId || !cfg.clientSecret) throw new ProviderError('GitHub sign-in isn’t fully set up yet. Please contact support.', 'GITHUB_APP_SLUG / CLIENT_ID / CLIENT_SECRET missing');
+      const state = signState(stateSecret(), organisation.id, actor.customerId!);
+      return { ok: true, redirect: `https://github.com/apps/${encodeURIComponent(cfg.slug)}/installations/new?state=${encodeURIComponent(state)}` };
+    }
     const payload = await getPayloadClient();
     const existing = await payload.find({ collection: 'launchpad-github-installations', where: { and: [{ organisation: { equals: organisation.id } }, { mock: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true });
     const inst = existing.docs[0] ?? await payload.create({ collection: 'launchpad-github-installations', overrideAccess: true, data: { organisation: organisation.id, installationId: `demo-${organisation.id}`, accountLogin: 'kitefield', accountType: 'Organization', repositorySelection: 'all', mock: true } });

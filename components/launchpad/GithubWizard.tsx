@@ -19,11 +19,11 @@ function Origin({ o }: { o?: string }) {
   return <span className={`${s.origin} ${s[`o_${o}`]}`} title={o === 'detected' ? 'Read from your repository' : 'A sensible default: please check it'}>{o}</span>;
 }
 
-export function GithubWizard({ installations, projects, demo, appDomain }: { installations: Install[]; projects: { id: number; name: string }[]; demo: boolean; appDomain: string }) {
+export function GithubWizard({ installations, projects, demo, appDomain, initialInstall, notice }: { installations: Install[]; projects: { id: number; name: string }[]; demo: boolean; appDomain: string; initialInstall?: number | null; notice?: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [install, setInstall] = useState<Install | null>(installations[0] ?? null);
+  const [install, setInstall] = useState<Install | null>(installations.find((i) => i.id === initialInstall) ?? installations[0] ?? null);
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [query, setQuery] = useState('');
   const [repo, setRepo] = useState<Repo | null>(null);
@@ -54,7 +54,9 @@ export function GithubWizard({ installations, projects, demo, appDomain }: { ins
     setError(null);
     const r = await connectGithub();
     if (!r.ok) return setError(r.error);
-    setInstall({ id: r.installationId, login: 'kitefield', mock: true });
+    // Real GitHub: install the app on an account, then GitHub sends the customer back here
+    if (r.redirect) { window.location.href = r.redirect; return; }
+    if (r.installationId) setInstall({ id: r.installationId, login: 'kitefield', mock: true });
     router.refresh();
   });
 
@@ -138,6 +140,7 @@ export function GithubWizard({ installations, projects, demo, appDomain }: { ins
       <section className={`card ${p.panelCard}`}>
         <div className={s.panelBody}>
           {error && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />{error}</div>}
+          {notice && !error && <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="branch" size={16} />{notice}</div>}
 
           {step === 0 && (
             <>
@@ -155,7 +158,16 @@ export function GithubWizard({ installations, projects, demo, appDomain }: { ins
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <h2 style={{ fontSize: 18, fontWeight: 600 }}>{repo ? repo.fullName : 'Choose a repository'}</h2>
-                <span className="muted" style={{ fontSize: 13 }}><Icon name="check" size={13} stroke="var(--green)" /> Connected as <strong>{install.login}</strong>{install.mock ? ' (demo)' : ''}</span>
+                <span className="muted" style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <Icon name="check" size={13} stroke="var(--green)" /> Connected as
+                  {installations.length > 1 && !repo ? (
+                    <select className="input" style={{ height: 30, width: 'auto', fontSize: 13 }} value={install.id} aria-label="GitHub account" onChange={(e) => { const next = installations.find((i) => i.id === Number(e.target.value)); if (next) { setInstall(next); setRepos(null); } }}>
+                      {installations.map((i) => <option key={i.id} value={i.id}>{i.login}</option>)}
+                    </select>
+                  ) : <strong>{install.login}</strong>}
+                  {install.mock ? ' (demo)' : ''}
+                  {!demo && !repo && <button type="button" className="link-inline" onClick={connect} disabled={pending}>Add account or repositories</button>}
+                </span>
               </div>
               {!repo ? (
                 <>

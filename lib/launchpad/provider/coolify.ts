@@ -21,7 +21,10 @@ export type CoolifyConfig = {
   url: string;
   token: string;
   serverUuid?: string;
+  /** One fixed GitHub source in Coolify (single-account setups). Usually empty: see `github`. */
   githubAppUuid?: string;
+  /** Our GitHub App; a Coolify GitHub source is created per customer installation (POST /github-apps). */
+  github?: { appId: string; clientId: string; clientSecret: string; webhookSecret?: string; keyUuid: string };
   environment?: string;
   /** For tests: inject a fetch implementation. */
   fetch?: Fetch;
@@ -129,7 +132,8 @@ export class CoolifyProvider implements DeploymentProvider {
     if (spec.dockerfilePath !== undefined && spec.dockerfilePath) b.dockerfile_location = spec.dockerfilePath;
     if (spec.port !== undefined) { b.ports_exposes = String(spec.port); b.health_check_port = String(spec.port); }
     if (spec.healthCheckPath !== undefined) { b.health_check_enabled = true; b.health_check_path = spec.healthCheckPath || '/'; }
-    if (spec.autoDeploy !== undefined) b.is_auto_deploy_enabled = spec.autoDeploy;
+    // Pushes reach Launchpad (GitHub App webhook), which deploys through its own rules; Coolify never auto-deploys
+    if (spec.autoDeploy !== undefined) b.is_auto_deploy_enabled = false;
     if (spec.previews !== undefined) b.is_preview_deployments_enabled = spec.previews;
     if (spec.limits) Object.assign(b, this.limitsBody(spec.limits));
     if (spec.domains) b.domains = spec.domains.map(httpsUrl).join(',');
@@ -146,10 +150,10 @@ export class CoolifyProvider implements DeploymentProvider {
     if (!server) throw new ProviderError('No app server is configured yet.', 'COOLIFY_SERVER_UUID missing');
     const common = { project_uuid: projectRef, server_uuid: server, environment_name: this.env, name: spec.name, instant_deploy: false, ...this.appBody(spec) };
     if (spec.source.kind === 'github') {
-      if (!this.cfg.githubAppUuid) throw new ProviderError('GitHub isn’t connected to the deployment server yet.', 'COOLIFY_GITHUB_APP_UUID missing');
+      const githubAppUuid = await this.githubSourceFor(spec.source.installationId);
       const r = await this.call<{ uuid: string }>('POST', '/applications/private-github-app', {
         ...common,
-        github_app_uuid: this.cfg.githubAppUuid,
+        github_app_uuid: githubAppUuid,
         git_repository: spec.source.repo,
         git_branch: spec.source.branch,
         build_pack: spec.buildPack,
@@ -160,6 +164,43 @@ export class CoolifyProvider implements DeploymentProvider {
     const [image, tag] = spec.source.image.split(':');
     const r = await this.call<{ uuid: string }>('POST', '/applications/dockerimage', { ...common, docker_registry_image_name: image, docker_registry_image_tag: tag || 'latest', ports_exposes: String(spec.port) });
     return { ref: r.uuid };
+  }
+
+  private sources = new Map<string, string>();
+
+  /**
+   * The Coolify GitHub source for one customer installation of our GitHub App: found by installation ID,
+   * or created (same app credentials and private key, that installation's ID). Cached per process.
+   */
+  async githubSourceFor(installationId: string): Promise<string> {
+    if (this.cfg.githubAppUuid) return this.cfg.githubAppUuid;
+    const gh = this.cfg.github;
+    if (!gh) throw new ProviderError('GitHub isn’t connected to the deployment server yet.', 'GITHUB_APP_* / COOLIFY_GITHUB_KEY_UUID missing');
+    if (!/^\d{1,20}$/.test(installationId)) throw new ProviderError('That GitHub connection isn’t available. Connect GitHub again.', `bad installation id ${installationId}`);
+    const cached = this.sources.get(installationId);
+    if (cached) return cached;
+    const list = await this.call<Json[]>('GET', '/github-apps');
+    const found = (Array.isArray(list) ? list : []).find((a) => String(a.installation_id) === installationId && String(a.app_id) === gh.appId);
+    let uuid = typeof found?.uuid === 'string' ? found.uuid : null;
+    if (!uuid) {
+      const r = await this.call<{ uuid: string }>('POST', '/github-apps', {
+        name: `launchpad-${installationId}`,
+        api_url: 'https://api.github.com',
+        html_url: 'https://github.com',
+        custom_user: 'git',
+        custom_port: 22,
+        app_id: Number(gh.appId),
+        installation_id: Number(installationId),
+        client_id: gh.clientId,
+        client_secret: gh.clientSecret,
+        ...(gh.webhookSecret && { webhook_secret: gh.webhookSecret }),
+        private_key_uuid: gh.keyUuid,
+        is_system_wide: false,
+      }, { retry: false });
+      uuid = r.uuid;
+    }
+    this.sources.set(installationId, uuid);
+    return uuid;
   }
 
   async updateApplication(ref: string, patch: Partial<AppSpec>) {

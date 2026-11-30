@@ -111,8 +111,13 @@ IPs ≈ $7/mo. More app servers (also on AWS or Azure) can be added later from C
 
 ## Phase 5: GitHub App and API keys (👤 + 🤖)
 
-🤖 First Claude builds the real GitHub connection: install flow, repository listing, push webhooks, and a
-Coolify connection per customer install. The GitHub App must exist before it can be tested.
+🤖 Built: the real GitHub connection. It covers:
+- the install flow, verified through the customer's own GitHub sign-in;
+- repository and branch listing and detection;
+- push webhooks that deploy through Launchpad's rules;
+- a Coolify GitHub source per customer installation, created automatically.
+
+Preview deployments for pull requests are wired up during the Phase 6 test against the real Coolify.
 
 👤 Create **two** GitHub Apps (GitHub → your organisation → Settings → Developer settings → GitHub Apps →
 New): one for live, one for staging. Settings for each:
@@ -121,8 +126,10 @@ New): one for live, one for staging. Settings for each:
 | --- | --- | --- |
 | Name | `RemoteGeeks Launchpad` | `RemoteGeeks Launchpad (staging)` |
 | Homepage URL | `https://www.remotegeeks.com/launchpad` | same |
-| Setup URL | `https://portal.remotegeeks.com/api/launchpad/github/setup` | `https://remotegeeks-staging.up.railway.app/api/launchpad/github/setup` |
-| Redirect on update | ✓ | ✓ |
+| Callback URL | `https://portal.remotegeeks.com/api/launchpad/github/callback` | `https://remotegeeks-staging.up.railway.app/api/launchpad/github/callback` |
+| Request user authorization (OAuth) during installation | ✓ (required: it proves the customer's GitHub account owns the installation) | ✓ |
+| Setup URL | leave empty (the callback above is used) | same |
+| Expire user authorization tokens | ✓ (default) | ✓ |
 | Webhook URL | `https://portal.remotegeeks.com/api/launchpad/github/webhook` | `https://remotegeeks-staging.up.railway.app/api/launchpad/github/webhook` |
 | Webhook secret | a new random value (`openssl rand -hex 32`) | a different one |
 | Repository permissions | Contents: **Read** · Metadata: **Read** · Pull requests: **Read** · Commit statuses: **Read & write** | same |

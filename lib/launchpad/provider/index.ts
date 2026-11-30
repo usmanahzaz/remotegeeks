@@ -40,6 +40,9 @@ export function getProvider(): DeploymentProvider {
         token: process.env.COOLIFY_API_TOKEN ?? '',
         serverUuid: process.env.COOLIFY_SERVER_UUID,
         githubAppUuid: process.env.COOLIFY_GITHUB_APP_UUID,
+        github: process.env.GITHUB_APP_ID && process.env.GITHUB_APP_CLIENT_ID && process.env.GITHUB_APP_CLIENT_SECRET && process.env.COOLIFY_GITHUB_KEY_UUID
+          ? { appId: process.env.GITHUB_APP_ID, clientId: process.env.GITHUB_APP_CLIENT_ID, clientSecret: process.env.GITHUB_APP_CLIENT_SECRET, webhookSecret: process.env.GITHUB_APP_WEBHOOK_SECRET, keyUuid: process.env.COOLIFY_GITHUB_KEY_UUID }
+          : undefined,
         environment: process.env.COOLIFY_ENVIRONMENT,
       })
     : new MockProvider(resolveMockApp);

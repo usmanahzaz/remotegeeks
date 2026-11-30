@@ -108,7 +108,9 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
 
   try {
     const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
-    const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, String(input.source.installationId)), serverRef: settings?.defaultServerRef || null });
+    // The engine needs GitHub's own installation number (not our record id) to pull the repository
+    const inst = await payload.findByID({ collection: 'launchpad-github-installations', id: input.source.installationId, depth: 0, overrideAccess: true }).catch(() => null);
+    const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, inst?.installationId ?? ''), serverRef: settings?.defaultServerRef || null });
     await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
     app.providerRef = providerRef;
     for (const v of input.env) await upsertEnv(payload, app, v.key, v.value, actor, false);

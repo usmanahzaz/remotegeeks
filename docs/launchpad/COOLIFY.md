@@ -17,7 +17,7 @@ logged, and Coolify errors are turned into plain-language messages.
 | `COOLIFY_API_URL` | The Coolify control server, e.g. `https://coolify.remotegeeks.com` (never on remotegeeks.online) (without `/api/v1`) |
 | `COOLIFY_API_TOKEN` | API token from Coolify → Keys & Tokens → API tokens (permission: read + write + deploy) |
 | `COOLIFY_SERVER_UUID` | Default app server. Launchpad settings → "Server for new apps" overrides it |
-| `COOLIFY_GITHUB_APP_UUID` | Our GitHub App as registered in Coolify (Sources → GitHub App) |
+| `COOLIFY_GITHUB_KEY_UUID` | The GitHub App's private key as stored in Coolify. A Coolify GitHub source is created per customer installation (`POST /github-apps`), reusing it. (`COOLIFY_GITHUB_APP_UUID` still works for a single fixed source.) |
 | `COOLIFY_ENVIRONMENT` | Coolify environment name inside each project (default `production`) |
 | `LAUNCHPAD_COOLIFY_WEBHOOK_SECRET` | 16+ random characters; Coolify → Notifications → Webhook URL `https://portal.remotegeeks.com/api/launchpad/coolify/webhook?secret=…` |
 | `LAUNCHPAD_APP_DOMAIN` | `remotegeeks.online` (wildcard `*.remotegeeks.online` → app server) |
@@ -36,7 +36,7 @@ Checklist:
 | Provider method | Coolify endpoint |
 | --- | --- |
 | createProject / deleteProject | `POST /projects`, `DELETE /projects/{uuid}` |
-| createApplication | `POST /applications/private-github-app` (repo as `owner/name`), or `POST /applications/dockerimage` |
+| createApplication | `GET/POST /github-apps` (source for the customer's installation) → `POST /applications/private-github-app` (repo as `owner/name`, Coolify auto-deploy off: pushes come through Launchpad), or `POST /applications/dockerimage` |
 | updateApplication, setResourceLimits | `PATCH /applications/{uuid}` (`limits_memory: "512m"`, `limits_cpus: "0.5"`, ports, commands, health check) |
 | deleteApplication | `DELETE /applications/{uuid}?delete_configurations&delete_volumes&docker_cleanup&delete_connected_networks` |
 | deploy / redeploy | `POST /deploy?uuid=…&force=…` → `deployments[0].deployment_uuid` |

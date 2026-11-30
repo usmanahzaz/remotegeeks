@@ -1,9 +1,10 @@
 import 'server-only';
 import { MOCK_REPOS, findMockRepo } from './mock-repos';
+import { GithubAppClient, githubAppConfig } from './app';
 
 /**
- * GitHub access for Launchpad. The real client (GitHub App: JWT → installation token → REST API)
- * arrives with the GitHub App setup; until GITHUB_APP_ID is set, the demo repositories are used.
+ * GitHub access for Launchpad: the real GitHub App client (./app.ts) when GITHUB_APP_ID and
+ * GITHUB_APP_PRIVATE_KEY are set, otherwise the demo repositories.
  */
 
 export type Repo = { fullName: string; description: string; private: boolean; defaultBranch: string; updatedAt?: string };
@@ -38,14 +39,18 @@ const mockClient: GithubClient = {
   },
 };
 
-export const githubConfigured = () => !!process.env.GITHUB_APP_ID && !!process.env.GITHUB_APP_PRIVATE_KEY;
+export const githubConfigured = () => !!githubAppConfig();
+
+let real: GithubAppClient | null = null;
+/** The real client (for install checks and webhooks), or null in demo mode. */
+export function githubApp(): GithubAppClient | null {
+  const cfg = githubAppConfig();
+  if (!cfg) return null;
+  return (real ??= new GithubAppClient(cfg));
+}
 
 export function getGithub(): GithubClient {
-  if (githubConfigured()) {
-    // Real GitHub App client is part of the GitHub App setup (milestone 2, part 3 / server phase).
-    throw new Error('GitHub App client is not built yet. Unset GITHUB_APP_ID to use the demo repositories.');
-  }
-  return mockClient;
+  return githubApp() ?? mockClient;
 }
 
 /** Reads the files detection needs, relative to the app's root directory. */
