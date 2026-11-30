@@ -10,6 +10,7 @@ app, with an AI assistant, custom domains, databases and an API for AI tools.
 | [BILLING_SYNC.md](BILLING_SYNC.md) | Plans, trial, metering and overage, grace → suspend → resume, retention |
 | [DOMAINS.md](DOMAINS.md) | Default addresses, custom domains, DNS checks, SSL, server wildcard DNS |
 | [API.md](API.md) | API tokens, REST API v1, MCP server, `@remotegeeks/launchpad` CLI |
+| [SERVER_SETUP.md](SERVER_SETUP.md) | Step-by-step: Google Cloud servers, DNS, Coolify, GitHub App, go-live |
 | [SECURITY.md](SECURITY.md) | Security checklist, abuse prevention, known gaps, review findings |
 
 ## Where things live

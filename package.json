@@ -17,7 +17,7 @@
     "migrate:create": "payload migrate:create",
     "deploy:build": "payload migrate && next build",
     "stripe:sync": "tsx --env-file=.env scripts/stripe-sync.ts",
-    "start:railway": "payload migrate && tsx scripts/seed.ts && next start -p ${PORT:-3000}",
+    "start:railway": "payload migrate && (tsx scripts/seed.ts || echo \"[seed] failed; starting anyway\") && next start -p ${PORT:-3000}",
     "test:launchpad": "tsx --test tests/launchpad/*.test.ts"
   },
   "dependencies": {

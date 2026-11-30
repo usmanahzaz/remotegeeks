@@ -188,10 +188,10 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
 }
 
 // 2h. Launchpad launch: paid packages (no free plan), trial off, clouds shown, open in the portal.
-// Runs once, when there are no Launchpad plans yet; after that the admin owns all of it.
+// Runs once, while the three plans don't all exist yet; after that the admin owns all of it.
 {
   const lpPlans = await payload.count({ collection: 'plans', where: { product: { equals: 'launchpad' } }, overrideAccess: true });
-  if (lpPlans.totalDocs === 0) {
+  if (lpPlans.totalDocs < 3) {
     const LP = [
       {
         slug: 'launchpad-starter', name: 'Starter', monthlyPrice: 9, yearlyPrice: 90, cta: 'Choose Starter', blurb: 'For side projects and small business sites.',
@@ -209,10 +209,15 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
         launchpad: { maxApps: 30, cpus: 4, memoryMb: 8192, bandwidthGb: 1000, buildMinutes: 6000, aiRequestsPerMonth: 2000, maxDatabases: 15, customDomains: true, previewDeploys: true, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.06, overageBuildMinute: 0.006, overageAiRequest: 0.03 },
       },
     ];
+    let created = 0;
     for (const [i, p] of LP.entries()) {
-      await payload.create({ collection: 'plans', overrideAccess: true, data: { ...p, product: 'launchpad', active: true, sortOrder: 50 + i, features: p.features.map((text) => ({ text })) } as never });
+      const exists = await payload.count({ collection: 'plans', where: { slug: { equals: p.slug } }, overrideAccess: true });
+      if (exists.totalDocs) continue;
+      // No Stripe sync here (it can't run inside the create); saving the plan in the admin syncs it to Stripe
+      await payload.create({ collection: 'plans', overrideAccess: true, context: { skipStripeSync: true }, data: { ...p, product: 'launchpad', active: true, sortOrder: 50 + i, features: p.features.map((text) => ({ text })) } as never });
+      created++;
     }
-    await payload.updateGlobal({ slug: 'launchpad-settings', data: { trialEnabled: false, infraProviders: ['google_cloud', 'aws', 'azure'], portalAccess: 'everyone' } as never });
+    if (created) await payload.updateGlobal({ slug: 'launchpad-settings', data: { trialEnabled: false, infraProviders: ['google_cloud', 'aws', 'azure'], portalAccess: 'everyone' } as never });
     payload.logger.info('Launchpad: created Starter/Pro/Business plans, turned the free trial off, opened it in the portal');
   }
 }
