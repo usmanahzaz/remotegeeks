@@ -39,7 +39,7 @@ export const Plans: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'product', type: 'select', required: true, options: [{ label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
+        { name: 'product', type: 'select', required: true, options: [{ label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }, { label: 'Launchpad', value: 'launchpad' }] },
         { name: 'sortOrder', type: 'number', defaultValue: 0, admin: { description: 'Lower shows first' } },
       ],
     },

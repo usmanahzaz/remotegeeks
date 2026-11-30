@@ -16,7 +16,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
   const sp = await searchParams;
   const { organisation, role } = await requirePanel();
   const plan = (await getCatalog()).find((p) => p.slug === sp.plan);
-  if (!plan) notFound();
+  // Launchpad plans are bought from the Launchpad section of the portal (milestone 4), not this generic checkout
+  if (!plan || plan.product === 'launchpad') notFound();
 
   const hasYearly = !!plan.yearlyPrice;
   const interval = sp.interval === 'year' && hasYearly ? 'year' : 'month';

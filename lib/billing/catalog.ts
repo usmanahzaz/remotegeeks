@@ -11,7 +11,7 @@ export type CatalogPlan = {
   id?: number;
   slug: string;
   name: string;
-  product: 'web' | 'cloud';
+  product: 'web' | 'cloud' | 'launchpad';
   blurb: string;
   monthlyPrice: number;
   yearlyPrice?: number | null;
@@ -41,7 +41,7 @@ export const getCatalog = cache(async (): Promise<CatalogPlan[]> => {
   return PLAN_SEEDS;
 });
 
-export const plansFor = async (product: 'web' | 'cloud') => (await getCatalog()).filter((p) => p.product === product);
+export const plansFor = async (product: CatalogPlan['product']) => (await getCatalog()).filter((p) => p.product === product);
 
 export const checkoutHref = (slug: string, interval: 'month' | 'year') => `/panel/checkout?plan=${encodeURIComponent(slug)}&interval=${interval}`;
 

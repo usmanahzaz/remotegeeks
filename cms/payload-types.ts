@@ -150,11 +150,13 @@ export interface Config {
   globals: {
     'pricing-settings': PricingSetting;
     'supplier-settings': SupplierSetting;
+    'launchpad-settings': LaunchpadSetting;
     'site-settings': SiteSetting;
     home: Home;
     'web-hosting': WebHosting;
     'premium-email': PremiumEmail;
     'cloud-hosting': CloudHosting;
+    launchpad: Launchpad;
     docs: Doc;
     resources: Resource;
     about: About;
@@ -164,11 +166,13 @@ export interface Config {
   globalsSelect: {
     'pricing-settings': PricingSettingsSelect<false> | PricingSettingsSelect<true>;
     'supplier-settings': SupplierSettingsSelect<false> | SupplierSettingsSelect<true>;
+    'launchpad-settings': LaunchpadSettingsSelect<false> | LaunchpadSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
     'web-hosting': WebHostingSelect<false> | WebHostingSelect<true>;
     'premium-email': PremiumEmailSelect<false> | PremiumEmailSelect<true>;
     'cloud-hosting': CloudHostingSelect<false> | CloudHostingSelect<true>;
+    launchpad: LaunchpadSelect<false> | LaunchpadSelect<true>;
     docs: DocsSelect<false> | DocsSelect<true>;
     resources: ResourcesSelect<false> | ResourcesSelect<true>;
     about: AboutSelect<false> | AboutSelect<true>;
@@ -415,7 +419,7 @@ export interface Plan {
    * Used in checkout links, e.g. web-business
    */
   slug: string;
-  product: 'web' | 'cloud';
+  product: 'web' | 'cloud' | 'launchpad';
   /**
    * Lower shows first
    */
@@ -2022,6 +2026,21 @@ export interface SupplierSetting {
   createdAt?: string | null;
 }
 /**
+ * Settings for Launchpad, the app hosting product.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-settings".
+ */
+export interface LaunchpadSetting {
+  id: number;
+  /**
+   * Only tick a provider while customer apps really run on it. The page shows its official logo if a file is in /public/brand/infra/ (e.g. google_cloud.svg), otherwise a text badge, plus the trademark line. Never claim a provider we do not use.
+   */
+  infraProviders?: ('google_cloud' | 'aws')[] | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
  */
@@ -3243,6 +3262,321 @@ export interface CloudHosting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad".
+ */
+export interface Launchpad {
+  id: number;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  hero?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    lead?: string | null;
+    primary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    secondary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    note?: string | null;
+  };
+  deploy?: {
+    app?: string | null;
+    branch?: string | null;
+    commit?: string | null;
+    steps?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    url?: string | null;
+    status?: string | null;
+  };
+  ways?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    items?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          label?: string | null;
+          title?: string | null;
+          text?: string | null;
+          lines?:
+            | {
+                value?: string | null;
+                id?: string | null;
+              }[]
+            | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  how?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    steps?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  frameworks?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    items?:
+      | {
+          mono?: string | null;
+          label?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  assistant?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    points?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    app?: string | null;
+    failedStep?: string | null;
+    logLines?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    question?: string | null;
+    answer?: string | null;
+    proposal?: string | null;
+    applyLabel?: string | null;
+    dismissLabel?: string | null;
+  };
+  infrastructure?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    providersLabel?: string | null;
+    points?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    certNote?: string | null;
+  };
+  features?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    items?:
+      | {
+          icon?:
+            | (
+                | 'check'
+                | 'arrow'
+                | 'chevron'
+                | 'menu'
+                | 'close'
+                | 'plus'
+                | 'globe'
+                | 'cloud'
+                | 'code'
+                | 'headset'
+                | 'layout'
+                | 'mail'
+                | 'database'
+                | 'file'
+                | 'backup'
+                | 'shield'
+                | 'sliders'
+                | 'briefcase'
+                | 'bolt'
+                | 'drive'
+                | 'lock'
+                | 'search'
+                | 'rocket'
+                | 'layers'
+                | 'sparkle'
+                | 'server'
+                | 'pin'
+                | 'migrate'
+                | 'branch'
+                | 'box'
+                | 'trend'
+              )
+            | null;
+          title?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  pricing?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    unit?: string | null;
+    emptyTitle?: string | null;
+    emptyText?: string | null;
+    emptyCta?: {
+      label?: string | null;
+      href?: string | null;
+    };
+  };
+  faq?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    note?: {
+      before?: string | null;
+      link?: {
+        label?: string | null;
+        href?: string | null;
+      };
+      after?: string | null;
+    };
+    items?:
+      | {
+          q?: string | null;
+          a?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  cta?: {
+    title?: string | null;
+    text?: string | null;
+    primary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    secondary?: {
+      label?: string | null;
+      href?: string | null;
+    };
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "docs".
  */
 export interface Doc {
@@ -3812,6 +4146,16 @@ export interface SupplierSettingsSelect<T extends boolean = true> {
   lastSyncAt?: T;
   lastBillingRunAt?: T;
   lastDomainSyncAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-settings_select".
+ */
+export interface LaunchpadSettingsSelect<T extends boolean = true> {
+  infraProviders?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -4699,6 +5043,223 @@ export interface CloudHostingSelect<T extends boolean = true> {
         title?: T;
         lead?: T;
         unit?: T;
+      };
+  faq?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        note?:
+          | T
+          | {
+              before?: T;
+              link?:
+                | T
+                | {
+                    label?: T;
+                    href?: T;
+                  };
+              after?: T;
+            };
+        items?:
+          | T
+          | {
+              q?: T;
+              a?: T;
+              id?: T;
+            };
+      };
+  cta?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+        primary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+        secondary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad_select".
+ */
+export interface LaunchpadSelect<T extends boolean = true> {
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  hero?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        titleAccent?: T;
+        lead?: T;
+        primary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+        secondary?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+        note?: T;
+      };
+  deploy?:
+    | T
+    | {
+        app?: T;
+        branch?: T;
+        commit?: T;
+        steps?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        url?: T;
+        status?: T;
+      };
+  ways?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        items?:
+          | T
+          | {
+              icon?: T;
+              label?: T;
+              title?: T;
+              text?: T;
+              lines?:
+                | T
+                | {
+                    value?: T;
+                    id?: T;
+                  };
+              id?: T;
+            };
+      };
+  how?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        steps?:
+          | T
+          | {
+              icon?: T;
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  frameworks?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        items?:
+          | T
+          | {
+              mono?: T;
+              label?: T;
+              id?: T;
+            };
+      };
+  assistant?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        points?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        app?: T;
+        failedStep?: T;
+        logLines?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        question?: T;
+        answer?: T;
+        proposal?: T;
+        applyLabel?: T;
+        dismissLabel?: T;
+      };
+  infrastructure?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        providersLabel?: T;
+        points?:
+          | T
+          | {
+              icon?: T;
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+        certNote?: T;
+      };
+  features?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        items?:
+          | T
+          | {
+              icon?: T;
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  pricing?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        unit?: T;
+        emptyTitle?: T;
+        emptyText?: T;
+        emptyCta?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
       };
   faq?:
     | T

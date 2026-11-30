@@ -28,7 +28,7 @@ export async function startCheckout(_: FormState, fd: FormData): Promise<FormSta
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'plans', where: { slug: { equals: slug }, active: { equals: true } }, limit: 1, overrideAccess: true });
   const plan = docs[0];
-  if (!plan) return { message: 'That plan isn’t available any more.', values };
+  if (!plan || plan.product === 'launchpad') return { message: 'That plan isn’t available any more.', values };
   const priceId = interval === 'year' ? plan.stripeYearlyPriceId : plan.stripeMonthlyPriceId;
   if (!priceId) return { message: 'This plan isn’t ready for online payment yet. Please contact our team.', values };
 

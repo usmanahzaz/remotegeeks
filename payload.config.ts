@@ -21,6 +21,7 @@ import { EmailPlans } from './cms/collections/EmailPlans';
 import { PriceHistory } from './cms/collections/PriceHistory';
 import { PricingSettings } from './cms/globals/PricingSettings';
 import { SupplierSettings } from './cms/globals/SupplierSettings';
+import { LaunchpadSettings } from './cms/globals/LaunchpadSettings';
 import { Orders } from './cms/collections/Orders';
 import { OrderItems } from './cms/collections/OrderItems';
 import { Domains } from './cms/collections/Domains';
@@ -75,7 +76,7 @@ export default buildConfig({
     components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'], afterNavLinks: ['@/components/admin/PlanLinks#PlanLinks'] },
   },
   collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, Media, Users, AuditLog],
-  globals: [PricingSettings, SupplierSettings, ...pageGlobals],
+  globals: [PricingSettings, SupplierSettings, LaunchpadSettings, ...pageGlobals],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },
     // Schema changes always go through /migrations (dev and production alike):

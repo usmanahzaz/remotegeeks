@@ -70,6 +70,7 @@ export async function fulfilCheckoutSession(payload: Payload, sessionId: string)
   let service = existing;
   if (!service) {
     const plan = await payload.findByID({ collection: 'plans', id: planId, overrideAccess: true });
+    if (plan.product === 'launchpad') throw new Error(`Launchpad plan ${plan.slug} reached the hosting checkout; Launchpad is sold from its own section`);
     try {
       service = await payload.create({
         collection: 'services',

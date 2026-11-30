@@ -1,0 +1,138 @@
+/* Launchpad public page (/launchpad). Builds on the global tokens and utilities in app/styles/globals.css. */
+
+.stack { display: flex; flex-direction: column; gap: 48px; }
+.stackCenter { display: flex; flex-direction: column; align-items: center; gap: 48px; }
+.anchor { scroll-margin-top: 72px; }
+
+/* ---------- Hero ---------- */
+.hero { padding: 88px 0 104px; position: relative; overflow: hidden; }
+.hero::before {
+  content: ''; position: absolute; inset: -20% -10% auto auto; width: 720px; height: 720px; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--accent-soft), transparent); opacity: 0.9; pointer-events: none;
+}
+.heroGrid { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 56px; align-items: center; }
+.heroText { display: flex; flex-direction: column; gap: 22px; }
+.heroTitle { font: 400 clamp(44px, 6vw, 84px)/1.02 var(--font-display); letter-spacing: -0.045em; }
+.heroLead { max-width: 560px; font-size: 19px; line-height: 1.6; color: var(--muted); }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.heroNote { font-size: 14px; color: var(--faint); }
+.heroVisual { min-width: 0; }
+
+/* Deploy card */
+.deploy { padding: 0; }
+.deployHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.deployApp { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.deployApp > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.deployApp strong { font-size: 15px; font-weight: 600; }
+.deployApp small { font-size: 12.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appMark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--ink); color: #fff; font: 600 15px/1 var(--font-sans); flex: none; }
+.status { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background-color var(--dur), color var(--dur); }
+.statusDot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.statusBuilding { background: #fdf3e2; color: #a2620b; }
+.statusBuilding .statusDot { animation: lp-blink 1.2s ease-in-out infinite; }
+.statusLive { background: var(--green-soft); color: var(--green); }
+.statusFailed { background: #fbe9e6; color: #b3402a; }
+.deploySteps { list-style: none; margin: 0; padding: 14px 18px 6px; display: flex; flex-direction: column; gap: 2px; font: 13.5px/1.5 var(--font-mono); }
+.deploySteps li { display: flex; align-items: center; gap: 10px; padding: 5px 0; transition: color var(--dur), opacity var(--dur); }
+.stepIcon { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 700; }
+.stepDone { color: var(--ink-2); }
+.stepDone .stepIcon { background: var(--green-soft); color: var(--green); }
+.stepNow { color: var(--ink); }
+.stepNow .stepIcon { border: 2px solid var(--line-2); border-top-color: var(--accent); animation: lp-spin 800ms linear infinite; }
+.stepTodo { color: var(--faint); opacity: 0.6; }
+.deployUrl { margin: 10px 18px 18px; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 10px; border: 1px dashed var(--line-2); font: 13.5px/1.3 var(--font-mono); color: var(--faint); transition: border-color var(--dur), background-color var(--dur), color var(--dur); }
+.deployUrl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deployUrlLive { border-style: solid; border-color: #cfe0bf; background: var(--green-soft); color: var(--green); }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+@keyframes lp-blink { 50% { opacity: 0.35; } }
+
+/* ---------- Three ways ---------- */
+.waysGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.way { padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+.wayLabel { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.wayTitle { font: 400 24px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.wayText { font-size: 15px; line-height: 1.55; color: var(--muted); flex: 1; }
+.wayTerm { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; font-size: 12.5px; line-height: 1.45; border-radius: 12px; margin-top: 6px; }
+.wayTerm span { overflow-wrap: anywhere; }
+.termIn { color: #fff; }
+.termOk { color: var(--green-light); }
+
+/* ---------- How it works ---------- */
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; counter-reset: none; }
+.flowStep { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 26px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.flowStep strong { font-size: 18px; font-weight: 600; }
+.flowStep > span:last-child { font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+.flowNum { font: 500 12px/1 var(--font-mono); color: var(--faint); }
+.flowIcon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); }
+/* Connector line between steps, drawn in as each step reveals */
+.flowStep:not(:last-child)::after {
+  content: ''; position: absolute; top: 48px; right: -17px; width: 18px; height: 2px; background: var(--accent);
+  transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease-out); transition-delay: calc(var(--i, 0) * 140ms + 300ms);
+}
+.flow:global(.is-visible) .flowStep:not(:last-child)::after { transform: scaleX(1); }
+
+/* ---------- Frameworks ---------- */
+.frameworks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.framework { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 15px; transition: transform var(--dur) var(--ease-out), border-color var(--dur); }
+.framework:hover { transform: translateY(-2px); border-color: var(--line-2); }
+.monoTile { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-2); border: 1px solid var(--line); font: 600 12px/1 var(--font-mono); color: var(--ink-2); flex: none; }
+
+/* ---------- AI assistant ---------- */
+.split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+.splitText { display: flex; flex-direction: column; gap: 20px; }
+.assistant { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: 380px; }
+.assistMain { display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg); min-width: 0; }
+.assistHead { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-bottom: 1px solid var(--line); }
+.assistHead strong { font-size: 15px; font-weight: 600; }
+.assistHead .status { align-self: flex-start; }
+.assistLogs { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; font: 12.5px/1.5 var(--font-mono); color: var(--muted); }
+.assistLogs span { overflow-wrap: anywhere; }
+.logErr { color: #b3402a; }
+.assistPanel { display: flex; flex-direction: column; gap: 12px; padding: 18px; min-width: 0; }
+.assistTitle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.bubbleYou, .bubbleAi { font-size: 13.5px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; }
+.bubbleYou { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-right-radius: 4px; max-width: 85%; }
+.bubbleAi { background: var(--bg-2); color: var(--ink-2); border-bottom-left-radius: 4px; }
+.proposal { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); }
+.proposalLabel { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); }
+.proposal code { font: 12.5px/1.4 var(--font-mono); color: var(--ink); }
+.proposalBtns { display: flex; gap: 8px; }
+.btnApply, .btnDismiss { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.btnApply { background: var(--ink); color: #fff; animation: lp-nudge 3.2s var(--ease-in-out) 1.5s infinite; }
+.btnDismiss { border: 1px solid var(--line-2); color: var(--ink-2); }
+@keyframes lp-nudge { 0%, 80%, 100% { box-shadow: 0 0 0 0 rgba(169, 80, 47, 0); } 88% { box-shadow: 0 0 0 5px rgba(169, 80, 47, 0.18); } }
+
+/* ---------- Infrastructure ---------- */
+.providers { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.providersLabel { font-size: 14px; color: var(--muted); }
+.providerList { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.providerLogo { height: 28px; width: auto; display: block; }
+.providerBadge { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.fine { font-size: 13px; color: var(--faint); max-width: 760px; }
+
+/* ---------- Pricing empty state ---------- */
+.pricingEmpty { width: 100%; max-width: 620px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 40px 32px; }
+
+/* ---------- Trademarks ---------- */
+.trademarks { padding-top: 20px; padding-bottom: 20px; font-size: 12px; color: var(--faint); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1020px) {
+  .heroGrid, .split { grid-template-columns: 1fr; gap: 44px; }
+  .waysGrid { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flowStep::after { display: none; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 56px 0 72px; }
+  .heroLead { font-size: 17px; }
+  .ctas > * { flex: 1 1 100%; justify-content: center; }
+  .flow { grid-template-columns: 1fr; }
+  .assistant { grid-template-columns: 1fr; }
+  .assistMain { border-right: 0; border-bottom: 1px solid var(--line); }
+  .way { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stepNow .stepIcon, .statusBuilding .statusDot, .btnApply { animation: none; }
+  .flowStep::after { transition: none; transform: scaleX(1); }
+}
