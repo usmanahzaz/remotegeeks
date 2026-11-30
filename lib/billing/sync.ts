@@ -13,7 +13,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan) {
   const stripe = getStripe();
   try {
     const productData = {
-      name: `${plan.product === 'web' ? 'Web Hosting' : 'Cloud Hosting'} — ${plan.name}`,
+      name: `${plan.product === 'web' ? 'Web Hosting' : plan.product === 'launchpad' ? 'Launchpad' : 'Cloud Hosting'} — ${plan.name}`,
       description: plan.blurb,
       active: plan.active !== false,
       metadata: { planId: String(plan.id), planSlug: plan.slug, product: plan.product },
@@ -28,6 +28,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan) {
       typeof plan.yearlyPrice === 'number' && plan.yearlyPrice > 0
         ? await ensurePrice(stripe, product.id, plan.stripeYearlyPriceId, plan.yearlyPrice, 'year', plan)
         : await archivePrice(stripe, plan.stripeYearlyPriceId);
+    const overage = plan.product === 'launchpad' ? await (await import('@/lib/launchpad/stripe-meters')).syncOveragePrices(stripe, payload, plan, product.id) : undefined;
 
     await payload.update({
       collection: 'plans',
@@ -38,6 +39,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan) {
         stripeProductId: product.id,
         stripeMonthlyPriceId: monthly,
         stripeYearlyPriceId: yearly,
+        ...(overage !== undefined ? { launchpad: { ...plan.launchpad, stripeOveragePrices: overage } } : {}),
         stripeSyncedAt: new Date().toISOString(),
         stripeSyncError: null,
       },

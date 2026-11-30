@@ -31,7 +31,7 @@ export default async function LaunchpadUsage() {
   ]);
   return (
     <>
-      <PageHead title="Usage" lead={`Your ${ent.plan} allowance${ent.source === 'default' ? ' (Launchpad plans open soon)' : ''}. Assistant requests reset on the 1st of each month.`} />
+      <PageHead title="Usage" lead={`Your ${ent.plan}${ent.source === 'plan' ? ' plan' : ' allowance'}. Build minutes, bandwidth and assistant requests reset on the 1st of each month.`} />
       <div className={s.usage}>
         <Meter label="Apps" used={apps.totalDocs} max={ent.maxApps} />
         <Meter label="Databases" used={dbs.totalDocs} max={ent.maxDatabases} />

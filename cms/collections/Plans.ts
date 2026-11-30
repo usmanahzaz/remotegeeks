@@ -62,6 +62,43 @@ export const Plans: CollectionConfig = {
     },
     { name: 'features', type: 'array', fields: [{ name: 'text', type: 'text', required: true }] },
     {
+      name: 'launchpad',
+      type: 'group',
+      label: 'Launchpad allowance',
+      admin: { condition: (data) => data?.product === 'launchpad', description: 'What a Launchpad customer on this plan may use. The entitlements service reads these for every action.' },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'maxApps', type: 'number', min: 0, defaultValue: 1, label: 'Apps' },
+          { name: 'cpus', type: 'number', min: 0.1, defaultValue: 0.5, label: 'vCPU per app', admin: { step: 0.1 } },
+          { name: 'memoryMb', type: 'number', min: 128, defaultValue: 512, label: 'Memory per app (MB)' },
+        ] },
+        { type: 'row', fields: [
+          { name: 'bandwidthGb', type: 'number', min: 0, defaultValue: 5, label: 'Bandwidth / month (GB)' },
+          { name: 'buildMinutes', type: 'number', min: 0, defaultValue: 300, label: 'Build minutes / month' },
+          { name: 'aiRequestsPerMonth', type: 'number', min: 0, defaultValue: 50, label: 'Assistant requests / month' },
+        ] },
+        { type: 'row', fields: [
+          { name: 'maxDatabases', type: 'number', min: 0, defaultValue: 0, label: 'Databases' },
+          { name: 'customDomains', type: 'checkbox', defaultValue: false, label: 'Custom domains' },
+          { name: 'previewDeploys', type: 'checkbox', defaultValue: false, label: 'Preview deployments' },
+          { name: 'sleepWhenIdle', type: 'checkbox', defaultValue: false, label: 'Apps sleep when idle' },
+        ] },
+        {
+          type: 'collapsible',
+          label: 'Usage above the allowance (overage)',
+          fields: [
+            { name: 'allowOverage', type: 'checkbox', defaultValue: false, label: 'Bill usage above the allowance', admin: { description: 'Off: usage stops at the allowance (new builds and assistant requests are blocked). On: extra usage is billed at these prices through Stripe meters.' } },
+            { type: 'row', fields: [
+              { name: 'overageBandwidthPerGb', type: 'number', min: 0, label: 'USD per extra GB', admin: { step: 0.01 } },
+              { name: 'overageBuildMinute', type: 'number', min: 0, label: 'USD per extra build minute', admin: { step: 0.001 } },
+              { name: 'overageAiRequest', type: 'number', min: 0, label: 'USD per extra assistant request', admin: { step: 0.001 } },
+            ] },
+            { name: 'stripeOveragePrices', type: 'json', admin: { readOnly: true, description: 'Metered Stripe prices (set by the sync)' } },
+          ],
+        },
+      ],
+    },
+    {
       name: 'provisioning',
       type: 'group',
       admin: { description: 'Used when services are created automatically (milestones 2 and 5).' },

@@ -8,7 +8,7 @@ export function startWorker() {
   if (g.__rgWorker) return; // dev hot-reload / double registration
   const run = async () => {
     try { await tick(await getPayload({ config })); } catch (err) { console.error('[worker] tick failed', err); }
-    try { const { syncActiveDeployments } = await import('../launchpad/service'); await syncActiveDeployments(); const { checkPendingDomains } = await import('../launchpad/domains'); await checkPendingDomains(); } catch (err) { console.error('[worker] launchpad sync failed', err); }
+    try { const { syncActiveDeployments } = await import('../launchpad/service'); await syncActiveDeployments(); const { checkPendingDomains } = await import('../launchpad/domains'); await checkPendingDomains(); const { billingTick } = await import('../launchpad/billing-sync'); await billingTick(await getPayload({ config })); const g2 = globalThis as { __lpMeterAt?: number }; if (!g2.__lpMeterAt || Date.now() - g2.__lpMeterAt > 3_600_000) { g2.__lpMeterAt = Date.now(); const { meterAll } = await import('../launchpad/metering'); await meterAll(await getPayload({ config })); } } catch (err) { console.error('[worker] launchpad sync failed', err); }
   };
   g.__rgWorker = setInterval(run, 60_000);
   setTimeout(run, 15_000); // first run shortly after start-up

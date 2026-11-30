@@ -137,6 +137,12 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
   const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
   if (!app.providerRef) throw new ProviderError('This app isn’t set up yet. Try again in a moment.');
   if (app.status === 'suspended') throw new ProviderError('This app is suspended. Resolve the billing issue to deploy again.');
+  if (!opts.rollbackOf) {
+    // Builds use build minutes: stop at the allowance unless the plan bills overage
+    const { canBuild } = await import('./metering');
+    const can = await canBuild(payload, idOf(app.organisation));
+    if (!can.ok) throw new ProviderError(can.reason);
+  }
 
   // A newer deployment replaces any that are still running for this app
   const running = await payload.find({ collection: 'launchpad-deployments', where: { and: [{ app: { equals: app.id } }, { status: { in: ['queued', 'building', 'deploying'] } }] }, limit: 20, depth: 0, overrideAccess: true });

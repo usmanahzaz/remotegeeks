@@ -101,6 +101,8 @@ export interface DeploymentProvider {
 
   createDatabase(projectRef: string, opts: { engine: DatabaseEngine; name: string; serverRef?: string | null }): Promise<{ ref: string }>;
   deleteDatabase(ref: string): Promise<void>;
+  startDatabase(ref: string): Promise<void>;
+  stopDatabase(ref: string): Promise<void>;
   getDatabaseConnectionInfo(ref: string): Promise<DatabaseConnection>;
 
   listServers(): Promise<ServerInfo[]>;

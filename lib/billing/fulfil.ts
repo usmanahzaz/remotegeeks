@@ -70,24 +70,26 @@ export async function fulfilCheckoutSession(payload: Payload, sessionId: string)
   let service = existing;
   if (!service) {
     const plan = await payload.findByID({ collection: 'plans', id: planId, overrideAccess: true });
-    if (plan.product === 'launchpad') throw new Error(`Launchpad plan ${plan.slug} reached the hosting checkout; Launchpad is sold from its own section`);
     try {
       service = await payload.create({
         collection: 'services',
         overrideAccess: true,
         data: {
-          label: meta.label || plan.name,
+          label: plan.product === 'launchpad' ? 'Launchpad' : meta.label || plan.name,
           domain: meta.domain || undefined,
           organisation: Number(organisationId),
           plan: plan.id,
           product: plan.product,
           interval: (meta.interval as Interval) || 'month',
-          status: 'provisioning',
+          // Launchpad has nothing to set up at the supplier: the allowance applies as soon as it's paid
+          status: plan.product === 'launchpad' ? 'active' : 'provisioning',
+          ...(plan.product === 'launchpad' ? { activatedAt: new Date().toISOString() } : {}),
           stripeCheckoutSessionId: sessionId,
           stripeSubscriptionId: idOf(session.subscription),
         },
       });
       await audit(payload, { action: 'billing.service_purchased', actorType: 'customer', actorId: meta.customerId, entity: 'services', entityId: String(service.id), meta: { plan: plan.slug, interval: meta.interval } });
+      if (service.product === 'launchpad') await (await import('@/lib/launchpad/billing-sync')).onLaunchpadServiceChange(payload, service, null);
     } catch (err) {
       // Lost a race with the webhook (unique session id) — use the record it created
       service = await findService(payload, { stripeCheckoutSessionId: sessionId });
@@ -153,6 +155,7 @@ export async function syncSubscription(payload: Payload, sub: Stripe.Subscriptio
   if (!changed) return service;
 
   const updated = await payload.update({ collection: 'services', id: service.id, overrideAccess: true, data });
+  if (updated.product === 'launchpad') await (await import('@/lib/launchpad/billing-sync')).onLaunchpadServiceChange(payload, updated, service);
   if (status !== service.status) {
     await audit(payload, { action: 'billing.service_status', actorType: 'system', entity: 'services', entityId: String(service.id), meta: { from: service.status, to: status, stripeStatus: sub.status } });
   }

@@ -36,7 +36,7 @@ export const Services: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'product', type: 'select', required: true, options: [{ label: 'Domain', value: 'domain' }, { label: 'Premium Email', value: 'email' }, { label: 'Google Workspace', value: 'workspace' }, { label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }] },
+        { name: 'product', type: 'select', required: true, options: [{ label: 'Domain', value: 'domain' }, { label: 'Premium Email', value: 'email' }, { label: 'Google Workspace', value: 'workspace' }, { label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }, { label: 'Launchpad', value: 'launchpad' }] },
         { name: 'status', type: 'select', required: true, defaultValue: 'pending_payment', index: true, options: SERVICE_STATUSES.map((s) => ({ ...s })) },
         { name: 'interval', type: 'select', options: [{ label: 'Monthly', value: 'month' }, { label: 'Yearly', value: 'year' }] },
       ],
@@ -83,6 +83,23 @@ export const Services: CollectionConfig = {
             { name: 'readyAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
           ],
         },
+      ],
+    },
+    {
+      // Launchpad: billing state written by lib/launchpad/billing-sync.ts (see docs/launchpad/BILLING_SYNC.md)
+      name: 'launchpadBilling',
+      type: 'group',
+      label: 'Launchpad billing',
+      admin: { condition: (data) => data?.product === 'launchpad', description: 'Filled in automatically from Stripe and the billing sync.' },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'graceEndsAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' }, description: 'Payment failed: apps are suspended after this' } },
+          { name: 'suspendedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+          { name: 'deleteAfter', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' }, description: 'Subscription ended: data kept until then, then eligible for deletion (never automatic)' } },
+        ] },
+        { name: 'pendingPlan', type: 'relationship', relationTo: 'plans', admin: { readOnly: true, description: 'Downgrade scheduled for the end of the period' } },
+        { name: 'notices', type: 'json', admin: { readOnly: true, description: 'Which billing emails were sent (so each goes once)' } },
+        { name: 'metering', type: 'json', admin: { readOnly: true, description: 'Usage reported to Stripe this period' } },
       ],
     },
     { name: 'currentPeriodEnd', type: 'date', label: 'Renews / ends' },

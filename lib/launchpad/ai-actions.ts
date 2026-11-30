@@ -42,6 +42,7 @@ export async function askAI(ref: string, question: string): Promise<Result> {
     const { app, organisation, customer, payload } = await ctxFor(ref);
     if (!(await allowed('lpedit', `ai:${organisation.id}`))) return { ok: false, error: TOO_MANY };
     const ent = await getEntitlements(organisation.id);
+    if (ent.state === 'suspended') return { ok: false, error: 'The assistant is paused while your Launchpad account is suspended for billing.' };
     if ((await aiUsage(organisation.id)) >= ent.aiRequestsPerMonth) return { ok: false, error: `You’ve used this month’s ${ent.aiRequestsPerMonth} assistant requests. They reset on the 1st, or upgrade for more.` };
 
     const prev = await payload.find({ collection: 'launchpad-ai-messages', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 12, depth: 0, overrideAccess: true });

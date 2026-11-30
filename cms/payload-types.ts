@@ -369,7 +369,7 @@ export interface Service {
    * Hosting plans only; domains and email have none
    */
   plan?: (number | null) | Plan;
-  product: 'domain' | 'email' | 'workspace' | 'web' | 'cloud';
+  product: 'domain' | 'email' | 'workspace' | 'web' | 'cloud' | 'launchpad';
   status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
   interval?: ('month' | 'year') | null;
   domain?: string | null;
@@ -411,6 +411,48 @@ export interface Service {
     checkedAt?: string | null;
     autoConfiguredAt?: string | null;
     readyAt?: string | null;
+  };
+  /**
+   * Filled in automatically from Stripe and the billing sync.
+   */
+  launchpadBilling?: {
+    /**
+     * Payment failed: apps are suspended after this
+     */
+    graceEndsAt?: string | null;
+    suspendedAt?: string | null;
+    /**
+     * Subscription ended: data kept until then, then eligible for deletion (never automatic)
+     */
+    deleteAfter?: string | null;
+    /**
+     * Downgrade scheduled for the end of the period
+     */
+    pendingPlan?: (number | null) | Plan;
+    /**
+     * Which billing emails were sent (so each goes once)
+     */
+    notices?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * Usage reported to Stripe this period
+     */
+    metering?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
   };
   currentPeriodEnd?: string | null;
   cancelAtPeriodEnd?: boolean | null;
@@ -467,6 +509,40 @@ export interface Plan {
         id?: string | null;
       }[]
     | null;
+  /**
+   * What a Launchpad customer on this plan may use. The entitlements service reads these for every action.
+   */
+  launchpad?: {
+    maxApps?: number | null;
+    cpus?: number | null;
+    memoryMb?: number | null;
+    bandwidthGb?: number | null;
+    buildMinutes?: number | null;
+    aiRequestsPerMonth?: number | null;
+    maxDatabases?: number | null;
+    customDomains?: boolean | null;
+    previewDeploys?: boolean | null;
+    sleepWhenIdle?: boolean | null;
+    /**
+     * Off: usage stops at the allowance (new builds and assistant requests are blocked). On: extra usage is billed at these prices through Stripe meters.
+     */
+    allowOverage?: boolean | null;
+    overageBandwidthPerGb?: number | null;
+    overageBuildMinute?: number | null;
+    overageAiRequest?: number | null;
+    /**
+     * Metered Stripe prices (set by the sync)
+     */
+    stripeOveragePrices?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
   /**
    * Used when services are created automatically (milestones 2 and 5).
    */
@@ -1244,6 +1320,10 @@ export interface LaunchpadApp {
    * Shown to the customer while the app is suspended (e.g. “Payment overdue”, “Abuse report”)
    */
   suspendedReason?: string | null;
+  /**
+   * Billing suspensions are lifted automatically when payment is recovered
+   */
+  suspendedBy?: ('staff' | 'billing') | null;
   createdBy?: (number | null) | Customer;
   updatedAt: string;
   createdAt: string;
@@ -1775,6 +1855,16 @@ export interface ServicesSelect<T extends boolean = true> {
         autoConfiguredAt?: T;
         readyAt?: T;
       };
+  launchpadBilling?:
+    | T
+    | {
+        graceEndsAt?: T;
+        suspendedAt?: T;
+        deleteAfter?: T;
+        pendingPlan?: T;
+        notices?: T;
+        metering?: T;
+      };
   currentPeriodEnd?: T;
   cancelAtPeriodEnd?: T;
   activatedAt?: T;
@@ -1921,6 +2011,25 @@ export interface PlansSelect<T extends boolean = true> {
     | {
         text?: T;
         id?: T;
+      };
+  launchpad?:
+    | T
+    | {
+        maxApps?: T;
+        cpus?: T;
+        memoryMb?: T;
+        bandwidthGb?: T;
+        buildMinutes?: T;
+        aiRequestsPerMonth?: T;
+        maxDatabases?: T;
+        customDomains?: T;
+        previewDeploys?: T;
+        sleepWhenIdle?: T;
+        allowOverage?: T;
+        overageBandwidthPerGb?: T;
+        overageBuildMinute?: T;
+        overageAiRequest?: T;
+        stripeOveragePrices?: T;
       };
   provisioning?:
     | T
@@ -2233,6 +2342,7 @@ export interface LaunchpadAppsSelect<T extends boolean = true> {
   lastDeployedAt?: T;
   settingsChangedAt?: T;
   suspendedReason?: T;
+  suspendedBy?: T;
   createdBy?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -2557,6 +2667,40 @@ export interface LaunchpadSetting {
    * Automatic hides Launchpad on the live site while deployments are simulated (preview mode), and shows it everywhere else.
    */
   portalAccess?: ('auto' | 'everyone' | 'hidden') | null;
+  /**
+   * Off: customers must pick a plan before deploying.
+   */
+  trialEnabled?: boolean | null;
+  trial?: {
+    maxApps?: number | null;
+    cpus?: number | null;
+    memoryMb?: number | null;
+    maxDatabases?: number | null;
+    bandwidthGb?: number | null;
+    buildMinutes?: number | null;
+    aiRequestsPerMonth?: number | null;
+    customDomains?: boolean | null;
+  };
+  /**
+   * Apps keep running; then they are suspended.
+   */
+  graceDays?: number | null;
+  /**
+   * Then it is only marked for deletion; staff delete it.
+   */
+  retentionDays?: number | null;
+  /**
+   * Stripe Billing Meters used for overage (created by the plan sync)
+   */
+  stripeMeters?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.
    */
@@ -4685,6 +4829,22 @@ export interface SupplierSettingsSelect<T extends boolean = true> {
  */
 export interface LaunchpadSettingsSelect<T extends boolean = true> {
   portalAccess?: T;
+  trialEnabled?: T;
+  trial?:
+    | T
+    | {
+        maxApps?: T;
+        cpus?: T;
+        memoryMb?: T;
+        maxDatabases?: T;
+        bandwidthGb?: T;
+        buildMinutes?: T;
+        aiRequestsPerMonth?: T;
+        customDomains?: T;
+      };
+  graceDays?: T;
+  retentionDays?: T;
+  stripeMeters?: T;
   defaultServerRef?: T;
   ramAlertPercent?: T;
   infraProviders?: T;

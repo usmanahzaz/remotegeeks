@@ -56,8 +56,9 @@ export const PRODUCT_LABEL: Record<string, string> = {
   workspace: 'Google Workspace',
   web: 'Web Hosting',
   cloud: 'Cloud Hosting',
+  launchpad: 'Launchpad',
 };
-export const PRODUCT_ICON: Record<string, IconName> = { domain: 'globe', email: 'mail', web: 'server', cloud: 'cloud' };
+export const PRODUCT_ICON: Record<string, IconName> = { domain: 'globe', email: 'mail', web: 'server', cloud: 'cloud', launchpad: 'rocket' };
 
 export const formatDate = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';

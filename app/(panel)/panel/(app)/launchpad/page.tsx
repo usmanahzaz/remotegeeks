@@ -60,7 +60,7 @@ export default async function LaunchpadHome() {
         <div className={`card ${s.usageItem}`}>
           <span>Each app gets</span>
           <strong>{ent.memoryMb >= 1024 ? `${ent.memoryMb / 1024} GB` : `${ent.memoryMb} MB`} <small>· {ent.cpus} vCPU</small></strong>
-          <small>{ent.plan} allowance{ent.source === 'default' ? ' (plans open soon)' : ''}</small>
+          <small>{ent.plan}{ent.source === 'plan' ? ' plan' : ' allowance'} · <Link href="/panel/launchpad/plans" className="link-inline">{ent.source === 'plan' ? 'Change plan' : 'See plans'}</Link></small>
         </div>
       </div>
 

@@ -327,6 +327,9 @@ export class CoolifyProvider implements DeploymentProvider {
     await this.call('DELETE', `/databases/${ref}`, undefined, { query: { delete_configurations: true, delete_volumes: true, docker_cleanup: true, delete_connected_networks: true } });
   }
 
+  async startDatabase(ref: string) { await this.call('POST', `/databases/${ref}/start`, undefined, { retry: false }); }
+  async stopDatabase(ref: string) { await this.call('POST', `/databases/${ref}/stop`, undefined, { retry: false }); }
+
   async getDatabaseConnectionInfo(ref: string): Promise<DatabaseConnection> {
     const d = await this.call<Json>('GET', `/databases/${ref}`);
     const type = String(d.database_type ?? '');

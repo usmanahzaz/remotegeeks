@@ -46,6 +46,38 @@ export const LaunchpadSettings: GlobalConfig = {
     },
     {
       type: 'collapsible',
+      label: 'Billing',
+      fields: [
+        { name: 'trialEnabled', type: 'checkbox', defaultValue: true, label: 'Accounts without a plan get the trial allowance', admin: { description: 'Off: customers must pick a plan before deploying.' } },
+        {
+          name: 'trial',
+          type: 'group',
+          label: 'Trial allowance',
+          admin: { condition: (data) => data?.trialEnabled !== false },
+          fields: [
+            { type: 'row', fields: [
+              { name: 'maxApps', type: 'number', min: 0, defaultValue: 1, label: 'Apps' },
+              { name: 'cpus', type: 'number', min: 0.1, defaultValue: 0.5, label: 'vCPU per app', admin: { step: 0.1 } },
+              { name: 'memoryMb', type: 'number', min: 128, defaultValue: 512, label: 'Memory per app (MB)' },
+            ] },
+            { type: 'row', fields: [
+              { name: 'maxDatabases', type: 'number', min: 0, defaultValue: 1, label: 'Databases' },
+              { name: 'bandwidthGb', type: 'number', min: 0, defaultValue: 5, label: 'Bandwidth / month (GB)' },
+              { name: 'buildMinutes', type: 'number', min: 0, defaultValue: 100, label: 'Build minutes / month' },
+              { name: 'aiRequestsPerMonth', type: 'number', min: 0, defaultValue: 20, label: 'Assistant requests / month' },
+            ] },
+            { name: 'customDomains', type: 'checkbox', defaultValue: false, label: 'Custom domains on the trial' },
+          ],
+        },
+        { type: 'row', fields: [
+          { name: 'graceDays', type: 'number', min: 0, max: 30, defaultValue: 7, label: 'Grace period after a failed payment (days)', admin: { description: 'Apps keep running; then they are suspended.' } },
+          { name: 'retentionDays', type: 'number', min: 7, max: 365, defaultValue: 30, label: 'Keep data after a subscription ends (days)', admin: { description: 'Then it is only marked for deletion; staff delete it.' } },
+        ] },
+        { name: 'stripeMeters', type: 'json', admin: { readOnly: true, description: 'Stripe Billing Meters used for overage (created by the plan sync)' } },
+      ],
+    },
+    {
+      type: 'collapsible',
       label: 'Servers',
       fields: [
         { name: 'defaultServerRef', type: 'text', label: 'Server for new apps', admin: { description: 'The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.' } },

@@ -113,6 +113,7 @@ export const LaunchpadApps: CollectionConfig = {
     { name: 'lastDeployedAt', type: 'date', admin: ts },
     { name: 'settingsChangedAt', type: 'date', admin: { ...ts, description: 'Last change to build, run or network settings (shows “Redeploy to apply”)' } },
     { name: 'suspendedReason', type: 'text', admin: { description: 'Shown to the customer while the app is suspended (e.g. “Payment overdue”, “Abuse report”)' } },
+    { name: 'suspendedBy', type: 'select', options: [{ label: 'RemoteGeeks staff', value: 'staff' }, { label: 'Billing', value: 'billing' }], admin: { readOnly: true, description: 'Billing suspensions are lifted automatically when payment is recovered' } },
     { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
   ],
 };

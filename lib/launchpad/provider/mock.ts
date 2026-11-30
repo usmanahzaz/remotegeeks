@@ -221,6 +221,8 @@ export class MockProvider implements DeploymentProvider {
 
   async createDatabase(_projectRef: string, opts: { engine: DatabaseEngine; name: string; serverRef?: string | null }) { return { ref: `mockdb-${opts.engine}-${rand()}` }; }
   async deleteDatabase() {}
+  async startDatabase() {}
+  async stopDatabase() {}
   async getDatabaseConnectionInfo(ref: string): Promise<DatabaseConnection> {
     const secret = crypto.createHmac('sha256', process.env.PAYLOAD_SECRET || 'mock').update(ref).digest('base64url').slice(0, 24);
     const engine = ref.includes('redis') ? 'redis' : ref.includes('mysql') ? 'mysql' : 'postgresql';
