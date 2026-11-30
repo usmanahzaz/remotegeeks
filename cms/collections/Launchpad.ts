@@ -1,0 +1,219 @@
+import type { CollectionConfig, Field } from 'payload';
+import { anyStaff, isCustomerUser, staff } from '../access';
+import { auditHooks } from '../audit';
+import { customerOrgIds } from './Organisations';
+
+/*
+ * Launchpad (app hosting). Our database is the source of truth; the deployment engine (Coolify, or the
+ * mock provider) only executes. Customers can read their organisation's records; every change goes
+ * through permission-checked server actions (lib/launchpad), never straight through the API.
+ */
+
+const GROUP = 'Launchpad';
+
+const orgAccess: CollectionConfig['access'] = {
+  read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+  create: staff('admin', 'support'),
+  update: staff('admin', 'support'),
+  delete: staff('admin'),
+};
+
+const organisation: Field = { name: 'organisation', type: 'relationship', relationTo: 'organisations', required: true, index: true };
+const providerRef: Field = { name: 'providerRef', type: 'text', index: true, admin: { readOnly: true, description: 'ID of this resource in the deployment engine (Coolify UUID)' } };
+const ts = { readOnly: true, date: { pickerAppearance: 'dayAndTime' as const } };
+
+export const APP_STATUSES = [
+  { label: 'New', value: 'created' },
+  { label: 'Building', value: 'building' },
+  { label: 'Deploying', value: 'deploying' },
+  { label: 'Live', value: 'live' },
+  { label: 'Failed', value: 'failed' },
+  { label: 'Stopped', value: 'stopped' },
+  { label: 'Suspended', value: 'suspended' },
+] as const;
+
+export const DEPLOYMENT_STATUSES = [
+  { label: 'Queued', value: 'queued' },
+  { label: 'Building', value: 'building' },
+  { label: 'Deploying', value: 'deploying' },
+  { label: 'Live', value: 'live' },
+  { label: 'Failed', value: 'failed' },
+  { label: 'Cancelled', value: 'cancelled' },
+  { label: 'Replaced', value: 'superseded' },
+] as const;
+
+export const LaunchpadProjects: CollectionConfig = {
+  slug: 'launchpad-projects',
+  labels: { singular: 'Project', plural: 'Projects' },
+  admin: { group: GROUP, useAsTitle: 'name', defaultColumns: ['name', 'organisation', 'createdAt'] },
+  access: orgAccess,
+  hooks: auditHooks('launchpad-projects'),
+  fields: [
+    organisation,
+    { type: 'row', fields: [{ name: 'name', type: 'text', required: true }, { name: 'slug', type: 'text', required: true, index: true }] },
+    providerRef,
+    { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
+  ],
+};
+
+export const LaunchpadApps: CollectionConfig = {
+  slug: 'launchpad-apps',
+  labels: { singular: 'App', plural: 'Apps' },
+  admin: { group: GROUP, useAsTitle: 'name', defaultColumns: ['name', 'organisation', 'status', 'framework', 'lastDeployedAt'], listSearchableFields: ['name', 'ref'] },
+  access: orgAccess,
+  hooks: auditHooks('launchpad-apps'),
+  fields: [
+    organisation,
+    { name: 'project', type: 'relationship', relationTo: 'launchpad-projects', required: true, index: true },
+    {
+      type: 'row',
+      fields: [
+        { name: 'name', type: 'text', required: true },
+        { name: 'ref', type: 'text', required: true, unique: true, index: true, admin: { description: 'Name + short ID, used in links and the default address (e.g. acme-store-7k2)' } },
+      ],
+    },
+    { name: 'status', type: 'select', required: true, defaultValue: 'created', index: true, options: APP_STATUSES.map((s) => ({ ...s })) },
+    {
+      name: 'source',
+      type: 'group',
+      fields: [
+        { name: 'kind', type: 'select', defaultValue: 'github', options: [{ label: 'GitHub repository', value: 'github' }, { label: 'Docker image', value: 'image' }] },
+        { type: 'row', fields: [{ name: 'repo', type: 'text', admin: { description: 'owner/name' } }, { name: 'branch', type: 'text' }] },
+        { name: 'installation', type: 'relationship', relationTo: 'launchpad-github-installations' },
+        { name: 'image', type: 'text' },
+      ],
+    },
+    {
+      name: 'build',
+      type: 'group',
+      fields: [
+        { type: 'row', fields: [{ name: 'framework', type: 'text' }, { name: 'buildPack', type: 'select', defaultValue: 'nixpacks', options: [{ label: 'Automatic (Nixpacks)', value: 'nixpacks' }, { label: 'Dockerfile', value: 'dockerfile' }, { label: 'Static site', value: 'static' }] }] },
+        { type: 'row', fields: [{ name: 'packageManager', type: 'text' }, { name: 'runtimeVersion', type: 'text', admin: { description: 'e.g. Node 20, Python 3.12' } }] },
+        { name: 'installCommand', type: 'text' },
+        { name: 'buildCommand', type: 'text' },
+        { name: 'startCommand', type: 'text' },
+        { type: 'row', fields: [{ name: 'rootDirectory', type: 'text', defaultValue: '/' }, { name: 'dockerfilePath', type: 'text' }, { name: 'publishDirectory', type: 'text' }] },
+        { name: 'detected', type: 'json', admin: { description: 'Which settings were detected from the repository and which were assumed' } },
+      ],
+    },
+    {
+      name: 'network',
+      type: 'group',
+      fields: [
+        { type: 'row', fields: [{ name: 'port', type: 'number', defaultValue: 3000, min: 1, max: 65535 }, { name: 'healthCheckPath', type: 'text', defaultValue: '/' }] },
+        { name: 'defaultHost', type: 'text', admin: { readOnly: true } },
+      ],
+    },
+    { type: 'row', fields: [{ name: 'autoDeploy', type: 'checkbox', defaultValue: true }, { name: 'previews', type: 'checkbox', defaultValue: false, label: 'Preview deployments' }] },
+    { name: 'limits', type: 'group', fields: [{ type: 'row', fields: [{ name: 'cpus', type: 'number', min: 0.1, admin: { step: 0.1 } }, { name: 'memoryMb', type: 'number', min: 128 }] }] },
+    providerRef,
+    { name: 'serverRef', type: 'text', admin: { readOnly: true } },
+    { name: 'currentDeployment', type: 'relationship', relationTo: 'launchpad-deployments' },
+    { name: 'lastDeployedAt', type: 'date', admin: ts },
+    { name: 'suspendedReason', type: 'text', admin: { readOnly: true } },
+    { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
+  ],
+};
+
+export const LaunchpadDeployments: CollectionConfig = {
+  slug: 'launchpad-deployments',
+  labels: { singular: 'Deployment', plural: 'Deployments' },
+  admin: { group: GROUP, useAsTitle: 'commitMessage', defaultColumns: ['app', 'status', 'kind', 'commitSha', 'trigger', 'createdAt'] },
+  access: orgAccess,
+  defaultSort: '-createdAt',
+  fields: [
+    organisation,
+    { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', required: true, index: true },
+    { type: 'row', fields: [
+      { name: 'status', type: 'select', required: true, defaultValue: 'queued', index: true, options: DEPLOYMENT_STATUSES.map((s) => ({ ...s })) },
+      { name: 'kind', type: 'select', defaultValue: 'production', options: [{ label: 'Production', value: 'production' }, { label: 'Preview', value: 'preview' }] },
+      { name: 'trigger', type: 'select', defaultValue: 'user', options: [{ label: 'You', value: 'user' }, { label: 'Git push', value: 'push' }, { label: 'AI assistant', value: 'ai' }, { label: 'API / AI tool', value: 'api' }, { label: 'Rollback', value: 'rollback' }] },
+    ] },
+    { type: 'row', fields: [{ name: 'branch', type: 'text' }, { name: 'commitSha', type: 'text' }, { name: 'prNumber', type: 'number' }] },
+    { type: 'row', fields: [{ name: 'commitMessage', type: 'text' }, { name: 'commitAuthor', type: 'text' }] },
+    { name: 'triggeredBy', type: 'relationship', relationTo: 'customers' },
+    { name: 'rollbackOf', type: 'relationship', relationTo: 'launchpad-deployments' },
+    providerRef,
+    { type: 'row', fields: [{ name: 'startedAt', type: 'date', admin: ts }, { name: 'finishedAt', type: 'date', admin: ts }, { name: 'durationSec', type: 'number', admin: { readOnly: true } }] },
+    { name: 'errorSummary', type: 'text', admin: { readOnly: true, description: 'Plain-language reason shown to the customer' } },
+    { name: 'errorHint', type: 'text', admin: { readOnly: true } },
+  ],
+};
+
+export const LaunchpadEnvVars: CollectionConfig = {
+  slug: 'launchpad-env-vars',
+  labels: { singular: 'Environment variable', plural: 'Environment variables' },
+  admin: { group: GROUP, useAsTitle: 'key', defaultColumns: ['key', 'app', 'isBuildTime', 'updatedAt'] },
+  access: orgAccess,
+  hooks: { afterChange: auditHooks('launchpad-env-vars').afterChange, afterDelete: auditHooks('launchpad-env-vars').afterDelete },
+  fields: [
+    organisation,
+    { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', required: true, index: true },
+    { name: 'key', type: 'text', required: true, index: true },
+    // Encrypted at rest (lib/crypto). Never returned by the API; read server-side only, never logged, never sent to the AI.
+    { name: 'valueEncrypted', type: 'text', access: { read: () => false }, admin: { hidden: true } },
+    { name: 'isBuildTime', type: 'checkbox', defaultValue: false, label: 'Available at build time' },
+    { name: 'source', type: 'select', defaultValue: 'user', options: [{ label: 'Set by you', value: 'user' }, { label: 'Database', value: 'database' }, { label: 'Launchpad', value: 'system' }] },
+    { name: 'updatedBy', type: 'relationship', relationTo: 'customers' },
+  ],
+};
+
+export const LaunchpadDatabases: CollectionConfig = {
+  slug: 'launchpad-databases',
+  labels: { singular: 'Database', plural: 'Databases' },
+  admin: { group: GROUP, useAsTitle: 'name', defaultColumns: ['name', 'engine', 'organisation', 'status'] },
+  access: orgAccess,
+  hooks: auditHooks('launchpad-databases'),
+  fields: [
+    organisation,
+    { name: 'project', type: 'relationship', relationTo: 'launchpad-projects', required: true, index: true },
+    { type: 'row', fields: [
+      { name: 'name', type: 'text', required: true },
+      { name: 'engine', type: 'select', required: true, options: [{ label: 'PostgreSQL', value: 'postgresql' }, { label: 'MySQL', value: 'mysql' }, { label: 'Redis', value: 'redis' }] },
+      { name: 'status', type: 'select', defaultValue: 'creating', options: [{ label: 'Creating', value: 'creating' }, { label: 'Running', value: 'running' }, { label: 'Stopped', value: 'stopped' }, { label: 'Failed', value: 'failed' }, { label: 'Suspended', value: 'suspended' }] },
+    ] },
+    { name: 'connectionEncrypted', type: 'text', access: { read: () => false }, admin: { hidden: true } },
+    { name: 'linkedApps', type: 'relationship', relationTo: 'launchpad-apps', hasMany: true, admin: { description: 'Apps that get this database’s connection variables' } },
+    providerRef,
+  ],
+};
+
+export const LaunchpadAppDomains: CollectionConfig = {
+  slug: 'launchpad-app-domains',
+  labels: { singular: 'App domain', plural: 'App domains' },
+  admin: { group: GROUP, useAsTitle: 'hostname', defaultColumns: ['hostname', 'app', 'dnsStatus', 'sslStatus', 'verifiedAt'] },
+  access: orgAccess,
+  hooks: auditHooks('launchpad-app-domains'),
+  fields: [
+    organisation,
+    { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', required: true, index: true },
+    // One hostname can only ever be attached to one app on the whole platform (prevents domain hijacking)
+    { name: 'hostname', type: 'text', required: true, unique: true, index: true },
+    { name: 'domain', type: 'relationship', relationTo: 'domains', admin: { description: 'Set when the domain is registered with RemoteGeeks' } },
+    { name: 'verifyToken', type: 'text', admin: { readOnly: true } },
+    { type: 'row', fields: [
+      { name: 'dnsStatus', type: 'select', defaultValue: 'pending', options: [{ label: 'Waiting for DNS', value: 'pending' }, { label: 'Verified', value: 'ok' }, { label: 'Pointing elsewhere', value: 'wrong' }] },
+      { name: 'sslStatus', type: 'select', defaultValue: 'pending', options: [{ label: 'Pending', value: 'pending' }, { label: 'Active', value: 'active' }, { label: 'Error', value: 'error' }] },
+    ] },
+    { type: 'row', fields: [{ name: 'verifiedAt', type: 'date', admin: ts }, { name: 'lastCheckedAt', type: 'date', admin: ts }] },
+    { name: 'lastCheck', type: 'json', admin: { readOnly: true } },
+    { name: 'disabledReason', type: 'text', admin: { readOnly: true } },
+  ],
+};
+
+export const LaunchpadGithubInstallations: CollectionConfig = {
+  slug: 'launchpad-github-installations',
+  labels: { singular: 'GitHub connection', plural: 'GitHub connections' },
+  admin: { group: GROUP, useAsTitle: 'accountLogin', defaultColumns: ['accountLogin', 'organisation', 'repositorySelection', 'createdAt'] },
+  access: orgAccess,
+  hooks: auditHooks('launchpad-github-installations'),
+  fields: [
+    organisation,
+    { type: 'row', fields: [{ name: 'installationId', type: 'text', required: true, index: true }, { name: 'accountLogin', type: 'text', required: true }, { name: 'accountType', type: 'text' }] },
+    { name: 'repositorySelection', type: 'select', defaultValue: 'selected', options: [{ label: 'All repositories', value: 'all' }, { label: 'Selected repositories', value: 'selected' }] },
+    { name: 'mock', type: 'checkbox', defaultValue: false, admin: { description: 'Demo connection (no GitHub App configured)' } },
+    { name: 'suspendedAt', type: 'date', admin: ts },
+  ],
+};
+
+export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations];

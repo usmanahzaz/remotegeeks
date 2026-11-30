@@ -1,0 +1,249 @@
+import crypto from 'crypto';
+import type { Payload } from 'payload';
+import type { LaunchpadApp, LaunchpadDeployment } from '@/cms/payload-types';
+import { audit } from '@/cms/audit';
+import { encrypt } from '@/lib/crypto';
+import { getPayload } from 'payload';
+import config from '@payload-config';
+import { getProvider, ProviderError, type AppSpec, type BuildPack, type DeployStatus } from './provider';
+import { getEntitlements } from './entitlements';
+
+/**
+ * Launchpad business logic. Every infrastructure action goes through the DeploymentProvider; our
+ * database records the result. Callers (server actions, API, AI tools) check permissions first.
+ */
+
+export const appDomain = () => (process.env.LAUNCHPAD_APP_DOMAIN || 'launchpad.example.com').toLowerCase();
+const TERMINAL: DeployStatus[] = ['live', 'failed', 'cancelled'];
+export const isTerminal = (s: string) => TERMINAL.includes(s as DeployStatus) || s === 'superseded';
+
+export const slugify = (s: string) =>
+  s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'app';
+const shortId = () => crypto.randomBytes(4).readUInt32BE(0).toString(36).slice(0, 3).padStart(3, '0');
+
+// No 'server-only' here: the background worker (instrumentation) imports this module too.
+const getPayloadClient = () => getPayload({ config });
+const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
+
+export type Actor = { customerId?: number; via: 'user' | 'ai' | 'api' | 'push' | 'system' };
+
+async function log(payload: Payload, actor: Actor, action: string, entity: string, entityId: string | number, meta?: Record<string, unknown>) {
+  await audit(payload, { action: `launchpad.${action}`, actorType: actor.customerId ? 'customer' : 'system', actorId: actor.customerId ? String(actor.customerId) : undefined, entity, entityId: String(entityId), meta: { via: actor.via, ...meta } });
+}
+
+export function specOf(app: LaunchpadApp, installationId = ''): AppSpec {
+  return {
+    name: app.ref,
+    source: app.source?.kind === 'image' ? { kind: 'image', image: app.source.image ?? '' } : { kind: 'github', repo: app.source?.repo ?? '', branch: app.source?.branch ?? 'main', installationId },
+    buildPack: (app.build?.buildPack ?? 'nixpacks') as BuildPack,
+    installCommand: app.build?.installCommand,
+    buildCommand: app.build?.buildCommand,
+    startCommand: app.build?.startCommand,
+    rootDirectory: app.build?.rootDirectory,
+    dockerfilePath: app.build?.dockerfilePath,
+    publishDirectory: app.build?.publishDirectory,
+    port: app.network?.port ?? 3000,
+    healthCheckPath: app.network?.healthCheckPath,
+    autoDeploy: !!app.autoDeploy,
+    previews: !!app.previews,
+    limits: { cpus: app.limits?.cpus ?? 0.5, memoryMb: app.limits?.memoryMb ?? 512 },
+    domains: app.network?.defaultHost ? [app.network.defaultHost] : [],
+  };
+}
+
+export type CreateAppInput = {
+  organisationId: number;
+  projectId?: number | null;
+  projectName?: string | null;
+  name: string;
+  source: { kind: 'github'; repo: string; branch: string; installationId: number };
+  build: { framework: string; buildPack: BuildPack; packageManager?: string | null; runtimeVersion?: string | null; installCommand?: string | null; buildCommand?: string | null; startCommand?: string | null; rootDirectory?: string | null; dockerfilePath?: string | null; publishDirectory?: string | null; detected?: Record<string, string> };
+  port: number;
+  healthCheckPath?: string | null;
+  env: { key: string; value: string }[];
+  commit?: { sha: string; message: string; author: string } | null;
+};
+
+/** Creates the project (if new) and the app, saves variables, then starts the first deployment. */
+export async function createApp(input: CreateAppInput, actor: Actor) {
+  const payload = await getPayloadClient();
+  const provider = getProvider();
+  const ent = await getEntitlements(input.organisationId);
+  const count = await payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: input.organisationId } }, overrideAccess: true });
+  if (count.totalDocs >= ent.maxApps) throw new ProviderError(`Your plan allows ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'}. Delete an app or upgrade to add more.`);
+
+  let project = input.projectId
+    ? await payload.findByID({ collection: 'launchpad-projects', id: input.projectId, depth: 0, overrideAccess: true })
+    : null;
+  if (project && idOf(project.organisation) !== input.organisationId) throw new ProviderError('That project belongs to another account.');
+  if (!project) {
+    const name = (input.projectName || input.name).trim().slice(0, 60) || 'My project';
+    const { ref } = await provider.createProject(name);
+    project = await payload.create({ collection: 'launchpad-projects', overrideAccess: true, data: { organisation: input.organisationId, name, slug: slugify(name), providerRef: ref, createdBy: actor.customerId } });
+    await log(payload, actor, 'project_created', 'launchpad-projects', project.id, { name });
+  }
+
+  const base = slugify(input.name);
+  let ref = `${base}-${shortId()}`;
+  for (let i = 0; i < 5 && (await payload.count({ collection: 'launchpad-apps', where: { ref: { equals: ref } }, overrideAccess: true })).totalDocs; i++) ref = `${base}-${shortId()}`;
+
+  const app = await payload.create({
+    collection: 'launchpad-apps',
+    overrideAccess: true,
+    data: {
+      organisation: input.organisationId,
+      project: project.id,
+      name: input.name.trim().slice(0, 60),
+      ref,
+      status: 'created',
+      source: { kind: 'github', repo: input.source.repo, branch: input.source.branch, installation: input.source.installationId },
+      build: { ...input.build, detected: input.build.detected ?? {} },
+      network: { port: input.port, healthCheckPath: input.healthCheckPath || '/', defaultHost: `${ref}.${appDomain()}` },
+      autoDeploy: true,
+      previews: false,
+      limits: { cpus: ent.cpus, memoryMb: ent.memoryMb },
+      createdBy: actor.customerId,
+    },
+  });
+
+  try {
+    const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', specOf(app, String(input.source.installationId)));
+    await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
+    app.providerRef = providerRef;
+    for (const v of input.env) await upsertEnv(payload, app, v.key, v.value, actor, false);
+    if (input.env.length) await provider.setEnvironmentVariables(providerRef, input.env.map((v) => ({ key: v.key, value: v.value, isBuildTime: false })));
+  } catch (err) {
+    await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { status: 'failed' } });
+    throw err;
+  }
+  await log(payload, actor, 'app_created', 'launchpad-apps', app.id, { ref, repo: input.source.repo, branch: input.source.branch });
+  const deployment = await startDeployment(app.id, actor, { commit: input.commit ?? null });
+  return { app, deployment };
+}
+
+async function upsertEnv(payload: Payload, app: LaunchpadApp, key: string, value: string, actor: Actor, push = true) {
+  const existing = await payload.find({ collection: 'launchpad-env-vars', where: { and: [{ app: { equals: app.id } }, { key: { equals: key } }] }, limit: 1, depth: 0, overrideAccess: true });
+  const data = { organisation: idOf(app.organisation), app: app.id, key, valueEncrypted: encrypt(value), updatedBy: actor.customerId };
+  if (existing.docs[0]) await payload.update({ collection: 'launchpad-env-vars', id: existing.docs[0].id, overrideAccess: true, data });
+  else await payload.create({ collection: 'launchpad-env-vars', overrideAccess: true, data: { ...data, isBuildTime: false, source: 'user' } });
+  if (push && app.providerRef) await getProvider().setEnvironmentVariables(app.providerRef, [{ key, value, isBuildTime: false }]);
+}
+
+/** Starts a deployment of the app's branch head (or a rollback) and records it. */
+export async function startDeployment(appId: number, actor: Actor, opts: { commit?: { sha: string; message: string; author: string } | null; rollbackOf?: LaunchpadDeployment | null } = {}) {
+  const payload = await getPayloadClient();
+  const provider = getProvider();
+  const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
+  if (!app.providerRef) throw new ProviderError('This app isn’t set up yet. Try again in a moment.');
+  if (app.status === 'suspended') throw new ProviderError('This app is suspended. Resolve the billing issue to deploy again.');
+
+  // A newer deployment replaces any that are still running for this app
+  const running = await payload.find({ collection: 'launchpad-deployments', where: { and: [{ app: { equals: app.id } }, { status: { in: ['queued', 'building', 'deploying'] } }] }, limit: 20, depth: 0, overrideAccess: true });
+  for (const d of running.docs) {
+    if (d.providerRef) await provider.cancelDeployment(d.providerRef).catch(() => undefined);
+    await payload.update({ collection: 'launchpad-deployments', id: d.id, overrideAccess: true, data: { status: 'superseded', finishedAt: new Date().toISOString() } });
+  }
+
+  const rollback = opts.rollbackOf;
+  const { deploymentRef } = rollback?.providerRef ? await provider.rollback(app.providerRef, rollback.providerRef) : await provider.deploy(app.providerRef, { commitSha: opts.commit?.sha });
+  const trigger = rollback ? 'rollback' : actor.via === 'ai' ? 'ai' : actor.via === 'api' ? 'api' : actor.via === 'push' ? 'push' : 'user';
+  const dep = await payload.create({
+    collection: 'launchpad-deployments',
+    overrideAccess: true,
+    data: {
+      organisation: idOf(app.organisation),
+      app: app.id,
+      status: 'queued',
+      kind: 'production',
+      trigger,
+      branch: app.source?.branch,
+      commitSha: rollback?.commitSha ?? opts.commit?.sha,
+      commitMessage: rollback ? `Rollback to ${rollback.commitSha ?? 'an earlier version'}${rollback.commitMessage ? `: ${rollback.commitMessage}` : ''}` : opts.commit?.message,
+      commitAuthor: rollback?.commitAuthor ?? opts.commit?.author,
+      triggeredBy: actor.customerId,
+      rollbackOf: rollback?.id,
+      providerRef: deploymentRef,
+      startedAt: new Date().toISOString(),
+    },
+  });
+  if (!app.currentDeployment) await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { status: 'building' } });
+  await log(payload, actor, rollback ? 'rollback_started' : 'deploy_started', 'launchpad-deployments', dep.id, { app: app.ref });
+  return dep;
+}
+
+/** Brings one deployment (and its app) in line with the engine. Safe to call often. */
+export async function syncDeployment(dep: LaunchpadDeployment) {
+  if (isTerminal(dep.status) || !dep.providerRef) return dep;
+  const payload = await getPayloadClient();
+  const info = await getProvider().getDeploymentStatus(dep.providerRef);
+  if (info.status === dep.status) return dep;
+  const appId = idOf(dep.app);
+  const finished = TERMINAL.includes(info.status);
+  const durationSec = finished && dep.startedAt ? Math.max(1, Math.round((new Date(info.finishedAt ?? Date.now()).getTime() - new Date(dep.startedAt).getTime()) / 1000)) : undefined;
+  const updated = await payload.update({
+    collection: 'launchpad-deployments', id: dep.id, overrideAccess: true,
+    data: { status: info.status, finishedAt: finished ? info.finishedAt ?? new Date().toISOString() : undefined, durationSec, errorSummary: info.error?.summary, errorHint: info.error?.hint },
+  });
+  const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
+  if (info.status === 'live') {
+    const prevLive = await payload.find({ collection: 'launchpad-deployments', where: { and: [{ app: { equals: appId } }, { status: { equals: 'live' } }, { id: { not_equals: dep.id } }] }, limit: 50, depth: 0, overrideAccess: true });
+    for (const p of prevLive.docs) await payload.update({ collection: 'launchpad-deployments', id: p.id, overrideAccess: true, data: { status: 'superseded' } });
+    await payload.update({ collection: 'launchpad-apps', id: appId, overrideAccess: true, data: { status: app.status === 'suspended' ? 'suspended' : 'live', currentDeployment: dep.id, lastDeployedAt: new Date().toISOString() } });
+  } else if (!app.currentDeployment && app.status !== 'suspended' && app.status !== 'stopped') {
+    // Never been live: the app's status follows this deployment. Once live, a failed deploy leaves the old version running.
+    const status = info.status === 'queued' ? 'building' : info.status === 'cancelled' ? 'failed' : info.status;
+    await payload.update({ collection: 'launchpad-apps', id: appId, overrideAccess: true, data: { status } });
+  }
+  return updated;
+}
+
+/** Refresh an organisation's in-progress deployments (pages showing their status call this before rendering). */
+export async function syncOrgDeployments(organisationId: number) {
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({ collection: 'launchpad-deployments', where: { and: [{ organisation: { equals: organisationId } }, { status: { in: ['queued', 'building', 'deploying'] } }] }, limit: 50, depth: 0, overrideAccess: true });
+  await Promise.all(docs.map((d) => syncDeployment(d).catch((err) => console.error('[launchpad] sync failed', d.id, err))));
+}
+
+/** Background: keep deployments nobody is watching up to date (called from the worker tick). */
+export async function syncActiveDeployments() {
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({ collection: 'launchpad-deployments', where: { status: { in: ['queued', 'building', 'deploying'] } }, limit: 100, depth: 0, overrideAccess: true });
+  for (const d of docs) await syncDeployment(d).catch((err) => console.error('[launchpad] sync failed', d.id, err));
+}
+
+export async function setAppRunning(appId: number, action: 'start' | 'stop' | 'restart', actor: Actor) {
+  const payload = await getPayloadClient();
+  const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
+  if (!app.providerRef) throw new ProviderError('This app isn’t set up yet.');
+  if (app.status === 'suspended') throw new ProviderError('This app is suspended.');
+  if (action !== 'stop' && !app.currentDeployment) throw new ProviderError('Deploy the app first.');
+  await getProvider()[action](app.providerRef);
+  if (action === 'stop') await payload.update({ collection: 'launchpad-apps', id: appId, overrideAccess: true, data: { status: 'stopped' } });
+  if (action === 'start') await payload.update({ collection: 'launchpad-apps', id: appId, overrideAccess: true, data: { status: 'live' } });
+  await log(payload, actor, `app_${action}`, 'launchpad-apps', appId, { app: app.ref });
+}
+
+export async function cancelDeployment(depId: number, actor: Actor) {
+  const payload = await getPayloadClient();
+  const dep = await payload.findByID({ collection: 'launchpad-deployments', id: depId, depth: 0, overrideAccess: true });
+  if (isTerminal(dep.status)) return dep;
+  if (dep.providerRef) await getProvider().cancelDeployment(dep.providerRef);
+  const updated = await payload.update({ collection: 'launchpad-deployments', id: depId, overrideAccess: true, data: { status: 'cancelled', finishedAt: new Date().toISOString() } });
+  const app = await payload.findByID({ collection: 'launchpad-apps', id: idOf(dep.app), depth: 0, overrideAccess: true });
+  if (!app.currentDeployment) await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { status: 'failed' } });
+  await log(payload, actor, 'deploy_cancelled', 'launchpad-deployments', depId, { app: app.ref });
+  return updated;
+}
+
+export async function deleteApp(appId: number, actor: Actor) {
+  const payload = await getPayloadClient();
+  const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
+  if (app.providerRef) await getProvider().deleteApplication(app.providerRef);
+  for (const c of ['launchpad-env-vars', 'launchpad-app-domains', 'launchpad-deployments'] as const) {
+    await payload.delete({ collection: c, where: { app: { equals: appId } }, overrideAccess: true });
+  }
+  await payload.delete({ collection: 'launchpad-apps', id: appId, overrideAccess: true });
+  await log(payload, actor, 'app_deleted', 'launchpad-apps', appId, { app: app.ref, repo: app.source?.repo });
+}
+
+export { upsertEnv };

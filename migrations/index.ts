@@ -16,6 +16,7 @@ import * as migration_20261129_214600_google_workspace from './20261129_214600_g
 import * as migration_20261129_232922_pricing_cost_lock from './20261129_232922_pricing_cost_lock';
 import * as migration_20261130_002034_plan_intro_offer from './20261130_002034_plan_intro_offer';
 import * as migration_20261130_145330_launchpad_page from './20261130_145330_launchpad_page';
+import * as migration_20261130_150947_launchpad_core from './20261130_150947_launchpad_core';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20261130_145330_launchpad_page.up,
     down: migration_20261130_145330_launchpad_page.down,
-    name: '20261130_145330_launchpad_page'
+    name: '20261130_145330_launchpad_page',
+  },
+  {
+    up: migration_20261130_150947_launchpad_core.up,
+    down: migration_20261130_150947_launchpad_core.down,
+    name: '20261130_150947_launchpad_core'
   },
 ];

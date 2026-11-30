@@ -88,6 +88,13 @@ export interface Config {
     'supplier-transactions': SupplierTransaction;
     'contact-submissions': ContactSubmission;
     'early-access': EarlyAccess;
+    'launchpad-projects': LaunchpadProject;
+    'launchpad-apps': LaunchpadApp;
+    'launchpad-deployments': LaunchpadDeployment;
+    'launchpad-env-vars': LaunchpadEnvVar;
+    'launchpad-databases': LaunchpadDatabase;
+    'launchpad-app-domains': LaunchpadAppDomain;
+    'launchpad-github-installations': LaunchpadGithubInstallation;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -135,6 +142,13 @@ export interface Config {
     'supplier-transactions': SupplierTransactionsSelect<false> | SupplierTransactionsSelect<true>;
     'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
     'early-access': EarlyAccessSelect<false> | EarlyAccessSelect<true>;
+    'launchpad-projects': LaunchpadProjectsSelect<false> | LaunchpadProjectsSelect<true>;
+    'launchpad-apps': LaunchpadAppsSelect<false> | LaunchpadAppsSelect<true>;
+    'launchpad-deployments': LaunchpadDeploymentsSelect<false> | LaunchpadDeploymentsSelect<true>;
+    'launchpad-env-vars': LaunchpadEnvVarsSelect<false> | LaunchpadEnvVarsSelect<true>;
+    'launchpad-databases': LaunchpadDatabasesSelect<false> | LaunchpadDatabasesSelect<true>;
+    'launchpad-app-domains': LaunchpadAppDomainsSelect<false> | LaunchpadAppDomainsSelect<true>;
+    'launchpad-github-installations': LaunchpadGithubInstallationsSelect<false> | LaunchpadGithubInstallationsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -1134,6 +1148,219 @@ export interface EarlyAccess {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-projects".
+ */
+export interface LaunchpadProject {
+  id: number;
+  organisation: number | Organisation;
+  name: string;
+  slug: string;
+  /**
+   * ID of this resource in the deployment engine (Coolify UUID)
+   */
+  providerRef?: string | null;
+  createdBy?: (number | null) | Customer;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-apps".
+ */
+export interface LaunchpadApp {
+  id: number;
+  organisation: number | Organisation;
+  project: number | LaunchpadProject;
+  name: string;
+  /**
+   * Name + short ID, used in links and the default address (e.g. acme-store-7k2)
+   */
+  ref: string;
+  status: 'created' | 'building' | 'deploying' | 'live' | 'failed' | 'stopped' | 'suspended';
+  source?: {
+    kind?: ('github' | 'image') | null;
+    /**
+     * owner/name
+     */
+    repo?: string | null;
+    branch?: string | null;
+    installation?: (number | null) | LaunchpadGithubInstallation;
+    image?: string | null;
+  };
+  build?: {
+    framework?: string | null;
+    buildPack?: ('nixpacks' | 'dockerfile' | 'static') | null;
+    packageManager?: string | null;
+    /**
+     * e.g. Node 20, Python 3.12
+     */
+    runtimeVersion?: string | null;
+    installCommand?: string | null;
+    buildCommand?: string | null;
+    startCommand?: string | null;
+    rootDirectory?: string | null;
+    dockerfilePath?: string | null;
+    publishDirectory?: string | null;
+    /**
+     * Which settings were detected from the repository and which were assumed
+     */
+    detected?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
+  network?: {
+    port?: number | null;
+    healthCheckPath?: string | null;
+    defaultHost?: string | null;
+  };
+  autoDeploy?: boolean | null;
+  previews?: boolean | null;
+  limits?: {
+    cpus?: number | null;
+    memoryMb?: number | null;
+  };
+  /**
+   * ID of this resource in the deployment engine (Coolify UUID)
+   */
+  providerRef?: string | null;
+  serverRef?: string | null;
+  currentDeployment?: (number | null) | LaunchpadDeployment;
+  lastDeployedAt?: string | null;
+  suspendedReason?: string | null;
+  createdBy?: (number | null) | Customer;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-github-installations".
+ */
+export interface LaunchpadGithubInstallation {
+  id: number;
+  organisation: number | Organisation;
+  installationId: string;
+  accountLogin: string;
+  accountType?: string | null;
+  repositorySelection?: ('all' | 'selected') | null;
+  /**
+   * Demo connection (no GitHub App configured)
+   */
+  mock?: boolean | null;
+  suspendedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-deployments".
+ */
+export interface LaunchpadDeployment {
+  id: number;
+  organisation: number | Organisation;
+  app: number | LaunchpadApp;
+  status: 'queued' | 'building' | 'deploying' | 'live' | 'failed' | 'cancelled' | 'superseded';
+  kind?: ('production' | 'preview') | null;
+  trigger?: ('user' | 'push' | 'ai' | 'api' | 'rollback') | null;
+  branch?: string | null;
+  commitSha?: string | null;
+  prNumber?: number | null;
+  commitMessage?: string | null;
+  commitAuthor?: string | null;
+  triggeredBy?: (number | null) | Customer;
+  rollbackOf?: (number | null) | LaunchpadDeployment;
+  /**
+   * ID of this resource in the deployment engine (Coolify UUID)
+   */
+  providerRef?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  durationSec?: number | null;
+  /**
+   * Plain-language reason shown to the customer
+   */
+  errorSummary?: string | null;
+  errorHint?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-env-vars".
+ */
+export interface LaunchpadEnvVar {
+  id: number;
+  organisation: number | Organisation;
+  app: number | LaunchpadApp;
+  key: string;
+  valueEncrypted?: string | null;
+  isBuildTime?: boolean | null;
+  source?: ('user' | 'database' | 'system') | null;
+  updatedBy?: (number | null) | Customer;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-databases".
+ */
+export interface LaunchpadDatabase {
+  id: number;
+  organisation: number | Organisation;
+  project: number | LaunchpadProject;
+  name: string;
+  engine: 'postgresql' | 'mysql' | 'redis';
+  status?: ('creating' | 'running' | 'stopped' | 'failed' | 'suspended') | null;
+  connectionEncrypted?: string | null;
+  /**
+   * Apps that get this database’s connection variables
+   */
+  linkedApps?: (number | LaunchpadApp)[] | null;
+  /**
+   * ID of this resource in the deployment engine (Coolify UUID)
+   */
+  providerRef?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-app-domains".
+ */
+export interface LaunchpadAppDomain {
+  id: number;
+  organisation: number | Organisation;
+  app: number | LaunchpadApp;
+  hostname: string;
+  /**
+   * Set when the domain is registered with RemoteGeeks
+   */
+  domain?: (number | null) | Domain;
+  verifyToken?: string | null;
+  dnsStatus?: ('pending' | 'ok' | 'wrong') | null;
+  sslStatus?: ('pending' | 'active' | 'error') | null;
+  verifiedAt?: string | null;
+  lastCheckedAt?: string | null;
+  lastCheck?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  disabledReason?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
@@ -1285,6 +1512,34 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'early-access';
         value: number | EarlyAccess;
+      } | null)
+    | ({
+        relationTo: 'launchpad-projects';
+        value: number | LaunchpadProject;
+      } | null)
+    | ({
+        relationTo: 'launchpad-apps';
+        value: number | LaunchpadApp;
+      } | null)
+    | ({
+        relationTo: 'launchpad-deployments';
+        value: number | LaunchpadDeployment;
+      } | null)
+    | ({
+        relationTo: 'launchpad-env-vars';
+        value: number | LaunchpadEnvVar;
+      } | null)
+    | ({
+        relationTo: 'launchpad-databases';
+        value: number | LaunchpadDatabase;
+      } | null)
+    | ({
+        relationTo: 'launchpad-app-domains';
+        value: number | LaunchpadAppDomain;
+      } | null)
+    | ({
+        relationTo: 'launchpad-github-installations';
+        value: number | LaunchpadGithubInstallation;
       } | null)
     | ({
         relationTo: 'media';
@@ -1837,6 +2092,168 @@ export interface EarlyAccessSelect<T extends boolean = true> {
   message?: T;
   status?: T;
   notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-projects_select".
+ */
+export interface LaunchpadProjectsSelect<T extends boolean = true> {
+  organisation?: T;
+  name?: T;
+  slug?: T;
+  providerRef?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-apps_select".
+ */
+export interface LaunchpadAppsSelect<T extends boolean = true> {
+  organisation?: T;
+  project?: T;
+  name?: T;
+  ref?: T;
+  status?: T;
+  source?:
+    | T
+    | {
+        kind?: T;
+        repo?: T;
+        branch?: T;
+        installation?: T;
+        image?: T;
+      };
+  build?:
+    | T
+    | {
+        framework?: T;
+        buildPack?: T;
+        packageManager?: T;
+        runtimeVersion?: T;
+        installCommand?: T;
+        buildCommand?: T;
+        startCommand?: T;
+        rootDirectory?: T;
+        dockerfilePath?: T;
+        publishDirectory?: T;
+        detected?: T;
+      };
+  network?:
+    | T
+    | {
+        port?: T;
+        healthCheckPath?: T;
+        defaultHost?: T;
+      };
+  autoDeploy?: T;
+  previews?: T;
+  limits?:
+    | T
+    | {
+        cpus?: T;
+        memoryMb?: T;
+      };
+  providerRef?: T;
+  serverRef?: T;
+  currentDeployment?: T;
+  lastDeployedAt?: T;
+  suspendedReason?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-deployments_select".
+ */
+export interface LaunchpadDeploymentsSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  status?: T;
+  kind?: T;
+  trigger?: T;
+  branch?: T;
+  commitSha?: T;
+  prNumber?: T;
+  commitMessage?: T;
+  commitAuthor?: T;
+  triggeredBy?: T;
+  rollbackOf?: T;
+  providerRef?: T;
+  startedAt?: T;
+  finishedAt?: T;
+  durationSec?: T;
+  errorSummary?: T;
+  errorHint?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-env-vars_select".
+ */
+export interface LaunchpadEnvVarsSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  key?: T;
+  valueEncrypted?: T;
+  isBuildTime?: T;
+  source?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-databases_select".
+ */
+export interface LaunchpadDatabasesSelect<T extends boolean = true> {
+  organisation?: T;
+  project?: T;
+  name?: T;
+  engine?: T;
+  status?: T;
+  connectionEncrypted?: T;
+  linkedApps?: T;
+  providerRef?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-app-domains_select".
+ */
+export interface LaunchpadAppDomainsSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  hostname?: T;
+  domain?: T;
+  verifyToken?: T;
+  dnsStatus?: T;
+  sslStatus?: T;
+  verifiedAt?: T;
+  lastCheckedAt?: T;
+  lastCheck?: T;
+  disabledReason?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-github-installations_select".
+ */
+export interface LaunchpadGithubInstallationsSelect<T extends boolean = true> {
+  organisation?: T;
+  installationId?: T;
+  accountLogin?: T;
+  accountType?: T;
+  repositorySelection?: T;
+  mock?: T;
+  suspendedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

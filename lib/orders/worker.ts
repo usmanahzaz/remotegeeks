@@ -8,6 +8,7 @@ export function startWorker() {
   if (g.__rgWorker) return; // dev hot-reload / double registration
   const run = async () => {
     try { await tick(await getPayload({ config })); } catch (err) { console.error('[worker] tick failed', err); }
+    try { const { syncActiveDeployments } = await import('../launchpad/service'); await syncActiveDeployments(); } catch (err) { console.error('[worker] launchpad sync failed', err); }
   };
   g.__rgWorker = setInterval(run, 60_000);
   setTimeout(run, 15_000); // first run shortly after start-up
