@@ -51,7 +51,7 @@ export async function revokeToken(organisationId: number, customerId: number, id
 }
 
 /** For the REST API / MCP server (milestone 6): the token's organisation and scopes, or null. */
-export async function verifyToken(raw: string): Promise<{ organisationId: number; scopes: TokenScope[]; tokenId: number } | null> {
+export async function verifyToken(raw: string): Promise<{ organisationId: number; scopes: TokenScope[]; tokenId: number; customerId: number | null; name: string } | null> {
   if (!/^rglp_[A-Za-z0-9]{40}$/.test(raw)) return null;
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'launchpad-api-tokens', where: { tokenHash: { equals: hash(raw) } }, limit: 1, depth: 0, overrideAccess: true });
@@ -61,5 +61,5 @@ export async function verifyToken(raw: string): Promise<{ organisationId: number
   if (!t.lastUsedAt || Date.now() - new Date(t.lastUsedAt).getTime() > 60_000) {
     await payload.update({ collection: 'launchpad-api-tokens', id: t.id, overrideAccess: true, data: { lastUsedAt: new Date().toISOString() } }).catch(() => undefined);
   }
-  return { organisationId: typeof t.organisation === 'object' ? t.organisation.id : t.organisation, scopes: (t.scopes ?? []) as TokenScope[], tokenId: t.id };
+  return { organisationId: typeof t.organisation === 'object' ? t.organisation.id : t.organisation, scopes: (t.scopes ?? []) as TokenScope[], tokenId: t.id, customerId: t.createdBy ? (typeof t.createdBy === 'object' ? t.createdBy.id : t.createdBy) : null, name: t.name };
 }

@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@payloadcms/db-postgres": "^3.94.1",
     "@payloadcms/email-nodemailer": "^3.94.1",
     "@payloadcms/next": "^3.94.1",

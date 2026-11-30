@@ -1,0 +1,11 @@
+{
+  "name": "@remotegeeks/launchpad",
+  "version": "0.1.0",
+  "description": "Command-line tool for RemoteGeeks Launchpad: deploy, read logs and set variables from your terminal or AI coding tool.",
+  "type": "module",
+  "bin": { "launchpad": "bin/launchpad.mjs" },
+  "files": ["bin", "README.md"],
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "private": true
+}

@@ -16,7 +16,7 @@ export default async function AiToolsPage() {
   return (
     <>
       <PageHead title="Connect your AI tool" lead="Deploy and manage your apps from Claude Code, Cursor, ChatGPT or any tool that can call an API." />
-      <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="sparkle" size={16} /><span><strong>Coming soon:</strong> you can create tokens and copy the setup now; the Launchpad API, MCP server and CLI they connect to are switched on in an upcoming release. Until then, auto-deploy on git push already works with any AI tool that commits to GitHub.</span></div>
+      <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="sparkle" size={16} /><span>Your AI tool can now deploy, read logs, set variables and add domains through Launchpad’s <strong>MCP server</strong> and <strong>REST API</strong>. Every action is checked against the token’s permissions and recorded in each app’s Activity. Auto-deploy on git push works with any tool that commits to GitHub.</span></div>
       <AiTools
         canManage={role === 'owner' || role === 'developer'}
         mcpUrl={`${origin}/api/launchpad/mcp`}

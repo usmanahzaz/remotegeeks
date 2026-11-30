@@ -37,9 +37,9 @@ export const AI_TOOL_REGISTRY: AiTool[] = [
     steps: [
       { text: 'Connect your repository in New deployment → Deploy from GitHub, with auto-deploy on.' },
       { text: 'When ChatGPT (or Codex) commits to that branch on GitHub, Launchpad deploys it automatically.' },
-      { text: 'To deploy or read logs from a terminal ChatGPT is helping you in, use the Launchpad CLI:', code: 'npx launchpad login --token {{TOKEN}}\nnpx launchpad deploy', lang: 'bash' },
+      { text: 'To deploy or read logs from a terminal ChatGPT is helping you in, use the Launchpad CLI (or the REST API below):', code: 'npx @remotegeeks/launchpad login --token {{TOKEN}}\nnpx @remotegeeks/launchpad deploy --app <your-app>', lang: 'bash' },
     ],
-    note: 'Direct ChatGPT connector support depends on the authentication ChatGPT accepts for custom connectors; we’ll add it here once confirmed.',
+    note: 'The CLI is being published to npm; until then, use the REST API. Direct ChatGPT connector support depends on the sign-in ChatGPT accepts for custom connectors; we’ll add it here once confirmed.',
   },
   {
     id: 'any',
@@ -48,6 +48,8 @@ export const AI_TOOL_REGISTRY: AiTool[] = [
     method: 'REST API',
     steps: [
       { text: 'Send the token as a bearer header. For example, to list your apps:', code: 'curl -H "Authorization: Bearer {{TOKEN}}" {{API_URL}}/apps', lang: 'bash' },
+      { text: 'Deploy an app and follow it:', code: 'curl -X POST -H "Authorization: Bearer {{TOKEN}}" {{API_URL}}/apps/<your-app>/deploy\ncurl -H "Authorization: Bearer {{TOKEN}}" {{API_URL}}/deployments/<id>', lang: 'bash' },
+      { text: 'All endpoints are listed at {{API_URL}} (no token needed).' },
     ],
   },
 ];
