@@ -17,11 +17,11 @@ export const premiumEmail = {
     secondary: { label: 'Compare features', href: '#compare' } as Link,
     points: ['you@yourbusiness.com addresses', 'Webmail plus iPhone and Android apps', 'Spam and virus protection', '24/7 support from real people'],
     inbox: {
-      domain: 'acme-bakery.com',
+      domain: 'brambleandrye.com',
       rows: [
-        { initial: 'O', from: 'orders@acme-bakery.com', subject: 'New wholesale order #1042', time: '09:41', unread: true },
-        { initial: 'S', from: 'sam@acme-bakery.com', subject: 'Menu photos for Friday', time: '08:15', unread: true },
-        { initial: 'H', from: 'hello@acme-bakery.com', subject: 'Re: Catering for 40 guests', time: 'Yesterday', unread: false },
+        { initial: 'O', from: 'orders@brambleandrye.com', subject: 'New wholesale order #1042', time: '09:41', unread: true },
+        { initial: 'S', from: 'sam@brambleandrye.com', subject: 'Menu photos for Friday', time: '08:15', unread: true },
+        { initial: 'H', from: 'hello@brambleandrye.com', subject: 'Re: Catering for 40 guests', time: 'Yesterday', unread: false },
       ],
       badge: 'Read by the customer · 2 min ago',
     },

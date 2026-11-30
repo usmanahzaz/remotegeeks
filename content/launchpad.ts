@@ -28,11 +28,11 @@ export const launchpad = {
 
   /** The animated deploy card in the hero. */
   deploy: {
-    app: 'acme-store',
+    app: 'kitefield-store',
     branch: 'main',
     commit: 'Add checkout page',
     steps: ['Cloning repository', 'Detected Next.js 15 · npm', 'Installing dependencies', 'Building', 'Starting on port 3000', 'Issuing HTTPS certificate'],
-    url: 'acme-store-7k2.remotegeeks.online',
+    url: 'kitefield-store-7k2.remotegeeks.online',
     status: 'Live',
   },
 
@@ -53,7 +53,7 @@ export const launchpad = {
         label: 'Deploy with AI',
         title: 'Deploy from Claude Code, Cursor or ChatGPT.',
         text: 'Connect your AI coding tool once with a personal token. Then ask it to deploy, read logs or set variables, right from your editor.',
-        lines: ['> deploy this app to Launchpad', '→ Using Launchpad tools', '✓ Live at acme-store-7k2.remotegeeks.online'],
+        lines: ['> deploy this app to Launchpad', '→ Using Launchpad tools', '✓ Live at kitefield-store-7k2.remotegeeks.online'],
       },
       {
         icon: 'bolt' as IconName,
@@ -106,7 +106,7 @@ export const launchpad = {
       'Proposes changes you can review before applying',
       'Every action it takes is recorded in your audit log',
     ],
-    app: 'acme-store',
+    app: 'kitefield-store',
     failedStep: 'Deploy failed · 2 min ago',
     logLines: ['> next start', 'ready - started server on 0.0.0.0:8080', 'Health check failed: no response on port 3000'],
     question: 'Why did my deploy fail?',
@@ -129,7 +129,7 @@ export const launchpad = {
       { icon: 'backup' as IconName, title: 'Daily backups', text: 'Managed databases are backed up every day so you can restore when you need to.' },
       { icon: 'trend' as IconName, title: 'Monitored around the clock', text: 'Health checks restart apps that stop responding, and we watch server capacity for you.' },
     ],
-    certNote: 'Our cloud provider operates data centres certified to standards such as ISO/IEC 27001 and SOC 2. Those certifications belong to the provider.',
+    certNote: 'Our cloud providers operate data centres certified to standards such as ISO/IEC 27001 and SOC 2. Those certifications belong to the providers.',
   },
 
   features: {

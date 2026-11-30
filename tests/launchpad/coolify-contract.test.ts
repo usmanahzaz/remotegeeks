@@ -50,7 +50,7 @@ test('create project + GitHub app with the right fields', async () => {
   const p = provider(f);
   const { ref: prj } = await p.createProject('Shop');
   const { ref } = await p.createApplication(prj, {
-    name: 'store-7k2', source: { kind: 'github', repo: 'acme/store', branch: 'main', installationId: '1' }, buildPack: 'nixpacks',
+    name: 'store-7k2', source: { kind: 'github', repo: 'kitefield/store', branch: 'main', installationId: '1' }, buildPack: 'nixpacks',
     installCommand: 'npm ci', buildCommand: 'npm run build', startCommand: 'npm start', rootDirectory: '/', port: 3000, healthCheckPath: '/health',
     autoDeploy: true, previews: false, limits: { cpus: 0.5, memoryMb: 512 }, domains: ['store-7k2.remotegeeks.online'],
   });
@@ -59,7 +59,7 @@ test('create project + GitHub app with the right fields', async () => {
   assert.equal(body.project_uuid, 'prj-1');
   assert.equal(body.server_uuid, 'srv-1');
   assert.equal(body.github_app_uuid, 'gh-1');
-  assert.equal(body.git_repository, 'acme/store');
+  assert.equal(body.git_repository, 'kitefield/store');
   assert.equal(body.build_pack, 'nixpacks');
   assert.equal(body.ports_exposes, '3000');
   assert.equal(body.limits_memory, '512m');

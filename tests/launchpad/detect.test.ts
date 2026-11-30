@@ -9,7 +9,7 @@ const filesOf = (name: string) => {
 };
 
 test('Next.js: framework, npm, commands and port detected', () => {
-  const d = detectFramework(filesOf('acme/store'));
+  const d = detectFramework(filesOf('kitefield/store'));
   assert.equal(d.framework, 'nextjs');
   assert.equal(d.packageManager, 'npm');
   assert.equal(d.installCommand, 'npm ci');
@@ -22,7 +22,7 @@ test('Next.js: framework, npm, commands and port detected', () => {
 });
 
 test('Express: pnpm and the port from PORT || 8080', () => {
-  const d = detectFramework(filesOf('acme/express-api'));
+  const d = detectFramework(filesOf('kitefield/express-api'));
   assert.equal(d.framework, 'express');
   assert.equal(d.packageManager, 'pnpm');
   assert.equal(d.port, 8080);
@@ -31,7 +31,7 @@ test('Express: pnpm and the port from PORT || 8080', () => {
 });
 
 test('Flask: Procfile start command detected, port assumed', () => {
-  const d = detectFramework(filesOf('acme/flask-dashboard'));
+  const d = detectFramework(filesOf('kitefield/flask-dashboard'));
   assert.equal(d.framework, 'flask');
   assert.equal(d.startCommand, 'python app.py');
   assert.equal(d.origin.startCommand, 'detected');
@@ -41,14 +41,14 @@ test('Flask: Procfile start command detected, port assumed', () => {
 });
 
 test('Vite: static build with dist and yarn', () => {
-  const d = detectFramework(filesOf('acme/marketing-site'));
+  const d = detectFramework(filesOf('kitefield/marketing-site'));
   assert.equal(d.buildPack, 'static');
   assert.equal(d.publishDirectory, 'dist');
   assert.equal(d.packageManager, 'yarn');
 });
 
 test('Laravel: PHP version and APP_KEY note', () => {
-  const d = detectFramework(filesOf('acme/laravel-shop'));
+  const d = detectFramework(filesOf('kitefield/laravel-shop'));
   assert.equal(d.framework, 'laravel');
   assert.equal(d.runtimeVersion, 'PHP 8.3');
   assert.ok(d.notes.some((n) => n.includes('APP_KEY')));
@@ -56,7 +56,7 @@ test('Laravel: PHP version and APP_KEY note', () => {
 });
 
 test('Dockerfile wins and EXPOSE gives the port', () => {
-  const d = detectFramework(filesOf('acme/worker'));
+  const d = detectFramework(filesOf('kitefield/worker'));
   assert.equal(d.buildPack, 'dockerfile');
   assert.equal(d.port, 9000);
 });

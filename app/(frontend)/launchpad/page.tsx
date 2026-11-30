@@ -8,6 +8,7 @@ import { SectionHead, ButtonLink, CtaBanner, FeatureGrid } from '@/components/ui
 import { PlanGrid } from '@/components/interactive';
 import { FaqSection } from '@/components/hosting/sections';
 import { DeployCard } from '@/components/launchpad/DeployCard';
+import { BrandLogo, hasBrandLogo } from '@/components/launchpad/BrandLogo';
 import s from '@/components/launchpad/launchpad.module.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,6 +21,17 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: 'summary_large_image', title: meta.title, description: meta.description },
   };
 }
+
+const WORKS_WITH = ['GitHub', 'Claude Code', 'Cursor'];
+const STRIP_STACK = ['Next.js', 'React', 'Node.js', 'Python', 'Django', 'Laravel', 'PHP', 'Vue', 'Docker', 'PostgreSQL', 'Redis'];
+
+/** Screenshots of the real portal (demo account "Kitefield", taken with scripts/dev/launchpad-demo.ts). */
+const SHOTS = [
+  { src: '/images/launchpad/projects.webp', alt: 'Launchpad dashboard listing projects and apps with their live status', title: 'Projects', text: '' },
+  { src: '/images/launchpad/app.webp', alt: 'An app’s overview with its latest deployment and live build log', title: 'Live build logs', text: 'Watch every build as it happens, then roll back to any earlier deploy in one click.' },
+  { src: '/images/launchpad/assistant.webp', alt: 'The AI assistant explaining why a build failed and how to fix it', title: 'An assistant that reads the logs', text: 'Failed build? It explains why in plain words and proposes the fix.' },
+  { src: '/images/launchpad/metrics.webp', alt: 'CPU, memory, network and disk charts for an app', title: 'Metrics against your limits', text: 'CPU, memory, network and disk, with your plan’s limits drawn in.' },
+];
 
 export default async function LaunchpadPage() {
   const [content, plans, providers] = await Promise.all([getContent('launchpad'), plansFor('launchpad'), getInfraProviders()]);
@@ -41,9 +53,43 @@ export default async function LaunchpadPage() {
               <ButtonLink href={hero.secondary.href} size="lg" variant="light">{hero.secondary.label}</ButtonLink>
             </div>
             <p className={`enter ${s.heroNote}`} style={{ ['--delay' as string]: '240ms' }}>{hero.note}</p>
+            <div className={`enter ${s.worksWith}`} style={{ ['--delay' as string]: '280ms' }}>
+              <span>Deploy from</span>
+              {WORKS_WITH.map((n) => <span key={n} className={s.worksItem}><BrandLogo name={n} size={18} />{n}</span>)}
+            </div>
           </div>
           <div className={`enter ${s.heroVisual}`} style={{ ['--delay' as string]: '260ms' }}>
             <DeployCard deploy={deploy} />
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Runs on (Launchpad settings) + stack ---------- */}
+      <section className={s.strip} aria-label="Infrastructure and supported technology">
+        <div className={`wrap ${s.stripInner}`}>
+          {providers.length > 0 && (
+            <div className={s.stripGroup}>
+              <span className={s.stripLabel}>{infrastructure.providersLabel}</span>
+              <span className={s.cloudList}>
+                {providers.map((p) =>
+                  p.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={p.value} src={p.logo} alt={p.label} className={s.providerLogo} />
+                  ) : (
+                    <span key={p.value} className={s.cloud}>
+                      {hasBrandLogo(p.value) ? <BrandLogo name={p.value} size={22} /> : <Icon name="cloud" size={20} stroke="var(--ink-2)" />}
+                      {p.label}
+                    </span>
+                  ),
+                )}
+              </span>
+            </div>
+          )}
+          <div className={s.stripGroup}>
+            <span className={s.stripLabel}>Runs your stack</span>
+            <span className={s.stackLogos}>
+              {STRIP_STACK.map((n) => <span key={n} title={n}><BrandLogo name={n} size={26} /></span>)}
+            </span>
           </div>
         </div>
       </section>
@@ -72,8 +118,33 @@ export default async function LaunchpadPage() {
         </div>
       </section>
 
+      {/* ---------- Product screenshots (real portal, demo account) ---------- */}
+      <section className="section section--tint">
+        <div className={`wrap ${s.stack}`}>
+          <SectionHead eyebrow="The dashboard" title="A real control room, not a control panel." lead="Every app gets live build logs, metrics, rollbacks and an assistant that knows its setup. This is the actual Launchpad dashboard." />
+          <Reveal className={s.shotMain}>
+            <figure className={s.shot}>
+              <span className={s.shotBar} aria-hidden="true"><i /><i /><i /><span>portal.remotegeeks.com/launchpad</span></span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={SHOTS[0].src} alt={SHOTS[0].alt} width={2880} height={1800} loading="lazy" />
+            </figure>
+          </Reveal>
+          <Reveal stagger className={s.shotGrid}>
+            {SHOTS.slice(1).map((sh) => (
+              <figure key={sh.src} className={s.shotCard}>
+                <span className={s.shot}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={sh.src} alt={sh.alt} width={1440} height={900} loading="lazy" />
+                </span>
+                <figcaption><strong>{sh.title}</strong>{sh.text}</figcaption>
+              </figure>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
       {/* ---------- How it works ---------- */}
-      <section id="how-it-works" className={`section section--tint ${s.anchor}`}>
+      <section id="how-it-works" className={`section ${s.anchor}`}>
         <div className={`wrap ${s.stack}`}>
           <SectionHead center eyebrow={how.eyebrow} title={how.title} />
           <Reveal stagger as="ol" className={s.flow}>
@@ -95,7 +166,9 @@ export default async function LaunchpadPage() {
           <SectionHead eyebrow={frameworks.eyebrow} title={frameworks.title} lead={frameworks.lead} />
           <Reveal stagger as="ul" className={s.frameworks}>
             {frameworks.items.map((f) => (
-              <li key={f.label} className={s.framework}><span className={s.monoTile} aria-hidden="true">{f.mono}</span>{f.label}</li>
+              <li key={f.label} className={s.framework}>
+                <span className={s.monoTile} aria-hidden="true">{hasBrandLogo(f.label) ? <BrandLogo name={f.label} size={20} /> : f.mono}</span>{f.label}
+              </li>
             ))}
           </Reveal>
         </div>
@@ -145,21 +218,6 @@ export default async function LaunchpadPage() {
       <section className="section">
         <div className={`wrap ${s.stack}`}>
           <SectionHead eyebrow={infrastructure.eyebrow} title={infrastructure.title} lead={infrastructure.lead} />
-          {providers.length > 0 && (
-            <Reveal className={s.providers}>
-              <span className={s.providersLabel}>{infrastructure.providersLabel}</span>
-              <span className={s.providerList}>
-                {providers.map((p) =>
-                  p.logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={p.value} src={p.logo} alt={p.label} className={s.providerLogo} />
-                  ) : (
-                    <span key={p.value} className={s.providerBadge}><Icon name="cloud" size={16} stroke="var(--accent)" />{p.label}</span>
-                  ),
-                )}
-              </span>
-            </Reveal>
-          )}
           <FeatureGrid items={infrastructure.points} min={300} />
           <p className={s.fine}>{infrastructure.certNote}</p>
         </div>

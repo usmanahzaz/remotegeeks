@@ -16,7 +16,7 @@ export const webHosting = {
     primary: { label: 'See plans', href: '#plans' } as Link,
     secondary: { label: 'Migrate my site', href: '#migration' } as Link,
     panel: {
-      domain: 'acme-bakery.com',
+      domain: 'brambleandrye.com',
       meta: 'Business plan · Web Hosting',
       status: 'Online',
       stats: [
@@ -64,7 +64,7 @@ export const webHosting = {
     text: 'Install, update and stage WordPress from your dashboard. Core updates and SSL are handled for you.',
     rows: [
       { label: 'WordPress core', value: 'up to date', tone: 'green' },
-      { label: 'Staging site', value: 'staging.acme-bakery.com', tone: 'muted' },
+      { label: 'Staging site', value: 'staging.brambleandrye.com', tone: 'muted' },
     ] as { label: string; value: string; tone: 'green' | 'muted' }[],
     toggle: { label: 'Automatic updates', on: true },
   },
@@ -74,8 +74,8 @@ export const webHosting = {
     title: 'Professional email at your own domain.',
     text: 'Create mailboxes like hello@yourbusiness.com and use them in any mail app with IMAP and SMTP.',
     mailboxes: [
-      { initial: 'H', address: 'hello@acme-bakery.com', meta: 'Mailbox · Webmail, IMAP, SMTP', accent: true },
-      { initial: 'O', address: 'orders@acme-bakery.com', meta: 'Forwarder', accent: false },
+      { initial: 'H', address: 'hello@brambleandrye.com', meta: 'Mailbox · Webmail, IMAP, SMTP', accent: true },
+      { initial: 'O', address: 'orders@brambleandrye.com', meta: 'Forwarder', accent: false },
     ],
     create: '+ Create mailbox',
   },

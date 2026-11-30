@@ -26,7 +26,7 @@ const pkg = (o: object) => JSON.stringify(o, null, 2);
 
 export const MOCK_REPOS: MockRepo[] = [
   {
-    fullName: 'acme/store',
+    fullName: 'kitefield/store',
     description: 'Online store built with Next.js',
     private: true,
     defaultBranch: 'main',
@@ -40,13 +40,13 @@ export const MOCK_REPOS: MockRepo[] = [
       'package.json': pkg({ name: 'store', private: true, scripts: { dev: 'next dev', build: 'next build', start: 'next start' }, dependencies: { next: '15.4.2', react: '19.2.0', 'react-dom': '19.2.0' }, engines: { node: '>=20' } }),
       'package-lock.json': '{}',
       'next.config.mjs': 'export default {};',
-      '.env.example': 'NEXT_PUBLIC_SITE_NAME=Acme Store\nSTRIPE_SECRET_KEY=\n',
-      'app/page.tsx': 'export default function Page() { return <h1>Acme</h1>; }',
+      '.env.example': 'NEXT_PUBLIC_SITE_NAME=Kitefield Store\nSTRIPE_SECRET_KEY=\n',
+      'app/page.tsx': 'export default function Page() { return <h1>Kitefield</h1>; }',
     },
     behaviour: { listensOn: 3000 },
   },
   {
-    fullName: 'acme/express-api',
+    fullName: 'kitefield/express-api',
     description: 'REST API on Express',
     private: true,
     defaultBranch: 'main',
@@ -65,7 +65,7 @@ export const MOCK_REPOS: MockRepo[] = [
     behaviour: { listensOn: 8080, requiredEnv: [{ key: 'DATABASE_URL', error: 'Error: DATABASE_URL is not set. Cannot connect to the database.' }] },
   },
   {
-    fullName: 'acme/flask-dashboard',
+    fullName: 'kitefield/flask-dashboard',
     description: 'Internal dashboard (Flask)',
     private: true,
     defaultBranch: 'main',
@@ -80,7 +80,7 @@ export const MOCK_REPOS: MockRepo[] = [
     behaviour: { listensOn: 5001 },
   },
   {
-    fullName: 'acme/marketing-site',
+    fullName: 'kitefield/marketing-site',
     description: 'Marketing site (Vite + React)',
     private: false,
     defaultBranch: 'main',
@@ -95,14 +95,14 @@ export const MOCK_REPOS: MockRepo[] = [
     behaviour: { listensOn: 80 },
   },
   {
-    fullName: 'acme/laravel-shop',
+    fullName: 'kitefield/laravel-shop',
     description: 'Shop backend (Laravel)',
     private: true,
     defaultBranch: 'main',
     branches: ['main'],
     commits: [{ sha: '0a7c3d9', message: 'Coupons', author: 'jo' }],
     files: {
-      'composer.json': pkg({ name: 'acme/laravel-shop', require: { php: '^8.3', 'laravel/framework': '^11.0' } }),
+      'composer.json': pkg({ name: 'kitefield/laravel-shop', require: { php: '^8.3', 'laravel/framework': '^11.0' } }),
       'composer.lock': '{}',
       'artisan': '#!/usr/bin/env php',
       '.env.example': 'APP_NAME=Shop\nAPP_ENV=production\nAPP_KEY=\nDB_CONNECTION=mysql\n',
@@ -110,14 +110,14 @@ export const MOCK_REPOS: MockRepo[] = [
     behaviour: { listensOn: 80, requiredEnv: [{ key: 'APP_KEY', error: 'RuntimeException: No application encryption key has been specified.' }] },
   },
   {
-    fullName: 'acme/broken-build',
+    fullName: 'kitefield/payments',
     description: 'Next.js app with a missing package',
     private: true,
     defaultBranch: 'main',
     branches: ['main'],
     commits: [{ sha: 'dead0b1', message: 'Add payments', author: 'sam' }],
     files: {
-      'package.json': pkg({ name: 'broken-build', scripts: { build: 'next build', start: 'next start' }, dependencies: { next: '15.4.2', react: '19.2.0', 'react-dom': '19.2.0' } }),
+      'package.json': pkg({ name: 'payments', scripts: { build: 'next build', start: 'next start' }, dependencies: { next: '15.4.2', react: '19.2.0', 'react-dom': '19.2.0' } }),
       'package-lock.json': '{}',
       'app/pay/page.tsx': "import Stripe from 'stripe';",
     },
@@ -131,7 +131,7 @@ export const MOCK_REPOS: MockRepo[] = [
     },
   },
   {
-    fullName: 'acme/worker',
+    fullName: 'kitefield/worker',
     description: 'Background worker with a Dockerfile',
     private: true,
     defaultBranch: 'main',

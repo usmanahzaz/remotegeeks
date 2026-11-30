@@ -101,7 +101,7 @@ export class MockProvider implements DeploymentProvider {
       finishedAt = status === 'failed' ? iso(T.healthFail) : null;
       if (status === 'failed') {
         error = outcome.kind === 'port'
-          ? { summary: 'Your app started, but it didn’t answer on the expected port, so the health check failed.', hint: `The logs show it listening on port ${outcome.listensOn}. Set the port to  in the Networking tab and redeploy.` }
+          ? { summary: 'Your app started, but it didn’t answer on the expected port, so the health check failed.', hint: `The logs show it listening on port ${outcome.listensOn}. Set the port to ${outcome.listensOn} in the Networking tab and redeploy.` }
           : { summary: `Your app crashed on start because ${outcome.key} is not set.`, hint: `Add ${outcome.key} in Variables, then redeploy.` };
       }
     }

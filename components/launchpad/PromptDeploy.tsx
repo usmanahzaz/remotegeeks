@@ -95,7 +95,7 @@ export function PromptDeploy({ connected }: { connected: boolean }) {
                   <button type="button" className="btn btn--dark btn--sm" onClick={confirm} disabled={pending || !plan.limits.ok || !name.trim()}>{pending ? <><span className={p.spinner} /> Creating…</> : <><Icon name="check" size={14} /> Confirm and deploy</>}</button>
                 </div>
               </div>
-            ) : <div className={s.dnsSteps} style={{ borderTop: 0 }}><p style={{ fontSize: 14 }}>Try naming the repository, for example “Deploy acme/store”.</p></div>}
+            ) : <div className={s.dnsSteps} style={{ borderTop: 0 }}><p style={{ fontSize: 14 }}>Try naming the repository, for example “Deploy kitefield/store”.</p></div>}
           </div>
         )}
       </div>

@@ -97,7 +97,7 @@ export function WinClients() {
             <h3>Schedule send</h3>
             <div className={x.mockBody}>
               <div className={x.sheet}>
-                <div className={x.sheetHead}><Icon name="mail" size={14} />Q3 proposal — Acme</div>
+                <div className={x.sheetHead}><Icon name="mail" size={14} />Q3 proposal — Kitefield</div>
                 <div className={x.sendRow}><span>Sending at 8:00 AM</span><b>Their time</b></div>
                 <div className={x.bar}><span /></div>
                 <div className={x.sent}><Icon name="check" size={13} strokeWidth={2.6} />Delivered</div>

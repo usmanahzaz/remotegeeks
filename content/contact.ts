@@ -36,8 +36,8 @@ export const contact = {
     fields: [
       { name: 'name', label: 'Full name', autoComplete: 'name', placeholder: 'Jane Cooper' },
       { name: 'email', label: 'Work email', type: 'email', autoComplete: 'email', placeholder: 'jane@company.com' },
-      { name: 'company', label: 'Company', optional: true, autoComplete: 'organization', placeholder: 'Acme Inc.' },
-      { name: 'website', label: 'Website or repository', optional: true, placeholder: 'acme.com or github.com/acme/app' },
+      { name: 'company', label: 'Company', optional: true, autoComplete: 'organization', placeholder: 'Kitefield Inc.' },
+      { name: 'website', label: 'Website or repository', optional: true, placeholder: 'kitefield.com or github.com/kitefield/app' },
     ] as ContactInput[],
     message: { name: 'message', label: 'Message', placeholder: 'Tell us a little about your project…', multiline: true } as ContactInput,
     consent: { before: 'By sending this you agree to our ', link: { label: 'privacy policy', href: '#' }, after: '.' },

@@ -54,7 +54,7 @@ export function GithubWizard({ installations, projects, demo, appDomain }: { ins
     setError(null);
     const r = await connectGithub();
     if (!r.ok) return setError(r.error);
-    setInstall({ id: r.installationId, login: 'acme', mock: true });
+    setInstall({ id: r.installationId, login: 'kitefield', mock: true });
     router.refresh();
   });
 

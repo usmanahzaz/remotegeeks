@@ -7,6 +7,7 @@ import { revalidateSite } from '../revalidate';
 export const INFRA_PROVIDERS = [
   { value: 'google_cloud', label: 'Google Cloud', trademark: 'Google Cloud is a trademark of Google LLC.' },
   { value: 'aws', label: 'AWS', trademark: 'AWS is a trademark of Amazon.com, Inc. or its affiliates.' },
+  { value: 'azure', label: 'Microsoft Azure', trademark: 'Microsoft Azure is a trademark of the Microsoft group of companies.' },
 ] as const;
 export type InfraProvider = (typeof INFRA_PROVIDERS)[number]['value'];
 

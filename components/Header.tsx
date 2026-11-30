@@ -35,6 +35,44 @@ export function Header({ site }: { site: typeof SiteContent }) {
 
   const isActive = (href: string) => !href.includes('#') && href !== '/' && pathname.startsWith(href);
   const { hostingMenu } = site;
+  // The dropdown sits where the menu has an item with href "#menu" (first, if there isn't one)
+  const hasMenuSlot = site.nav.some((l) => l.href === '#menu');
+  const dropdown = (key: string) => (
+      <div key={key} className={styles.dropdownWrap} onMouseEnter={open} onMouseLeave={close}>
+        <button
+          className="nav-link"
+          aria-expanded={menuOpen}
+          aria-haspopup="true"
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          {hostingMenu.label}
+          <Icon name="chevron" size={12} strokeWidth={2.4} className={`${styles.chev} ${menuOpen ? styles.chevOpen : ''}`} />
+        </button>
+        {menuOpen && (
+          <div className={styles.dropdownPos}>
+            <div className={`drop ${styles.dropdown}`}>
+              <div className={styles.dropdownGrid}>
+                {hostingMenu.items.map((item) => (
+                  <Link key={item.href} href={item.href} className={styles.dropItem}>
+                    <span className="icon-tile icon-tile--accent">
+                      <Icon name={item.icon} stroke="var(--accent)" />
+                    </span>
+                    <span className={styles.dropText}>
+                      <span className={styles.dropTitle}>{item.label}</span>
+                      <span className={styles.dropDesc}>{item.text}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              <div className={styles.dropFooter}>
+                <span>{hostingMenu.footerText}</span>
+                <Link href={hostingMenu.footerLink.href} className="link-inline">{hostingMenu.footerLink.label}</Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+  );
 
   return (
     <header className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
@@ -45,45 +83,16 @@ export function Header({ site }: { site: typeof SiteContent }) {
         </Link>
 
         <nav className={`desk-only ${styles.nav}`} aria-label="Primary">
-          <div className={styles.dropdownWrap} onMouseEnter={open} onMouseLeave={close}>
-            <button
-              className="nav-link"
-              aria-expanded={menuOpen}
-              aria-haspopup="true"
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              {hostingMenu.label}
-              <Icon name="chevron" size={12} strokeWidth={2.4} className={`${styles.chev} ${menuOpen ? styles.chevOpen : ''}`} />
-            </button>
-            {menuOpen && (
-              <div className={styles.dropdownPos}>
-                <div className={`drop ${styles.dropdown}`}>
-                  <div className={styles.dropdownGrid}>
-                    {hostingMenu.items.map((item) => (
-                      <Link key={item.href} href={item.href} className={styles.dropItem}>
-                        <span className="icon-tile icon-tile--accent">
-                          <Icon name={item.icon} stroke="var(--accent)" />
-                        </span>
-                        <span className={styles.dropText}>
-                          <span className={styles.dropTitle}>{item.label}</span>
-                          <span className={styles.dropDesc}>{item.text}</span>
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                  <div className={styles.dropFooter}>
-                    <span>{hostingMenu.footerText}</span>
-                    <Link href={hostingMenu.footerLink.href} className="link-inline">{hostingMenu.footerLink.label}</Link>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-          {site.nav.map((l) => (
-            <Link key={l.href} href={l.href} className={`nav-link ${isActive(l.href) ? styles.active : ''}`}>
-              {l.label}
-            </Link>
-          ))}
+          {!hasMenuSlot && dropdown('menu')}
+          {site.nav.map((l) =>
+            l.href === '#menu' ? (
+              dropdown(l.href)
+            ) : (
+              <Link key={l.href} href={l.href} className={`nav-link ${isActive(l.href) ? styles.active : ''}`}>
+                {l.label}
+              </Link>
+            ),
+          )}
         </nav>
 
         <div className={`desk-only ${styles.actions}`}>
@@ -103,7 +112,7 @@ export function Header({ site }: { site: typeof SiteContent }) {
 
       {mobileOpen && (
         <div className={`mob-only drop ${styles.mobile}`}>
-          {[...hostingMenu.items, ...site.nav].map((l) => (
+          {(hasMenuSlot ? site.nav.flatMap((l) => (l.href === '#menu' ? hostingMenu.items : [l])) : [...hostingMenu.items, ...site.nav]).map((l) => (
             <Link key={l.label} href={l.href} className={styles.mobileLink}>
               {l.label}
               <Icon name="arrow" size={16} strokeWidth={2} />

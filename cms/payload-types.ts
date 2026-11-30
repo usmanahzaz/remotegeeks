@@ -1253,7 +1253,7 @@ export interface LaunchpadApp {
   project: number | LaunchpadProject;
   name: string;
   /**
-   * Name + short ID, used in links and the default address (e.g. acme-store-7k2)
+   * Name + short ID, used in links and the default address (e.g. kitefield-store-7k2)
    */
   ref: string;
   status: 'created' | 'building' | 'deploying' | 'live' | 'failed' | 'stopped' | 'suspended';
@@ -2718,7 +2718,7 @@ export interface LaunchpadSetting {
   /**
    * Only tick a provider while customer apps really run on it. The page shows its official logo if a file is in /public/brand/infra/ (e.g. google_cloud.svg), otherwise a text badge, plus the trademark line. Never claim a provider we do not use.
    */
-  infraProviders?: ('google_cloud' | 'aws')[] | null;
+  infraProviders?: ('google_cloud' | 'aws' | 'azure')[] | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { MockProvider, type MockAppView } from '../../lib/launchpad/provider/mock';
 
 const view = (over: Partial<MockAppView>): MockAppView => ({
-  name: 'x', repo: 'acme/store', framework: 'Next.js', buildPack: 'nixpacks', port: 3000, envKeys: [], limits: { cpus: 0.5, memoryMb: 512 }, running: true, ...over,
+  name: 'x', repo: 'kitefield/store', framework: 'Next.js', buildPack: 'nixpacks', port: 3000, envKeys: [], limits: { cpus: 0.5, memoryMb: 512 }, running: true, ...over,
 });
 
 async function runTo(p: MockProvider, appRef: string, ms: number) {
@@ -38,27 +38,27 @@ test('a correct app goes queued → building → live, with a full build log', a
 });
 
 test('wrong port fails the health check with a plain-language fix', async () => {
-  const p = new MockProvider(async () => view({ repo: 'acme/flask-dashboard', port: 8000 }));
+  const p = new MockProvider(async () => view({ repo: 'kitefield/flask-dashboard', port: 8000 }));
   const { info } = await runTo(p, 'app2', 40_000);
   assert.equal(info.status, 'failed');
   assert.match(info.error!.hint!, /5001/);
 });
 
 test('missing required variable crashes on start', async () => {
-  const p = new MockProvider(async () => view({ repo: 'acme/express-api', port: 8080 }));
+  const p = new MockProvider(async () => view({ repo: 'kitefield/express-api', port: 8080 }));
   const { info } = await runTo(p, 'app3', 40_000);
   assert.equal(info.status, 'failed');
   assert.match(info.error!.summary, /DATABASE_URL/);
 });
 
 test('setting the variable fixes it on the next deploy', async () => {
-  const p = new MockProvider(async () => view({ repo: 'acme/express-api', port: 8080, envKeys: ['DATABASE_URL'] }));
+  const p = new MockProvider(async () => view({ repo: 'kitefield/express-api', port: 8080, envKeys: ['DATABASE_URL'] }));
   const { info } = await runTo(p, 'app4', 40_000);
   assert.equal(info.status, 'live');
 });
 
 test('a build error fails early and never says the app went live', async () => {
-  const p = new MockProvider(async () => view({ repo: 'acme/broken-build' }));
+  const p = new MockProvider(async () => view({ repo: 'kitefield/payments' }));
   const { info, logs } = await runTo(p, 'app5', 15_000);
   assert.equal(info.status, 'failed');
   assert.match(info.error!.summary, /stripe/);
@@ -66,7 +66,7 @@ test('a build error fails early and never says the app went live', async () => {
 });
 
 test('rollbacks always succeed in the simulation', async () => {
-  const p = new MockProvider(async () => view({ repo: 'acme/broken-build' }));
+  const p = new MockProvider(async () => view({ repo: 'kitefield/payments' }));
   mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   try {
     const { deploymentRef } = await p.rollback('app6', 'whatever');

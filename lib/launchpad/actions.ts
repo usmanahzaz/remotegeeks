@@ -57,7 +57,7 @@ export async function connectGithub(): Promise<Result<{ installationId: number }
     if (githubConfigured()) throw new ProviderError('GitHub sign-in opens with the GitHub App setup.');
     const payload = await getPayloadClient();
     const existing = await payload.find({ collection: 'launchpad-github-installations', where: { and: [{ organisation: { equals: organisation.id } }, { mock: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true });
-    const inst = existing.docs[0] ?? await payload.create({ collection: 'launchpad-github-installations', overrideAccess: true, data: { organisation: organisation.id, installationId: `demo-${organisation.id}`, accountLogin: 'acme', accountType: 'Organization', repositorySelection: 'all', mock: true } });
+    const inst = existing.docs[0] ?? await payload.create({ collection: 'launchpad-github-installations', overrideAccess: true, data: { organisation: organisation.id, installationId: `demo-${organisation.id}`, accountLogin: 'kitefield', accountType: 'Organization', repositorySelection: 'all', mock: true } });
     if (!existing.docs[0]) await audit(payload, { action: 'launchpad.github_connected', actorType: 'customer', actorId: String(actor.customerId), entity: 'launchpad-github-installations', entityId: String(inst.id), meta: { mock: true } });
     revalidatePath('/panel/launchpad/new/github');
     return { ok: true, installationId: inst.id };
@@ -431,7 +431,7 @@ export async function planFromPrompt(prompt: string): Promise<Result<{ plan: Pro
   try {
     const { organisation, customer } = await ctx();
     const text = prompt.trim().slice(0, 1000);
-    if (text.length < 5) return { ok: false, error: 'Describe what you want to deploy, e.g. “Deploy acme/store with a Postgres database”.' };
+    if (text.length < 5) return { ok: false, error: 'Describe what you want to deploy, e.g. “Deploy kitefield/store with a Postgres database”.' };
     if (!(await allowed('lpedit', `plan:${organisation.id}`))) return { ok: false, error: TOO_MANY };
     const ent = await getEntitlements(organisation.id);
     const { aiUsage } = await import('./ai-actions');

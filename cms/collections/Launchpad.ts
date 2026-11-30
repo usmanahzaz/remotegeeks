@@ -70,7 +70,7 @@ export const LaunchpadApps: CollectionConfig = {
       type: 'row',
       fields: [
         { name: 'name', type: 'text', required: true },
-        { name: 'ref', type: 'text', required: true, unique: true, index: true, admin: { description: 'Name + short ID, used in links and the default address (e.g. acme-store-7k2)' } },
+        { name: 'ref', type: 'text', required: true, unique: true, index: true, admin: { description: 'Name + short ID, used in links and the default address (e.g. kitefield-store-7k2)' } },
       ],
     },
     { name: 'status', type: 'select', required: true, defaultValue: 'created', index: true, options: APP_STATUSES.map((s) => ({ ...s })) },

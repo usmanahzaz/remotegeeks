@@ -15,7 +15,7 @@ export const home = {
 
   dashboard: {
     services: [
-      { name: 'storefront', meta: 'React · storefront.acme.app', status: 'Live', live: true },
+      { name: 'storefront', meta: 'React · storefront.kitefield.app', status: 'Live', live: true },
       { name: 'api', meta: 'Node.js · 3 instances', status: 'Live', live: true },
       { name: 'ai-assistant', meta: 'Python · FastAPI', status: 'Building', live: false },
       { name: 'postgres', meta: 'PostgreSQL 16 · backups on', status: 'Healthy', live: true },
@@ -25,15 +25,15 @@ export const home = {
     log: [
       { time: '14:02:11', tag: 'deploy', text: 'main@4f2c91a build started' },
       { time: '14:02:52', tag: 'deploy', text: 'image built in 41s' },
-      { time: '14:02:58', tag: 'live', text: 'storefront.acme.app · SSL ok' },
+      { time: '14:02:58', tag: 'live', text: 'storefront.kitefield.app · SSL ok' },
     ],
     website: {
-      domain: 'acme-bakery.com',
+      domain: 'brambleandrye.com',
       meta: 'Business plan · WordPress 6 · PHP 8.3',
       stats: [
         { label: 'SSL', value: 'Active', sub: 'Auto-renews' },
         { label: 'Storage', value: 'NVMe', sub: '34% used' },
-        { label: 'Email', value: '3 mailboxes', sub: '@acme-bakery.com' },
+        { label: 'Email', value: '3 mailboxes', sub: '@brambleandrye.com' },
         { label: 'Last backup', value: '04:00', sub: 'Today' },
       ],
       tools: [
@@ -62,7 +62,7 @@ export const home = {
       text: 'Reliable hosting for websites, businesses and WordPress projects.',
       features: ['Website Hosting', 'WordPress Hosting', 'Business Email', 'Domains and SSL', 'Easy cPanel Management'],
       link: { label: 'Explore Web Hosting', href: '/web-hosting' },
-      chips: ['acme-bakery.com', 'SSL active', 'hello@ mailbox', 'WordPress 6', 'Daily backup'],
+      chips: ['brambleandrye.com', 'SSL active', 'hello@ mailbox', 'WordPress 6', 'Daily backup'],
     },
     cloud: {
       label: 'Cloud Hosting',
@@ -71,7 +71,7 @@ export const home = {
       features: ['GitHub Integration', 'One-Click Deployments', 'Docker Support', 'Multiple Languages', 'Database Management', 'Custom Domains'],
       link: { label: 'Explore Cloud Hosting', href: '/cloud-hosting' },
       command: 'git push origin main',
-      result: 'api.acme.app',
+      result: 'api.kitefield.app',
     },
   },
 
@@ -107,14 +107,14 @@ export const home = {
     title: 'From repository to production in five steps.',
     steps: [
       { title: 'Connect GitHub', text: 'Authorise RemoteGeeks once and choose which repositories it can access.', file: 'github',
-        log: [{ text: 'Authorising GitHub…', tone: 'muted' as LogTone }, { text: '✓ Connected as acme', tone: 'green' as LogTone }, { text: '✓ 12 repositories available', tone: 'green' as LogTone }] },
-      { title: 'Select a repository', text: 'Pick a repo and branch. We detect the framework and runtime.', file: 'acme/storefront',
-        log: [{ text: 'Importing acme/storefront@main', tone: 'plain' as LogTone }, { text: 'Detected: React · Node.js 22', tone: 'accent' as LogTone }, { text: 'Package manager: npm', tone: 'muted' as LogTone }] },
+        log: [{ text: 'Authorising GitHub…', tone: 'muted' as LogTone }, { text: '✓ Connected as kitefield', tone: 'green' as LogTone }, { text: '✓ 12 repositories available', tone: 'green' as LogTone }] },
+      { title: 'Select a repository', text: 'Pick a repo and branch. We detect the framework and runtime.', file: 'kitefield/storefront',
+        log: [{ text: 'Importing kitefield/storefront@main', tone: 'plain' as LogTone }, { text: 'Detected: React · Node.js 22', tone: 'accent' as LogTone }, { text: 'Package manager: npm', tone: 'muted' as LogTone }] },
       { title: 'Configure deployment', text: 'Build and start commands, environment variables and region.', file: 'service.config',
         log: [{ text: 'build    npm run build', tone: 'plain' as LogTone }, { text: 'start    npm start', tone: 'plain' as LogTone }, { text: 'env      DATABASE_URL → postgres', tone: 'accent' as LogTone }, { text: 'region   [REGION]', tone: 'muted' as LogTone }] },
       { title: 'Deploy application', text: 'Follow the build live. SSL is issued automatically.', file: 'deploy · 4f2c91a',
-        log: [{ text: '→ Building image', tone: 'plain' as LogTone }, { text: '→ Uploading artifacts', tone: 'plain' as LogTone }, { text: '→ Provisioning SSL', tone: 'plain' as LogTone }, { text: '✓ Live at storefront.acme.app', tone: 'green' as LogTone }] },
-      { title: 'Manage from one dashboard', text: 'Services, databases, domains and logs in one place.', file: 'acme / production',
+        log: [{ text: '→ Building image', tone: 'plain' as LogTone }, { text: '→ Uploading artifacts', tone: 'plain' as LogTone }, { text: '→ Provisioning SSL', tone: 'plain' as LogTone }, { text: '✓ Live at storefront.kitefield.app', tone: 'green' as LogTone }] },
+      { title: 'Manage from one dashboard', text: 'Services, databases, domains and logs in one place.', file: 'kitefield / production',
         log: [{ text: 'storefront     live     2 instances', tone: 'green' as LogTone }, { text: 'api            live     3 instances', tone: 'green' as LogTone }, { text: 'postgres       healthy  backups on', tone: 'green' as LogTone }, { text: 'ai-assistant   building', tone: 'amber' as LogTone }] },
     ] as { title: string; text: string; file: string; log: { text: string; tone: LogTone }[] }[],
   },
@@ -125,7 +125,7 @@ export const home = {
     text: 'Run Python APIs, agents and model-backed apps as services alongside your databases, with custom domains and SSL handled for you.',
     features: ['Python, Node.js and Docker runtimes', 'Managed PostgreSQL for app data', 'Environment variables for API keys', 'Scale instances as usage grows'],
     link: { label: 'Explore Cloud Hosting', href: '/cloud-hosting' },
-    domain: 'ai.acme.app',
+    domain: 'ai.kitefield.app',
   },
 
   infrastructure: {

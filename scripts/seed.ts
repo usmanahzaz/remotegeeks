@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import { PAGES } from '../lib/cms/pages';
+import { site } from '../content/site';
 import { toCms } from '../lib/cms/schema';
 import { PLAN_SEEDS } from '../content/plans';
 
@@ -59,9 +60,31 @@ for (const [slug, page] of Object.entries(PAGES)) {
   payload.logger.info(`Seeded ${page.label}`);
 }
 
+// 2a. Placeholder company names: the old generic sample name is replaced everywhere in saved pages
+{
+  const OLD = new RegExp(['a', 'c', 'm', 'e'].join(''), 'gi'); // spelled out so the word itself never appears in the code
+  const swap = (str: string) => str.replace(new RegExp(`${OLD.source}-bakery`, 'gi'), 'brambleandrye').replace(OLD, (m) => (m[0] === m[0].toUpperCase() ? (m === m.toUpperCase() ? 'KITEFIELD' : 'Kitefield') : 'kitefield'));
+  const walk = (v: unknown): [unknown, boolean] => {
+    if (typeof v === 'string') { const n = swap(v); return [n, n !== v]; }
+    if (Array.isArray(v)) { let ch = false; const out = v.map((x) => { const [n, c] = walk(x); ch ||= c; return n; }); return [out, ch]; }
+    if (v && typeof v === 'object') { let ch = false; const out: Record<string, unknown> = {}; for (const [k, x] of Object.entries(v)) { const [n, c] = walk(x); ch ||= c; out[k] = n; } return [out, ch]; }
+    return [v, false];
+  };
+  for (const slug of [...Object.keys(PAGES), 'site-settings']) {
+    const doc = (await payload.findGlobal({ slug: slug as keyof typeof PAGES, depth: 0 })) as unknown as Record<string, unknown>;
+    if (!doc?.updatedAt) continue;
+    const { id: _id, updatedAt: _u, createdAt: _c, globalType: _g, ...data } = doc;
+    const [next, changed] = walk(data);
+    if (changed) {
+      await payload.updateGlobal({ slug: slug as keyof typeof PAGES, depth: 0, data: next as never });
+      payload.logger.info(`Replaced placeholder company names in ${slug}`);
+    }
+  }
+}
+
 // 2b. One-off content fixes: replace old placeholder values only if nobody changed them
 const cloudPage = (await payload.findGlobal({ slug: 'cloud-hosting' })) as { canvas?: { workspace?: string } };
-if (cloudPage.canvas?.workspace === 'acme') {
+if (cloudPage.canvas?.workspace === 'kitefield') {
   await payload.updateGlobal({ slug: 'cloud-hosting', data: { canvas: { ...cloudPage.canvas, workspace: 'RemoteGeeks' } } as never });
   payload.logger.info('Renamed the Cloud Hosting demo workspace to RemoteGeeks');
 }
@@ -133,6 +156,64 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
       : cols;
     await payload.updateGlobal({ slug: 'site-settings', data: { hostingMenu: { ...s4.hostingMenu, items: newItems }, footer: { ...s4.footer, columns: newCols } } as never });
     payload.logger.info('Added Google Workspace to the site navigation');
+  }
+}
+
+// 2f2. Launchpad page: the certification note now covers several cloud providers (only if unchanged)
+{
+  const lp = (await payload.findGlobal({ slug: 'launchpad', depth: 0 })) as unknown as { infrastructure?: Record<string, unknown> };
+  if (lp.infrastructure?.certNote === 'Our cloud provider operates data centres certified to standards such as ISO/IEC 27001 and SOC 2. Those certifications belong to the provider.') {
+    await payload.updateGlobal({ slug: 'launchpad', depth: 0, data: { infrastructure: { ...lp.infrastructure, certNote: 'Our cloud providers operate data centres certified to standards such as ISO/IEC 27001 and SOC 2. Those certifications belong to the providers.' } } as never });
+    payload.logger.info('Updated the Launchpad certification note');
+  }
+}
+
+// 2g. Top menu restructure (Deploy · Domains · Email ▾ · WordPress · Pricing · Docs). Runs once: only while
+// the dropdown is still the old "Hosting" one, so later edits in the CMS are kept.
+{
+  const s5 = (await payload.findGlobal({ slug: 'site-settings' })) as { hostingMenu?: { label?: string }; footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] } };
+  if (s5.hostingMenu?.label === 'Hosting') {
+    const cols = s5.footer?.columns ?? [];
+    const products = site.footer.columns[0];
+    await payload.updateGlobal({
+      slug: 'site-settings',
+      data: {
+        nav: site.nav,
+        hostingMenu: site.hostingMenu,
+        footer: { ...s5.footer, columns: cols.map((c, i) => (i === 0 && c.title === products.title ? { ...c, links: products.links } : c)) },
+      } as never,
+    });
+    payload.logger.info('Updated the top menu (Deploy, Domains, Email, WordPress)');
+  }
+}
+
+// 2h. Launchpad launch: paid packages (no free plan), trial off, clouds shown, open in the portal.
+// Runs once, when there are no Launchpad plans yet; after that the admin owns all of it.
+{
+  const lpPlans = await payload.count({ collection: 'plans', where: { product: { equals: 'launchpad' } }, overrideAccess: true });
+  if (lpPlans.totalDocs === 0) {
+    const LP = [
+      {
+        slug: 'launchpad-starter', name: 'Starter', monthlyPrice: 9, yearlyPrice: 90, cta: 'Choose Starter', blurb: 'For side projects and small business sites.',
+        features: ['3 apps', '1 vCPU · 1 GB RAM per app', 'Custom domains + free HTTPS', '50 GB bandwidth', '500 build minutes', 'AI assistant (100 requests)'],
+        launchpad: { maxApps: 3, cpus: 1, memoryMb: 1024, bandwidthGb: 50, buildMinutes: 500, aiRequestsPerMonth: 100, maxDatabases: 1, customDomains: true, previewDeploys: false, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.1, overageBuildMinute: 0.01, overageAiRequest: 0.05 },
+      },
+      {
+        slug: 'launchpad-pro', name: 'Pro', monthlyPrice: 29, yearlyPrice: 290, cta: 'Choose Pro', featured: true, blurb: 'For production apps and growing teams.',
+        features: ['10 apps', '2 vCPU · 2 GB RAM per app', 'Preview deployments', '5 managed databases', '200 GB bandwidth', 'AI assistant (500 requests)'],
+        launchpad: { maxApps: 10, cpus: 2, memoryMb: 2048, bandwidthGb: 200, buildMinutes: 2000, aiRequestsPerMonth: 500, maxDatabases: 5, customDomains: true, previewDeploys: true, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.08, overageBuildMinute: 0.008, overageAiRequest: 0.04 },
+      },
+      {
+        slug: 'launchpad-business', name: 'Business', monthlyPrice: 79, yearlyPrice: 790, cta: 'Choose Business', blurb: 'For agencies and busy production workloads.',
+        features: ['30 apps', '4 vCPU · 8 GB RAM per app', 'Preview deployments', '15 managed databases', '1 TB bandwidth', 'AI assistant (2,000 requests)'],
+        launchpad: { maxApps: 30, cpus: 4, memoryMb: 8192, bandwidthGb: 1000, buildMinutes: 6000, aiRequestsPerMonth: 2000, maxDatabases: 15, customDomains: true, previewDeploys: true, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.06, overageBuildMinute: 0.006, overageAiRequest: 0.03 },
+      },
+    ];
+    for (const [i, p] of LP.entries()) {
+      await payload.create({ collection: 'plans', overrideAccess: true, data: { ...p, product: 'launchpad', active: true, sortOrder: 50 + i, features: p.features.map((text) => ({ text })) } as never });
+    }
+    await payload.updateGlobal({ slug: 'launchpad-settings', data: { trialEnabled: false, infraProviders: ['google_cloud', 'aws', 'azure'], portalAccess: 'everyone' } as never });
+    payload.logger.info('Launchpad: created Starter/Pro/Business plans, turned the free trial off, opened it in the portal');
   }
 }
 

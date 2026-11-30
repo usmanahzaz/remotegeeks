@@ -10,7 +10,7 @@ test('blocks miners, pools and phishing kits', () => {
 });
 
 test('ordinary apps pass', () => {
-  for (const ok of ['{"scripts":{"start":"next start"}}', 'FROM node:20\nCMD ["node","server.js"]', 'web: gunicorn app:app', 'acme/store', 'mining-data-dashboard']) {
+  for (const ok of ['{"scripts":{"start":"next start"}}', 'FROM node:20\nCMD ["node","server.js"]', 'web: gunicorn app:app', 'kitefield/store', 'mining-data-dashboard']) {
     assert.equal(matchBuiltIn(ok), null, ok);
   }
 });

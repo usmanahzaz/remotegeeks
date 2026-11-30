@@ -14,23 +14,24 @@ export const site = {
   loginHref: '/panel/login',
   getStartedHref: '/panel/signup',
 
+  /** The dropdown in the top menu. It appears where `nav` has an item with href "#menu". */
   hostingMenu: {
-    label: 'Hosting',
+    label: 'Email',
     items: [
-      { label: 'Web Hosting', href: '/web-hosting', icon: 'globe' as IconName, text: 'Websites, WordPress, business email and domains on cPanel.' },
-      { label: 'Cloud Hosting', href: '/cloud-hosting', icon: 'cloud' as IconName, text: 'Apps, containers, databases and AI projects from GitHub.' },
-      { label: 'Domains', href: '/domains', icon: 'pin' as IconName, text: 'Search, register and transfer domains with free WHOIS privacy.' },
       { label: 'Premium Email', href: '/premium-email', icon: 'mail' as IconName, text: 'Professional email on your own domain, on every device.' },
+      { label: 'Google Workspace', href: '/google-workspace', icon: 'layers' as IconName, text: 'Gmail on your domain with Drive, Meet, Docs and Gemini.' },
     ],
-    footerText: 'Not sure which one you need?',
-    footerLink: { label: 'Compare products →', href: '/#compare' },
+    footerText: 'Need a domain for your email?',
+    footerLink: { label: 'Search domains →', href: '/domains' },
   },
 
   nav: [
+    { label: 'Deploy', href: '/launchpad' },
+    { label: 'Domains', href: '/domains' },
+    { label: 'Email', href: '#menu' },
+    { label: 'WordPress', href: '/web-hosting' },
     { label: 'Pricing', href: '/#pricing' },
-    { label: 'Documentation', href: '/docs' },
-    { label: 'Resources', href: '/resources' },
-    { label: 'Contact', href: '/contact' },
+    { label: 'Docs', href: '/docs' },
   ] as Link[],
 
   footer: {
@@ -38,12 +39,12 @@ export const site = {
       {
         title: 'Products',
         links: [
-          { label: 'Web Hosting', href: '/web-hosting' },
-          { label: 'WordPress Hosting', href: '/web-hosting' },
+          { label: 'Launchpad (Deploy)', href: '/launchpad' },
           { label: 'Domains', href: '/domains' },
           { label: 'Premium Email', href: '/premium-email' },
+          { label: 'Google Workspace', href: '/google-workspace' },
+          { label: 'Managed WordPress', href: '/web-hosting' },
           { label: 'Cloud Hosting', href: '/cloud-hosting' },
-          { label: 'Databases', href: '/cloud-hosting' },
         ],
       },
       {

@@ -47,7 +47,7 @@ function heuristic(prompt: string, repos: Repo[]): PromptChoice {
     branch: branch && !['github', 'my', 'the'].includes(branch.toLowerCase()) ? branch : null,
     appName: null,
     database,
-    note: best ? `Picked ${best.fullName}${database ? ` with a ${database === 'postgresql' ? 'PostgreSQL' : database === 'mysql' ? 'MySQL' : 'Redis'} database` : ''}.` : 'I couldn’t tell which repository you mean. Mention its name, e.g. “deploy acme/store”.',
+    note: best ? `Picked ${best.fullName}${database ? ` with a ${database === 'postgresql' ? 'PostgreSQL' : database === 'mysql' ? 'MySQL' : 'Redis'} database` : ''}.` : 'I couldn’t tell which repository you mean. Mention its name, e.g. “deploy kitefield/store”.',
   };
 }
 
