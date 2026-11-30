@@ -20,6 +20,7 @@ import * as migration_20261130_150947_launchpad_core from './20261130_150947_lau
 import * as migration_20261130_152952_launchpad_settings_fields from './20261130_152952_launchpad_settings_fields';
 import * as migration_20261130_155235_launchpad_ai_tokens from './20261130_155235_launchpad_ai_tokens';
 import * as migration_20261130_164144_launchpad_billing from './20261130_164144_launchpad_billing';
+import * as migration_20261130_211904_launchpad_domain_checks from './20261130_211904_launchpad_domain_checks';
 
 export const migrations = [
   {
@@ -130,6 +131,11 @@ export const migrations = [
   {
     up: migration_20261130_164144_launchpad_billing.up,
     down: migration_20261130_164144_launchpad_billing.down,
-    name: '20261130_164144_launchpad_billing'
+    name: '20261130_164144_launchpad_billing',
+  },
+  {
+    up: migration_20261130_211904_launchpad_domain_checks.up,
+    down: migration_20261130_211904_launchpad_domain_checks.down,
+    name: '20261130_211904_launchpad_domain_checks'
   },
 ];

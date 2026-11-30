@@ -1,5 +1,7 @@
 import type { Payload } from 'payload';
 import { getProvider, providerName } from '@/lib/launchpad/provider';
+import { lookup } from '@/lib/email/resolve';
+import { appDomain } from '@/lib/launchpad/service';
 import d from './dashboard.module.css';
 
 /** Launchpad section of the admin dashboard: apps at a glance, server load (with the memory alert) and shortcuts. */
@@ -28,6 +30,12 @@ export async function LaunchpadAdmin({ payload }: { payload: Payload }) {
   } catch (err) {
     serverError = err instanceof Error ? err.message : 'Couldn’t reach the deployment engine.';
   }
+  // Default app addresses rely on a wildcard record: *.<app domain> → the app server
+  const probe = `lp-check-${Date.now().toString(36)}.${appDomain()}`;
+  const wildcard = await lookup(probe, 'A').catch(() => [] as string[]);
+  const serverIp = process.env.LAUNCHPAD_APP_SERVER_IP;
+  const wildcardOk = !!serverIp && wildcard.length > 0 && wildcard.every((ip) => ip === serverIp);
+  const wildcardText = !serverIp ? `App server IP not set (LAUNCHPAD_APP_SERVER_IP), so *.${appDomain()} can’t be checked yet` : wildcardOk ? `*.${appDomain()} points to the app server (${serverIp})` : wildcard.length ? `*.${appDomain()} points to ${wildcard.join(', ')}, not the app server (${serverIp})` : `No wildcard record for *.${appDomain()} yet: default app addresses won’t load`;
   const hot = servers.filter((s) => s.mem != null && s.mem >= alertAt);
 
   return (
@@ -38,6 +46,7 @@ export async function LaunchpadAdmin({ payload }: { payload: Payload }) {
           <li><a href="/admin/collections/launchpad-apps">{total} app{total === 1 ? '' : 's'}</a> · {live} live · <a href="/admin/collections/launchpad-apps?where[status][equals]=failed" className={failed ? d.warn : undefined}>{failed} failed</a> · <a href="/admin/collections/launchpad-apps?where[status][equals]=suspended">{suspended} suspended</a></li>
           <li><a href="/admin/collections/launchpad-deployments">{deploys} deployment{deploys === 1 ? '' : 's'} in 24 h</a>{failedDeploys ? <> · <span className={d.warn}>{failedDeploys} failed</span></> : null}</li>
           {hot.map((s) => <li key={s.ref}><a href="/admin/globals/launchpad-settings" className={d.bad}>{s.name}: memory at {s.mem}% (alert at {alertAt}%) — add capacity or move apps</a></li>)}
+          <li className={wildcardOk ? undefined : d.warn}>DNS: {wildcardText}</li>
           <li><a href="/admin/globals/launchpad-settings">Launchpad settings</a>: portal visibility, server for new apps{settings.defaultServerRef ? ` (now ${settings.defaultServerRef})` : ''}, public page providers</li>
           <li className={d.muted}>To suspend an app, open it and set Status to Suspended (its container stops and its domains are paused). Set it back to Live to restart.</li>
         </ul>

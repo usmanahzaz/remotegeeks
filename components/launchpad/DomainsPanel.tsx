@@ -18,7 +18,11 @@ export type DomainView = {
   instructions: DnsInstruction[];
   canAuto: boolean;
   disabledReason?: string | null;
-  lastCheck?: { txtOk?: boolean; routeOk?: boolean; seen?: string[] } | null;
+  lastCheck?: { txtOk?: boolean; routeOk?: boolean; seen?: string[]; problems?: { code: string; text: string }[] } | null;
+  /** Where the domain's DNS is hosted, with that provider's steps (null = unknown). */
+  guide?: { name: string; login: string; dnsSection: string; notes: string[] } | null;
+  /** For root domains: offer to add www too. */
+  suggestWww?: string | null;
 };
 
 function Copy({ text, label }: { text: string; label: string }) {
@@ -111,16 +115,34 @@ export function DomainsPanel({ appRef, defaultHost, domains, canManage, provider
                     );
                   })}
                 </div>
-                {d.dnsStatus === 'wrong' && d.lastCheck?.seen?.length ? <p className={p.fieldError}>Right now this domain points to {d.lastCheck.seen.join(', ')}. Replace that record with the one above.</p> : null}
-                <details className={s.help}>
-                  <summary>Where do I add these?</summary>
-                  <ul>
-                    <li><strong>Cloudflare:</strong> DNS → Records → Add record. Set the proxy to <em>DNS only</em> (grey cloud) until HTTPS is active.</li>
-                    <li><strong>GoDaddy:</strong> My Products → your domain → DNS → Add New Record.</li>
-                    <li><strong>Namecheap:</strong> Domain List → Manage → Advanced DNS → Add New Record.</li>
-                    <li>Use the “Name / host” exactly as shown. Most providers add your domain to the end automatically.</li>
+                {(d.lastCheck?.problems ?? []).filter((pr) => !(pr.code === 'txt_missing' && d.verified)).length > 0 && (
+                  <ul className={s.problems} role="status">
+                    {(d.lastCheck?.problems ?? []).filter((pr) => !(pr.code === 'txt_missing' && d.verified)).map((pr) => <li key={pr.code}>{pr.text}</li>)}
                   </ul>
-                </details>
+                )}
+                {d.guide ? (
+                  <div className={s.guide}>
+                    <strong>Your DNS is managed at {d.guide.name}</strong>
+                    <span>{d.guide.dnsSection}{d.guide.login && <> · <a href={d.guide.login} target="_blank" rel="noreferrer noopener" className="link-inline">Open {d.guide.name}</a></>}</span>
+                    {d.guide.notes.map((n) => <span key={n} className="muted">{n}</span>)}
+                  </div>
+                ) : (
+                  <details className={s.help}>
+                    <summary>Where do I add these?</summary>
+                    <ul>
+                      <li><strong>Cloudflare:</strong> DNS → Records → Add record. Set the proxy to <em>DNS only</em> (grey cloud) until HTTPS is active.</li>
+                      <li><strong>GoDaddy:</strong> My Products → your domain → DNS → Add New Record.</li>
+                      <li><strong>Namecheap:</strong> Domain List → Manage → Advanced DNS → Add New Record.</li>
+                      <li>Use the “Name / host” exactly as shown. Most providers add your domain to the end automatically.</li>
+                    </ul>
+                  </details>
+                )}
+                {d.suggestWww && canManage && (
+                  <div className={`${p.notice} ${p.noticeInfo}`} style={{ alignItems: 'center' }}>
+                    <span style={{ flex: 1 }}>Visitors often type <strong>{d.suggestWww}</strong>. Add it too, so both work.</span>
+                    <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => run(() => addDomain(appRef, d.suggestWww!))}>Add {d.suggestWww}</button>
+                  </div>
+                )}
                 {canManage && (
                   <div className={s.actionsRow}>
                     <button type="button" className="btn btn--light btn--sm" style={{ color: '#a1281f' }} disabled={pending} onClick={() => confirm(`Remove ${d.hostname} from this app?`) && run(() => deleteDomain(appRef, d.id))}>Remove domain</button>

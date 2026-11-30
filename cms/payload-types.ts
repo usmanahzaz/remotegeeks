@@ -1437,6 +1437,10 @@ export interface LaunchpadAppDomain {
   sslStatus?: ('pending' | 'active' | 'error') | null;
   verifiedAt?: string | null;
   lastCheckedAt?: string | null;
+  /**
+   * Checks back off over time: every minute at first, then every few hours
+   */
+  nextCheckAt?: string | null;
   lastCheck?:
     | {
         [k: string]: unknown;
@@ -2418,6 +2422,7 @@ export interface LaunchpadAppDomainsSelect<T extends boolean = true> {
   sslStatus?: T;
   verifiedAt?: T;
   lastCheckedAt?: T;
+  nextCheckAt?: T;
   lastCheck?: T;
   disabledReason?: T;
   updatedAt?: T;

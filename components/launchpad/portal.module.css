@@ -263,3 +263,7 @@ a.option:hover { border-color: var(--ink); transform: translateY(-2px); box-shad
 .codeBlock pre { margin: 0; flex: 1; overflow-x: auto; font: 12.5px/1.55 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
 .codeBlock .textBtn { color: #f2c46d; }
 .codeBlock .textBtn:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* Domain problems + provider guide */
+.problems { margin: 0; padding: 10px 14px 10px 30px; border-radius: 10px; background: #fdf3e2; border: 1px solid #f3dcb4; color: #6b4207; font-size: 13.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
+.guide { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--bg-2); font-size: 13.5px; line-height: 1.5; }

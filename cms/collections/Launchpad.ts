@@ -198,7 +198,7 @@ export const LaunchpadAppDomains: CollectionConfig = {
       { name: 'dnsStatus', type: 'select', defaultValue: 'pending', options: [{ label: 'Waiting for DNS', value: 'pending' }, { label: 'Verified', value: 'ok' }, { label: 'Pointing elsewhere', value: 'wrong' }] },
       { name: 'sslStatus', type: 'select', defaultValue: 'pending', options: [{ label: 'Pending', value: 'pending' }, { label: 'Active', value: 'active' }, { label: 'Error', value: 'error' }] },
     ] },
-    { type: 'row', fields: [{ name: 'verifiedAt', type: 'date', admin: ts }, { name: 'lastCheckedAt', type: 'date', admin: ts }] },
+    { type: 'row', fields: [{ name: 'verifiedAt', type: 'date', admin: ts }, { name: 'lastCheckedAt', type: 'date', admin: ts }, { name: 'nextCheckAt', type: 'date', admin: { ...ts, description: 'Checks back off over time: every minute at first, then every few hours' } }] },
     { name: 'lastCheck', type: 'json', admin: { readOnly: true } },
     { name: 'disabledReason', type: 'text', admin: { readOnly: true } },
   ],

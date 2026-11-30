@@ -12,6 +12,7 @@ import { getEntitlements, overLimits } from './entitlements';
  */
 
 const DAY = 86_400_000;
+export const SUSPEND_REASONS = ['Payment overdue', 'Subscription ended', 'Subscription paused'] as const;
 const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
 
 export type BillingState = {
@@ -89,7 +90,8 @@ export async function suspendOrganisation(payload: Payload, orgId: number, reaso
     if (d.providerRef) await provider.stopDatabase(d.providerRef).catch((err) => console.error('[launchpad] suspend db stop failed', d.id, err));
     await payload.update({ collection: 'launchpad-databases', id: d.id, overrideAccess: true, data: { status: 'suspended' } });
   }
-  await payload.update({ collection: 'launchpad-app-domains', where: { organisation: { equals: orgId } }, overrideAccess: true, data: { disabledReason: reason } });
+  const { setDomainsEnabled } = await import('./domains');
+  await setDomainsEnabled(payload, orgId, false, reason);
   await audit(payload, { action: 'launchpad.billing_suspended', actorType: 'system', entity: 'organisations', entityId: String(orgId), meta: { reason, apps: apps.docs.length, databases: dbs.docs.length } });
 }
 
@@ -107,6 +109,8 @@ export async function resumeOrganisation(payload: Payload, orgId: number) {
     if (a.providerRef && a.currentDeployment) await provider.start(a.providerRef).catch((err) => console.error('[launchpad] resume start failed', a.ref, err));
     await payload.update({ collection: 'launchpad-apps', id: a.id, overrideAccess: true, data: { status: a.currentDeployment ? 'live' : 'created', suspendedReason: null, suspendedBy: null } });
   }
+  const { setDomainsEnabled } = await import('./domains');
+  for (const r of SUSPEND_REASONS) await setDomainsEnabled(payload, orgId, true, r);
   await audit(payload, { action: 'launchpad.billing_resumed', actorType: 'system', entity: 'organisations', entityId: String(orgId), meta: { apps: apps.docs.length, databases: dbs.docs.length } });
 }
 
@@ -121,12 +125,8 @@ export async function applyLimits(payload: Payload, orgId: number) {
     if (a.providerRef) await provider.setResourceLimits(a.providerRef, { cpus: ent.cpus, memoryMb: ent.memoryMb }).catch((err) => console.error('[launchpad] limits failed', a.ref, err));
     await payload.update({ collection: 'launchpad-apps', id: a.id, overrideAccess: true, data: { limits: { cpus: ent.cpus, memoryMb: ent.memoryMb } } });
   }
-  const NOT_INCLUDED = 'Not included in your plan';
-  if (!ent.customDomains) {
-    await payload.update({ collection: 'launchpad-app-domains', where: { and: [{ organisation: { equals: orgId } }, { disabledReason: { exists: false } }] }, overrideAccess: true, data: { disabledReason: NOT_INCLUDED } });
-  } else {
-    await payload.update({ collection: 'launchpad-app-domains', where: { and: [{ organisation: { equals: orgId } }, { disabledReason: { equals: NOT_INCLUDED } }] }, overrideAccess: true, data: { disabledReason: null } });
-  }
+  const { setDomainsEnabled } = await import('./domains');
+  await setDomainsEnabled(payload, orgId, ent.customDomains, 'Not included in your plan');
   return ent;
 }
 

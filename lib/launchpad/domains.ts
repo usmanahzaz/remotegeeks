@@ -3,7 +3,7 @@ import { getPayload, type Payload } from 'payload';
 import config from '@payload-config';
 import type { Domain, LaunchpadApp, LaunchpadAppDomain } from '@/cms/payload-types';
 import { audit } from '@/cms/audit';
-import { lookup } from '@/lib/email/resolve';
+import { evaluateDns, gatherDns, type DnsVerdict, type Problem } from './dns-check';
 import { getProvider, providerName, ProviderError } from './provider';
 import { appDomain } from './service';
 
@@ -14,7 +14,8 @@ import { appDomain } from './service';
  * 3. Checks run on demand and in the background; once both records are right we attach the domain in
  *    the engine, which issues the HTTPS certificate.
  * If the domain is registered with RemoteGeeks (our DNS or a connected Cloudflare), we add the records ourselves.
- * In preview mode (mock engine) DNS checks are simulated and no real DNS records are ever changed.
+ * DNS checks are real (public DNS). Only with LAUNCHPAD_SIMULATE_DNS=true are they simulated, for demos.
+ * In preview mode (mock engine) we never write DNS records for the customer, since nothing would answer them.
  */
 
 const getPayloadClient = () => getPayload({ config });
@@ -103,52 +104,115 @@ export async function autoConfigure(rec: LaunchpadAppDomain, app: LaunchpadApp, 
   await audit(payload, { action: 'launchpad.domain_dns_configured', actorType: 'customer', actorId: actor.customerId ? String(actor.customerId) : undefined, entity: 'launchpad-app-domains', entityId: String(rec.id), meta: { host: rec.hostname } });
 }
 
-/** Re-checks DNS for one domain; attaches it in the engine when both records are right. */
+/** Simulated DNS for demos only (LAUNCHPAD_SIMULATE_DNS=true): a domain "connects" 20 seconds after it's added. */
+export const simulateDns = () => process.env.LAUNCHPAD_SIMULATE_DNS === 'true';
+
+/** When to check again: often at first (people add records right after), then less, then daily. */
+export function nextCheckDelay(addedAt: string, now = Date.now()) {
+  const age = now - new Date(addedAt).getTime();
+  if (age < 15 * 60_000) return 60_000; // first 15 min: every minute
+  if (age < 2 * 3_600_000) return 5 * 60_000; // first 2 h: every 5 min
+  if (age < 2 * 86_400_000) return 30 * 60_000; // first 2 days: every 30 min
+  return 6 * 3_600_000; // after that: every 6 h
+}
+
+type CheckState = { txtOk?: boolean; routeOk?: boolean; seen?: string[]; problems?: Problem[]; notices?: Record<string, boolean>; provider?: string | null };
+
+/** Where the domain's DNS is hosted (key into PROVIDERS), from its live nameservers. */
+async function dnsHostOf(host: string): Promise<string | null> {
+  const { lookupNameservers, identifyProvider } = await import('@/lib/email/dns-provider');
+  const ns = await lookupNameservers(host).catch(() => [] as string[]);
+  return identifyProvider(ns, ['ns1.remotegeeks.com', 'ns2.remotegeeks.com'])?.key ?? null;
+}
+
+async function notifyDomain(payload: Payload, orgId: number, subject: string, text: string) {
+  const { notifyCustomer } = await import('@/lib/billing/notify');
+  await notifyCustomer(payload, orgId, subject, `<p>${text}</p>`).catch(() => undefined);
+}
+
+/** Re-checks DNS for one domain (real public DNS); attaches it in the engine when everything is right. */
 export async function checkAppDomain(rec: LaunchpadAppDomain, app: LaunchpadApp) {
   const payload = await getPayloadClient();
   const now = new Date().toISOString();
-  let txtOk = false;
-  let routeOk = false;
-  let seen: string[] = [];
-  if (providerName() === 'mock') {
-    // Preview: DNS "propagates" 20 seconds after the domain is added
-    txtOk = routeOk = Date.now() - new Date(rec.createdAt).getTime() > 20_000;
-    seen = routeOk ? ['(simulated)'] : [];
+  const prev = (rec.lastCheck ?? {}) as CheckState;
+  const notices = { ...(prev.notices ?? {}) };
+  let verdict: DnsVerdict;
+  if (simulateDns()) {
+    const ok = Date.now() - new Date(rec.createdAt).getTime() > 20_000;
+    verdict = { txtOk: ok, routeOk: ok, status: ok ? 'ok' : 'pending', problems: [], seen: ok ? ['(simulated)'] : [] };
   } else {
-    const [txt, cname, a] = await Promise.all([
-      lookup(`_launchpad.${rec.hostname}`, 'TXT'),
-      isApex(rec.hostname) ? Promise.resolve([] as string[]) : lookup(rec.hostname, 'CNAME'),
-      lookup(rec.hostname, 'A'),
-    ]);
-    txtOk = txt.some((t) => t.trim() === `launchpad-verify=${rec.verifyToken}`);
-    const target = app.network?.defaultHost ?? '';
-    routeOk = isApex(rec.hostname) ? a.includes(appServerIp()) : cname.some((c) => c.toLowerCase() === target) || a.includes(appServerIp());
-    seen = [...cname, ...a];
+    verdict = evaluateDns(
+      { host: rec.hostname, token: rec.verifyToken ?? '', apex: isApex(rec.hostname), cnameTarget: app.network?.defaultHost ?? '', serverIp: appServerIp(), serverIpv6: process.env.LAUNCHPAD_APP_SERVER_IPV6 || null },
+      await gatherDns(rec.hostname),
+    );
   }
-  const dnsStatus = txtOk && routeOk ? 'ok' : seen.length && !routeOk ? 'wrong' : 'pending';
-  const data: Partial<LaunchpadAppDomain> = { dnsStatus, lastCheckedAt: now, lastCheck: { txtOk, routeOk, seen } };
-  if (dnsStatus === 'ok' && !rec.verifiedAt && app.providerRef && app.status !== 'suspended') {
+  const data: Partial<LaunchpadAppDomain> = {
+    dnsStatus: verdict.status,
+    lastCheckedAt: now,
+    nextCheckAt: new Date(Date.now() + nextCheckDelay(rec.createdAt)).toISOString(),
+  };
+  const enabled = !rec.disabledReason && app.status !== 'suspended';
+  if (verdict.status === 'ok' && !rec.verifiedAt && app.providerRef && enabled) {
     await getProvider().addDomain(app.providerRef, rec.hostname);
     data.verifiedAt = now;
     await audit(payload, { action: 'launchpad.domain_verified', actorType: 'system', entity: 'launchpad-app-domains', entityId: String(rec.id), meta: { host: rec.hostname, app: app.ref } });
   }
-  if ((data.verifiedAt ?? rec.verifiedAt) && app.providerRef) data.sslStatus = (await getProvider().getDomainStatus(app.providerRef, rec.hostname)).ssl;
+  const verified = data.verifiedAt ?? rec.verifiedAt;
+  if (verified && app.providerRef && enabled) {
+    const ssl = await getProvider().getDomainStatus(app.providerRef, rec.hostname);
+    data.sslStatus = ssl.ssl;
+    // A certificate still not issued an hour after DNS was right means something is in the way
+    if (ssl.ssl === 'pending' && Date.now() - new Date(verified).getTime() > 3_600_000) {
+      data.sslStatus = 'error';
+      if (!verdict.problems.length) verdict.problems.push({ code: 'route_wrong', text: 'The HTTPS certificate couldn’t be issued yet. Check that no other A, AAAA or CNAME record exists for this name and that Cloudflare’s proxy is off.' });
+    }
+    if (data.sslStatus === 'active' && !notices.live) {
+      notices.live = true;
+      await notifyDomain(payload, idOf(app.organisation), `${rec.hostname} is live`, `Your domain ${rec.hostname} is connected to ${app.name} with HTTPS.`);
+    }
+  }
+  if (!verified && Date.now() - new Date(rec.createdAt).getTime() > 86_400_000 && !notices.stuck) {
+    notices.stuck = true;
+    await notifyDomain(payload, idOf(app.organisation), `${rec.hostname} isn’t connected yet`, `We still can’t see the DNS records for ${rec.hostname} after a day. ${verdict.problems[0]?.text ?? ''} Open the Domains tab of ${app.name} in Launchpad for the exact records.`);
+  }
+  const provider = prev.provider !== undefined ? prev.provider : simulateDns() ? null : await dnsHostOf(rec.hostname);
+  data.lastCheck = { txtOk: verdict.txtOk, routeOk: verdict.routeOk, seen: verdict.seen, problems: verdict.problems, notices, provider };
   return payload.update({ collection: 'launchpad-app-domains', id: rec.id, overrideAccess: true, data });
+}
+
+/** Billing or plan changes: stop serving a domain (kept in the account) or serve it again. */
+export async function setDomainsEnabled(payload: Payload, orgId: number, enabled: boolean, reason: string) {
+  const { docs } = await payload.find({ collection: 'launchpad-app-domains', where: { organisation: { equals: orgId } }, limit: 500, depth: 1, overrideAccess: true });
+  for (const d of docs) {
+    const app = typeof d.app === 'object' ? d.app : null;
+    if (!enabled && !d.disabledReason) {
+      if (d.verifiedAt && app?.providerRef) await getProvider().removeDomain(app.providerRef, d.hostname).catch((err) => console.error('[launchpad] domain detach failed', d.hostname, err));
+      await payload.update({ collection: 'launchpad-app-domains', id: d.id, overrideAccess: true, data: { disabledReason: reason } });
+    } else if (enabled && d.disabledReason === reason) {
+      if (d.verifiedAt && app?.providerRef && app.status !== 'suspended') await getProvider().addDomain(app.providerRef, d.hostname).catch((err) => console.error('[launchpad] domain attach failed', d.hostname, err));
+      await payload.update({ collection: 'launchpad-app-domains', id: d.id, overrideAccess: true, data: { disabledReason: null } });
+    }
+  }
 }
 
 export async function removeAppDomain(rec: LaunchpadAppDomain, app: LaunchpadApp, actor: { customerId?: number }) {
   const payload = await getPayloadClient();
-  if (rec.verifiedAt && app.providerRef) await getProvider().removeDomain(app.providerRef, rec.hostname);
+  if (rec.verifiedAt && app.providerRef && !rec.disabledReason) await getProvider().removeDomain(app.providerRef, rec.hostname);
   await payload.delete({ collection: 'launchpad-app-domains', id: rec.id, overrideAccess: true });
   await audit(payload, { action: 'launchpad.domain_removed', actorType: 'customer', actorId: actor.customerId ? String(actor.customerId) : undefined, entity: 'launchpad-app-domains', entityId: String(rec.id), meta: { host: rec.hostname, app: app.ref } });
 }
 
-/** Background: re-check domains still waiting for DNS (worker tick). */
+/** Background (worker tick): re-check domains that are due, waiting for DNS or a certificate. */
 export async function checkPendingDomains() {
   const payload = await getPayloadClient();
-  const { docs } = await payload.find({ collection: 'launchpad-app-domains', where: { or: [{ dnsStatus: { not_equals: 'ok' } }, { sslStatus: { equals: 'pending' } }] }, limit: 50, depth: 1, overrideAccess: true });
+  const now = new Date().toISOString();
+  const { docs } = await payload.find({
+    collection: 'launchpad-app-domains',
+    where: { and: [{ disabledReason: { exists: false } }, { or: [{ dnsStatus: { not_equals: 'ok' } }, { sslStatus: { not_equals: 'active' } }] }, { or: [{ nextCheckAt: { exists: false } }, { nextCheckAt: { less_than_equal: now } }] }] },
+    limit: 50, depth: 1, overrideAccess: true,
+  });
   for (const d of docs) {
     const app = typeof d.app === 'object' ? d.app : null;
-    if (app) await checkAppDomain({ ...d, app: app.id }, app).catch((err) => console.error('[launchpad] domain check failed', d.hostname, err));
+    if (app) await checkAppDomain({ ...d, app: app.id, domain: d.domain ? idOf(d.domain) : null }, app).catch((err) => console.error('[launchpad] domain check failed', d.hostname, err));
   }
 }
