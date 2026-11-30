@@ -1,6 +1,7 @@
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import { MockProvider, type MockAppView } from './mock';
+import { CoolifyProvider } from './coolify';
 import type { DeploymentProvider } from './types';
 
 export * from './types';
@@ -29,12 +30,19 @@ async function resolveMockApp(ref: string): Promise<MockAppView | null> {
 
 let instance: DeploymentProvider | null = null;
 
-/** DEPLOYMENT_PROVIDER=mock (default) | coolify (milestone 3). */
+/** DEPLOYMENT_PROVIDER=mock (default) | coolify. */
 export function getProvider(): DeploymentProvider {
   if (instance) return instance;
   const kind = (process.env.DEPLOYMENT_PROVIDER ?? 'mock').toLowerCase();
-  if (kind === 'coolify') throw new Error('The Coolify provider arrives in Launchpad milestone 3. Set DEPLOYMENT_PROVIDER=mock for now.');
-  instance = new MockProvider(resolveMockApp);
+  instance = kind === 'coolify'
+    ? new CoolifyProvider({
+        url: process.env.COOLIFY_API_URL ?? '',
+        token: process.env.COOLIFY_API_TOKEN ?? '',
+        serverUuid: process.env.COOLIFY_SERVER_UUID,
+        githubAppUuid: process.env.COOLIFY_GITHUB_APP_UUID,
+        environment: process.env.COOLIFY_ENVIRONMENT,
+      })
+    : new MockProvider(resolveMockApp);
   return instance;
 }
 

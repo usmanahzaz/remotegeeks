@@ -80,6 +80,7 @@ export async function setEnv(app: LaunchpadApp, set: { key: string; value: strin
     else await payload.create({ collection: 'launchpad-env-vars', overrideAccess: true, data: { organisation: idOf(app.organisation), app: app.id, key: v.key, source: 'user', ...data } });
   }
   if (remove.length) await payload.delete({ collection: 'launchpad-env-vars', where: { and: [{ app: { equals: app.id } }, { key: { in: remove } }] }, overrideAccess: true });
+  if (remove.length && app.providerRef) await getProvider().deleteEnvironmentVariables(app.providerRef, remove);
   if (app.providerRef && set.length) await getProvider().setEnvironmentVariables(app.providerRef, set.map((v) => ({ key: v.key, value: v.value, isBuildTime: !!v.isBuildTime })));
   await audit(payload, { action: 'launchpad.env_changed', ...who(actor), entity: 'launchpad-apps', entityId: String(app.id), meta: { app: app.ref, set: set.map((v) => v.key), removed: remove, via: actor.via ?? 'user' } });
 }
@@ -156,7 +157,8 @@ export async function createDatabase(projectId: number, engine: DatabaseEngine, 
   const clean = slugify(name || engine).slice(0, 40);
   const db = await payload.create({ collection: 'launchpad-databases', overrideAccess: true, data: { organisation: orgId, project: projectId, name: clean, engine, status: 'creating' } });
   try {
-    const { ref } = await getProvider().createDatabase(project.providerRef ?? '', { engine, name: clean });
+    const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
+    const { ref } = await getProvider().createDatabase(project.providerRef ?? '', { engine, name: clean, serverRef: settings?.defaultServerRef || null });
     const conn = await getProvider().getDatabaseConnectionInfo(ref);
     await payload.update({ collection: 'launchpad-databases', id: db.id, overrideAccess: true, data: { providerRef: ref, status: 'running', connectionEncrypted: encrypt(JSON.stringify(conn)) } });
   } catch (err) {
@@ -191,6 +193,7 @@ export async function linkDatabase(db: LaunchpadDatabase, app: LaunchpadApp, lin
     linked.add(app.id);
   } else {
     await payload.delete({ collection: 'launchpad-env-vars', where: { and: [{ app: { equals: app.id } }, { key: { equals: key } }, { source: { equals: 'database' } }] }, overrideAccess: true });
+    if (app.providerRef) await getProvider().deleteEnvironmentVariables(app.providerRef, [key]);
     linked.delete(app.id);
   }
   await payload.update({ collection: 'launchpad-databases', id: db.id, overrideAccess: true, data: { linkedApps: [...linked] } });

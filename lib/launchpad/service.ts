@@ -107,7 +107,8 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
   });
 
   try {
-    const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', specOf(app, String(input.source.installationId)));
+    const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
+    const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, String(input.source.installationId)), serverRef: settings?.defaultServerRef || null });
     await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
     app.providerRef = providerRef;
     for (const v of input.env) await upsertEnv(payload, app, v.key, v.value, actor, false);

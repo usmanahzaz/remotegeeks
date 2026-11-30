@@ -16,7 +16,7 @@ export async function LaunchpadAdmin({ payload }: { payload: Payload }) {
     payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }),
   ]);
   const alertAt = settings.ramAlertPercent ?? 75;
-  let servers: { ref: string; name: string; ip: string; reachable: boolean; cpu: number; mem: number; disk: number; apps: number }[] = [];
+  let servers: { ref: string; name: string; ip: string; reachable: boolean; cpu: number | null; mem: number | null; disk: number | null; apps: number }[] = [];
   let serverError = '';
   try {
     const provider = getProvider();
@@ -28,7 +28,7 @@ export async function LaunchpadAdmin({ payload }: { payload: Payload }) {
   } catch (err) {
     serverError = err instanceof Error ? err.message : 'Couldn’t reach the deployment engine.';
   }
-  const hot = servers.filter((s) => s.mem >= alertAt);
+  const hot = servers.filter((s) => s.mem != null && s.mem >= alertAt);
 
   return (
     <div className={d.grid} style={{ marginTop: 16 }}>
@@ -50,9 +50,9 @@ export async function LaunchpadAdmin({ payload }: { payload: Payload }) {
               {servers.map((s) => (
                 <tr key={s.ref}>
                   <td><strong>{s.name}</strong><br /><span className={d.muted}>{s.ip} · {s.ref}{settings.defaultServerRef === s.ref ? ' · new apps' : ''}</span></td>
-                  <td>CPU {s.cpu}%</td>
-                  <td className={s.mem >= alertAt ? d.bad : undefined}>RAM {s.mem}%</td>
-                  <td>Disk {s.disk}%</td>
+                  <td>CPU {s.cpu ?? "—"}{s.cpu == null ? "" : "%"}</td>
+                  <td className={s.mem != null && s.mem >= alertAt ? d.bad : undefined}>RAM {s.mem ?? "—"}{s.mem == null ? "" : "%"}</td>
+                  <td>Disk {s.disk ?? "—"}{s.disk == null ? "" : "%"}</td>
                   <td>{s.apps} apps {s.reachable ? '' : '· unreachable'}</td>
                 </tr>
               ))}

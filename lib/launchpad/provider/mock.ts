@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { findMockRepo } from '../github/mock-repos';
 import type {
-  AppSpec, DatabaseConnection, DeploymentInfo, DeploymentProvider, DeployStatus, DomainStatus, EnvVarInput, LogChunk, LogLine,
+  AppSpec, DatabaseConnection, DatabaseEngine, DeploymentInfo, DeploymentProvider, DeployStatus, DomainStatus, EnvVarInput, LogChunk, LogLine,
   Metrics, ResourceLimits, ServerCapacity, ServerInfo,
 } from './types';
 
@@ -74,7 +74,7 @@ export class MockProvider implements DeploymentProvider {
     return { deploymentRef: encode(ref, Date.now(), await this.outcomeFor(ref), opts?.commitSha ?? '') };
   }
   async redeploy(ref: string) { return this.deploy(ref); }
-  async rollback(ref: string) {
+  async rollback(ref: string, _toDeploymentRef: string) {
     // Rolling back reuses an image that already built and ran, so it always succeeds in the simulation.
     return { deploymentRef: encode(ref, Date.now(), { kind: 'ok' }, 'rollback') };
   }
@@ -208,6 +208,7 @@ export class MockProvider implements DeploymentProvider {
   }
 
   async setEnvironmentVariables(_ref: string, _vars: EnvVarInput[]) {}
+  async deleteEnvironmentVariables(_ref: string, _keys: string[]) {}
   async getEnvironmentVariables(ref: string) {
     const app = await this.resolveApp(ref);
     return (app?.envKeys ?? []).map((key) => ({ key, isBuildTime: false }));
@@ -218,7 +219,7 @@ export class MockProvider implements DeploymentProvider {
   async getDomainStatus(): Promise<DomainStatus> { return { ssl: 'active' }; }
   async setResourceLimits() {}
 
-  async createDatabase(_projectRef: string, opts: { engine: string }) { return { ref: `mockdb-${opts.engine}-${rand()}` }; }
+  async createDatabase(_projectRef: string, opts: { engine: DatabaseEngine; name: string; serverRef?: string | null }) { return { ref: `mockdb-${opts.engine}-${rand()}` }; }
   async deleteDatabase() {}
   async getDatabaseConnectionInfo(ref: string): Promise<DatabaseConnection> {
     const secret = crypto.createHmac('sha256', process.env.PAYLOAD_SECRET || 'mock').update(ref).digest('base64url').slice(0, 24);

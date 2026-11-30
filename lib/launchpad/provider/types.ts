@@ -58,7 +58,8 @@ export type DomainStatus = { ssl: 'pending' | 'active' | 'error'; message?: stri
 export type DatabaseConnection = { engine: DatabaseEngine; host: string; port: number; user?: string; password: string; database?: string; url: string; internalUrl: string };
 
 export type ServerInfo = { ref: string; name: string; ip: string; reachable: boolean };
-export type ServerCapacity = { cpuPct: number; memoryPct: number; diskPct: number; apps: number };
+/** null = the engine can't report it (Coolify has no API for server CPU/RAM/disk; see docs/launchpad/COOLIFY.md). */
+export type ServerCapacity = { cpuPct: number | null; memoryPct: number | null; diskPct: number | null; apps: number };
 
 export interface DeploymentProvider {
   readonly name: 'mock' | 'coolify';
@@ -88,6 +89,7 @@ export interface DeploymentProvider {
   getMetrics(ref: string, opts?: { minutes?: number }): Promise<Metrics>;
 
   setEnvironmentVariables(ref: string, vars: EnvVarInput[]): Promise<void>;
+  deleteEnvironmentVariables(ref: string, keys: string[]): Promise<void>;
   /** Names only: values never leave our database. */
   getEnvironmentVariables(ref: string): Promise<{ key: string; isBuildTime: boolean }[]>;
 

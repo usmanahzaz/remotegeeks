@@ -1,0 +1,366 @@
+import { ProviderError } from './types';
+import type {
+  AppSpec, BuildPack, DatabaseConnection, DatabaseEngine, DeploymentInfo, DeploymentProvider, DeployStatus, DomainStatus, EnvVarInput,
+  LogChunk, LogLine, Metrics, ResourceLimits, ServerCapacity, ServerInfo,
+} from './types';
+
+/**
+ * Launchpad on Coolify (self-hosted, used headless: customers never see Coolify).
+ * Written against Coolify's official OpenAPI spec, pinned to v4.7.10 (see docs/launchpad/COOLIFY.md for
+ * every endpoint used and the gaps). All calls are server-side; the token is never logged or sent to browsers.
+ *
+ * Config (env): COOLIFY_API_URL (e.g. https://control.example.com, without /api/v1), COOLIFY_API_TOKEN,
+ * COOLIFY_SERVER_UUID (default app server), COOLIFY_GITHUB_APP_UUID (our GitHub App as registered in Coolify),
+ * COOLIFY_ENVIRONMENT (default "production").
+ */
+
+type Json = Record<string, unknown>;
+type Fetch = typeof fetch;
+
+export type CoolifyConfig = {
+  url: string;
+  token: string;
+  serverUuid?: string;
+  githubAppUuid?: string;
+  environment?: string;
+  /** For tests: inject a fetch implementation. */
+  fetch?: Fetch;
+  timeoutMs?: number;
+  retries?: number;
+};
+
+const STATUS: Record<string, DeployStatus> = {
+  queued: 'queued',
+  in_progress: 'building',
+  finished: 'live',
+  failed: 'failed',
+  'cancelled-by-user': 'cancelled',
+  skipped: 'cancelled',
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const httpsUrl = (host: string) => `https://${host.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+const hostOf = (fqdn: string) => fqdn.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').toLowerCase();
+
+/** Turns Coolify build output into plain-language failures (no raw stack traces for customers). */
+export function explainFailure(output: string): { summary: string; hint?: string } {
+  const o = output;
+  const mod = /(?:Module not found: (?:Error: )?Can't resolve|Cannot find module) '([^']+)'/.exec(o);
+  if (mod) return { summary: `Build failed: the package “${mod[1]}” is not installed.`, hint: `Add it to your dependencies (e.g. \`npm install ${mod[1]}\`), commit package.json and the lock file, and push again.` };
+  if (/npm ERR! code ERESOLVE|ERESOLVE unable to resolve dependency tree/.test(o)) return { summary: 'Build failed: npm couldn’t resolve your dependencies.', hint: 'Run `npm install` locally, commit the updated package-lock.json, and push again.' };
+  if (/npm ci.*(?:package-lock\.json|lockfile).*(?:missing|not in sync)|`npm ci` can only install packages when your package\.json and package-lock\.json/i.test(o)) return { summary: 'Build failed: package.json and package-lock.json don’t match.', hint: 'Run `npm install`, commit package-lock.json, and push again.' };
+  if (/No space left on device/i.test(o)) return { summary: 'The build ran out of disk space on our side.', hint: 'Try again in a few minutes. If it keeps happening, contact support.' };
+  if (/killed|out of memory|JavaScript heap out of memory|exit code 137/i.test(o)) return { summary: 'The build or app ran out of memory.', hint: 'Lower memory use during the build, or move to a plan with more memory per app.' };
+  if (/health ?check/i.test(o) && /fail|unhealthy/i.test(o)) return { summary: 'Your app started, but it didn’t pass the health check.', hint: 'Make sure it listens on the port in Networking (it’s also in the PORT variable) and that the health check path answers with a 2xx status.' };
+  if (/Dockerfile.*not found|failed to read dockerfile/i.test(o)) return { summary: 'Build failed: the Dockerfile wasn’t found.', hint: 'Check the Dockerfile path and root directory in Settings.' };
+  if (/Repository not found|could not read from remote repository|Authentication failed/i.test(o)) return { summary: 'We couldn’t download your repository.', hint: 'Check that Launchpad’s GitHub connection still has access to this repository.' };
+  return { summary: 'The deployment failed.', hint: 'Open the build log to see the last lines, or ask the assistant to explain them.' };
+}
+
+export class CoolifyProvider implements DeploymentProvider {
+  readonly name = 'coolify' as const;
+  private readonly base: string;
+  private readonly fetchFn: Fetch;
+
+  constructor(private readonly cfg: CoolifyConfig) {
+    if (!cfg.url || !cfg.token) throw new Error('COOLIFY_API_URL and COOLIFY_API_TOKEN must be set to use the Coolify provider.');
+    this.base = `${cfg.url.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/api/v1`;
+    this.fetchFn = cfg.fetch ?? fetch;
+  }
+
+  private get env() { return this.cfg.environment || 'production'; }
+
+  /** One API call with a timeout; GET/DELETE and other safe calls are retried on 429/5xx/network errors. */
+  private async call<T = Json>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, opts: { query?: Record<string, string | number | boolean | undefined>; retry?: boolean } = {}): Promise<T> {
+    const url = new URL(this.base + path);
+    for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
+    const retry = opts.retry ?? (method === 'GET' || method === 'DELETE');
+    const attempts = retry ? (this.cfg.retries ?? 3) : 1;
+    let lastErr: unknown;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const res = await this.fetchFn(url, {
+          method,
+          headers: { Authorization: `Bearer ${this.cfg.token}`, Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 20_000),
+          cache: 'no-store',
+        });
+        const text = await res.text();
+        let data: unknown = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+        if (res.ok) return data as T;
+        const message = typeof data === 'object' && data && 'message' in data ? String((data as Json).message) : `HTTP ${res.status}`;
+        if ((res.status === 429 || res.status >= 500) && i < attempts - 1) { await sleep(400 * 2 ** i); continue; }
+        // Logged for staff without secrets; customers get a plain message
+        console.error(`[coolify] ${method} ${path} → ${res.status}: ${message.slice(0, 300)}`);
+        if (res.status === 401 || res.status === 403) throw new ProviderError('Launchpad can’t reach its servers right now. Our team has been alerted.', `auth ${res.status}`);
+        if (res.status === 404) throw new ProviderError('That resource no longer exists on the server.', `404 ${path}`);
+        if (res.status === 422 || res.status === 400) throw new ProviderError('The server rejected these settings. Check them and try again.', `${res.status} ${message}`);
+        throw new ProviderError('The deployment server had a problem. Please try again in a moment.', `${res.status} ${message}`);
+      } catch (err) {
+        if (err instanceof ProviderError) throw err;
+        lastErr = err;
+        if (i < attempts - 1) { await sleep(400 * 2 ** i); continue; }
+      }
+    }
+    console.error(`[coolify] ${method} ${path} failed:`, lastErr instanceof Error ? lastErr.message : lastErr);
+    throw new ProviderError('Launchpad’s servers didn’t respond. Please try again in a moment.', String(lastErr));
+  }
+
+  /* ---------------- Projects ---------------- */
+
+  async createProject(name: string) {
+    const r = await this.call<{ uuid: string }>('POST', '/projects', { name, description: 'Created by RemoteGeeks Launchpad' });
+    return { ref: r.uuid };
+  }
+  async deleteProject(ref: string) { await this.call('DELETE', `/projects/${ref}`); }
+
+  /* ---------------- Applications ---------------- */
+
+  private appBody(spec: Partial<AppSpec>): Json {
+    const b: Json = {};
+    if (spec.buildPack) b.build_pack = spec.buildPack satisfies BuildPack;
+    if (spec.installCommand !== undefined) b.install_command = spec.installCommand ?? '';
+    if (spec.buildCommand !== undefined) b.build_command = spec.buildCommand ?? '';
+    if (spec.startCommand !== undefined) b.start_command = spec.startCommand ?? '';
+    if (spec.rootDirectory !== undefined) b.base_directory = spec.rootDirectory || '/';
+    if (spec.publishDirectory !== undefined && spec.publishDirectory) b.publish_directory = spec.publishDirectory;
+    if (spec.dockerfilePath !== undefined && spec.dockerfilePath) b.dockerfile_location = spec.dockerfilePath;
+    if (spec.port !== undefined) { b.ports_exposes = String(spec.port); b.health_check_port = String(spec.port); }
+    if (spec.healthCheckPath !== undefined) { b.health_check_enabled = true; b.health_check_path = spec.healthCheckPath || '/'; }
+    if (spec.autoDeploy !== undefined) b.is_auto_deploy_enabled = spec.autoDeploy;
+    if (spec.previews !== undefined) b.is_preview_deployments_enabled = spec.previews;
+    if (spec.limits) Object.assign(b, this.limitsBody(spec.limits));
+    if (spec.domains) b.domains = spec.domains.map(httpsUrl).join(',');
+    if (spec.source?.kind === 'github') b.git_branch = spec.source.branch;
+    return b;
+  }
+
+  private limitsBody(l: ResourceLimits) {
+    return { limits_memory: `${Math.round(l.memoryMb)}m`, limits_memory_swap: `${Math.round(l.memoryMb)}m`, limits_cpus: String(l.cpus) };
+  }
+
+  async createApplication(projectRef: string, spec: AppSpec) {
+    const server = spec.serverRef || this.cfg.serverUuid;
+    if (!server) throw new ProviderError('No app server is configured yet.', 'COOLIFY_SERVER_UUID missing');
+    const common = { project_uuid: projectRef, server_uuid: server, environment_name: this.env, name: spec.name, instant_deploy: false, ...this.appBody(spec) };
+    if (spec.source.kind === 'github') {
+      if (!this.cfg.githubAppUuid) throw new ProviderError('GitHub isn’t connected to the deployment server yet.', 'COOLIFY_GITHUB_APP_UUID missing');
+      const r = await this.call<{ uuid: string }>('POST', '/applications/private-github-app', {
+        ...common,
+        github_app_uuid: this.cfg.githubAppUuid,
+        git_repository: spec.source.repo,
+        git_branch: spec.source.branch,
+        build_pack: spec.buildPack,
+        ports_exposes: String(spec.port),
+      });
+      return { ref: r.uuid };
+    }
+    const [image, tag] = spec.source.image.split(':');
+    const r = await this.call<{ uuid: string }>('POST', '/applications/dockerimage', { ...common, docker_registry_image_name: image, docker_registry_image_tag: tag || 'latest', ports_exposes: String(spec.port) });
+    return { ref: r.uuid };
+  }
+
+  async updateApplication(ref: string, patch: Partial<AppSpec>) {
+    const body = this.appBody(patch);
+    delete body.domains; // domains are managed by addDomain/removeDomain, so a settings save never drops a custom domain
+    if (Object.keys(body).length) await this.call('PATCH', `/applications/${ref}`, body);
+  }
+
+  async deleteApplication(ref: string) {
+    await this.call('DELETE', `/applications/${ref}`, undefined, { query: { delete_configurations: true, delete_volumes: true, docker_cleanup: true, delete_connected_networks: true } });
+  }
+
+  /* ---------------- Deployments ---------------- */
+
+  async deploy(ref: string, opts?: { force?: boolean }) {
+    // Coolify deploys the branch head; it has no "deploy this commit" parameter (see COOLIFY.md)
+    const r = await this.call<{ deployments?: { deployment_uuid?: string }[] }>('POST', '/deploy', undefined, { query: { uuid: ref, force: opts?.force ?? false }, retry: false });
+    const id = r.deployments?.[0]?.deployment_uuid;
+    if (!id) throw new ProviderError('The deployment didn’t start. Please try again.', `no deployment_uuid: ${JSON.stringify(r).slice(0, 200)}`);
+    return { deploymentRef: id };
+  }
+  async redeploy(ref: string) { return this.deploy(ref, { force: true }); }
+
+  async rollback(ref: string, toDeploymentRef: string) {
+    const d = await this.call<Json>('GET', `/deployments/${toDeploymentRef}`);
+    const commit = typeof d.commit === 'string' && d.commit ? d.commit : null;
+    if (!commit) throw new ProviderError('That version can’t be restored (its image is no longer available).');
+    const r = await this.call<{ deployment_uuid?: string }>('POST', `/applications/${ref}/rollback`, { commit }, { retry: false });
+    if (!r.deployment_uuid) throw new ProviderError('The rollback didn’t start. Please try again.');
+    return { deploymentRef: r.deployment_uuid };
+  }
+
+  async cancelDeployment(deploymentRef: string) { await this.call('POST', `/deployments/${deploymentRef}/cancel`, undefined, { retry: false }); }
+
+  private toInfo(d: Json): DeploymentInfo {
+    const raw = String(d.status ?? '');
+    const status = STATUS[raw] ?? 'building';
+    const output = this.parseLogs(d.logs).map((l) => l.text).join('\n');
+    return {
+      ref: String(d.deployment_uuid ?? ''),
+      status,
+      commitSha: typeof d.commit === 'string' ? d.commit : null,
+      commitMessage: typeof d.commit_message === 'string' ? d.commit_message : null,
+      startedAt: typeof d.created_at === 'string' ? d.created_at : null,
+      finishedAt: ['live', 'failed', 'cancelled'].includes(status) && typeof d.updated_at === 'string' ? d.updated_at : null,
+      error: status === 'failed' ? explainFailure(output) : null,
+    };
+  }
+
+  async getDeployments(ref: string) {
+    const r = await this.call<{ deployments?: Json[] } | Json[]>('GET', `/deployments/applications/${ref}`, undefined, { query: { take: 20 } });
+    const list = Array.isArray(r) ? r : r.deployments ?? [];
+    return list.map((d) => this.toInfo(d));
+  }
+
+  async getDeploymentStatus(deploymentRef: string) { return this.toInfo(await this.call<Json>('GET', `/deployments/${deploymentRef}`)); }
+
+  /** Coolify stores build logs as a JSON list of { output, type, timestamp, hidden }. Hidden entries are internal. */
+  private parseLogs(raw: unknown): LogLine[] {
+    let entries: unknown = raw;
+    if (typeof raw === 'string') { try { entries = JSON.parse(raw); } catch { return raw.split('\n').filter(Boolean).map((text) => ({ at: new Date().toISOString(), text })); } }
+    if (!Array.isArray(entries)) return [];
+    return entries
+      .filter((e): e is Json => !!e && typeof e === 'object' && !(e as Json).hidden)
+      .flatMap((e) => String(e.output ?? '').split('\n').filter((t) => t.trim()).map((text) => ({
+        at: typeof e.timestamp === 'string' ? e.timestamp : new Date().toISOString(),
+        text: text.slice(0, 2000),
+        level: e.type === 'stderr' ? ('error' as const) : undefined,
+      })));
+  }
+
+  async getBuildLogs(deploymentRef: string, since = 0): Promise<LogChunk> {
+    const d = await this.call<Json>('GET', `/deployments/${deploymentRef}`);
+    const lines = this.parseLogs(d.logs);
+    const status = STATUS[String(d.status ?? '')] ?? 'building';
+    return { lines: lines.slice(since), next: lines.length, done: ['live', 'failed', 'cancelled'].includes(status) };
+  }
+
+  /* ---------------- Running ---------------- */
+
+  async start(ref: string) { await this.call('POST', `/applications/${ref}/start`, undefined, { retry: false }); }
+  async stop(ref: string) { await this.call('POST', `/applications/${ref}/stop`, undefined, { retry: false }); }
+  async restart(ref: string) { await this.call('POST', `/applications/${ref}/restart`, undefined, { retry: false }); }
+
+  async getRuntimeLogs(ref: string, opts?: { lines?: number }): Promise<LogLine[]> {
+    const r = await this.call<{ logs?: string }>('GET', `/applications/${ref}/logs`, undefined, { query: { lines: Math.min(opts?.lines ?? 100, 10_000), show_timestamps: true } });
+    return String(r.logs ?? '').split('\n').filter((l) => l.trim()).map((line) => {
+      // With show_timestamps, Docker prefixes each line with an RFC3339 timestamp
+      const m = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z?)\s(.*)$/.exec(line);
+      const text = (m ? m[2] : line).slice(0, 4000);
+      return { at: m ? m[1] : new Date().toISOString(), text, level: /\b(error|exception|fatal)\b/i.test(text) ? 'error' : /\bwarn(ing)?\b/i.test(text) ? 'warn' : undefined };
+    });
+  }
+
+  /** Coolify's API has no per-app metrics (Sentinel collects them but doesn't expose them). See COOLIFY.md. */
+  async getMetrics(): Promise<Metrics> { return null; }
+
+  /* ---------------- Variables ---------------- */
+
+  async setEnvironmentVariables(ref: string, vars: EnvVarInput[]) {
+    if (!vars.length) return;
+    // Bulk upsert. Coolify v4.7.10 has no build-time flag in its write API: variables are available at build and run time.
+    await this.call('PATCH', `/applications/${ref}/envs/bulk`, { data: vars.map((v) => ({ key: v.key, value: v.value, is_preview: false, is_literal: true, is_multiline: v.value.includes('\n') })) });
+  }
+
+  async deleteEnvironmentVariables(ref: string, keys: string[]) {
+    if (!keys.length) return;
+    const list = await this.call<Json[]>('GET', `/applications/${ref}/envs`);
+    for (const e of list.filter((x) => keys.includes(String(x.key)) && !x.is_preview)) {
+      await this.call('DELETE', `/applications/${ref}/envs/${String(e.uuid)}`);
+    }
+  }
+
+  async getEnvironmentVariables(ref: string) {
+    const list = await this.call<Json[]>('GET', `/applications/${ref}/envs`);
+    // Names only: values are never read back out of Coolify
+    return list.filter((e) => !e.is_preview).map((e) => ({ key: String(e.key), isBuildTime: !!e.is_buildtime }));
+  }
+
+  /* ---------------- Domains ---------------- */
+
+  private async currentDomains(ref: string): Promise<string[]> {
+    const app = await this.call<Json>('GET', `/applications/${ref}`);
+    return String(app.fqdn ?? '').split(',').map(hostOf).filter(Boolean);
+  }
+
+  async addDomain(ref: string, hostname: string) {
+    const hosts = await this.currentDomains(ref);
+    const h = hostOf(hostname);
+    if (hosts.includes(h)) return;
+    await this.call('PATCH', `/applications/${ref}`, { domains: [...hosts, h].map(httpsUrl).join(',') });
+  }
+
+  async removeDomain(ref: string, hostname: string) {
+    const h = hostOf(hostname);
+    const hosts = (await this.currentDomains(ref)).filter((x) => x !== h);
+    await this.call('PATCH', `/applications/${ref}`, { domains: hosts.map(httpsUrl).join(',') });
+  }
+
+  /** Coolify doesn't report certificate status; we check whether HTTPS answers with a valid certificate. */
+  async getDomainStatus(_ref: string, hostname: string): Promise<DomainStatus> {
+    try {
+      await this.fetchFn(httpsUrl(hostname), { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(6000), cache: 'no-store' });
+      return { ssl: 'active' };
+    } catch (err) {
+      const msg = err instanceof Error ? `${err.message} ${(err as { cause?: { code?: string } }).cause?.code ?? ''}` : '';
+      if (/CERT|SSL|TLS|self.signed|altname/i.test(msg)) return { ssl: 'pending', message: 'The HTTPS certificate is being issued. This usually takes a minute or two after DNS is correct.' };
+      return { ssl: 'pending', message: 'Waiting for the domain to answer over HTTPS.' };
+    }
+  }
+
+  async setResourceLimits(ref: string, limits: ResourceLimits) { await this.call('PATCH', `/applications/${ref}`, this.limitsBody(limits)); }
+
+  /* ---------------- Databases ---------------- */
+
+  async createDatabase(projectRef: string, opts: { engine: DatabaseEngine; name: string; serverRef?: string | null }) {
+    const server = opts.serverRef || this.cfg.serverUuid;
+    if (!server) throw new ProviderError('No database server is configured yet.', 'COOLIFY_SERVER_UUID missing');
+    const r = await this.call<{ uuid?: string }>('POST', `/databases/${opts.engine}`, { server_uuid: server, project_uuid: projectRef, environment_name: this.env, name: opts.name, is_public: false, instant_deploy: true }, { retry: false });
+    if (!r.uuid) throw new ProviderError('The database wasn’t created. Please try again.', `no uuid: ${JSON.stringify(r).slice(0, 200)}`);
+    return { ref: r.uuid };
+  }
+
+  async deleteDatabase(ref: string) {
+    await this.call('DELETE', `/databases/${ref}`, undefined, { query: { delete_configurations: true, delete_volumes: true, docker_cleanup: true, delete_connected_networks: true } });
+  }
+
+  async getDatabaseConnectionInfo(ref: string): Promise<DatabaseConnection> {
+    const d = await this.call<Json>('GET', `/databases/${ref}`);
+    const type = String(d.database_type ?? '');
+    const engine: DatabaseEngine = /redis/.test(type) ? 'redis' : /mysql|mariadb/.test(type) ? 'mysql' : 'postgresql';
+    const internal = String(d.internal_db_url ?? '');
+    if (!internal) throw new ProviderError('The database is still starting. Try again in a moment.');
+    const u = new URL(internal);
+    const password = String(engine === 'postgresql' ? d.postgres_password ?? decodeURIComponent(u.password) : engine === 'mysql' ? d.mysql_password ?? decodeURIComponent(u.password) : d.redis_password ?? decodeURIComponent(u.password));
+    return {
+      engine,
+      host: u.hostname,
+      port: Number(u.port) || (engine === 'redis' ? 6379 : engine === 'mysql' ? 3306 : 5432),
+      user: u.username ? decodeURIComponent(u.username) : undefined,
+      password,
+      database: u.pathname.replace(/^\//, '') || undefined,
+      internalUrl: internal,
+      // Databases are private by default; there is no address from outside unless one is opened in the future
+      url: typeof d.external_db_url === 'string' && d.external_db_url ? d.external_db_url : internal,
+    };
+  }
+
+  /* ---------------- Servers ---------------- */
+
+  async listServers(): Promise<ServerInfo[]> {
+    const list = await this.call<Json[]>('GET', '/servers');
+    return list.map((s) => {
+      const settings = (s.settings ?? {}) as Json;
+      return { ref: String(s.uuid), name: String(s.name ?? s.uuid), ip: String(s.ip ?? ''), reachable: settings.is_reachable !== false && settings.is_usable !== false };
+    });
+  }
+
+  /** Coolify reports what runs on a server, not its CPU/RAM/disk (see COOLIFY.md). */
+  async getServerCapacity(serverRef: string): Promise<ServerCapacity> {
+    const resources = await this.call<Json[]>('GET', `/servers/${serverRef}/resources`);
+    return { cpuPct: null, memoryPct: null, diskPct: null, apps: resources.filter((r) => /application/i.test(String(r.type ?? ''))).length };
+  }
+}
