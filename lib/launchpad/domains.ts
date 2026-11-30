@@ -57,6 +57,9 @@ async function ownDomainFor(payload: Payload, host: string, organisationId: numb
   return docs.sort((a, b) => b.name.length - a.name.length)[0] ?? null;
 }
 
+/** How long an unverified domain claim blocks other accounts. */
+export const UNVERIFIED_CLAIM_MS = 72 * 3_600_000;
+
 export async function addAppDomain(app: LaunchpadApp, input: string, actor: { customerId?: number }) {
   const payload = await getPayloadClient();
   const host = normaliseHostname(input);
@@ -64,7 +67,15 @@ export async function addAppDomain(app: LaunchpadApp, input: string, actor: { cu
   const reserved = [appDomain(), 'remotegeeks.com', 'remotegeeks.online'];
   if (reserved.some((r) => host === r || host.endsWith(`.${r}`))) throw new ProviderError('That domain belongs to RemoteGeeks. Use a domain you own.');
   const taken = await payload.find({ collection: 'launchpad-app-domains', where: { hostname: { equals: host } }, limit: 1, depth: 0, overrideAccess: true });
+  const prior = taken.docs[0];
+  // An unproven claim by another account stops blocking anyone after 72 hours (it was never attached anywhere)
+  if (prior && idOf(prior.app) !== app.id && !prior.verifiedAt && Date.now() - new Date(prior.createdAt).getTime() > UNVERIFIED_CLAIM_MS) {
+    await payload.delete({ collection: 'launchpad-app-domains', id: prior.id, overrideAccess: true });
+    await audit(payload, { action: 'launchpad.domain_claim_released', actorType: 'system', entity: 'launchpad-app-domains', entityId: String(prior.id), meta: { host, fromOrg: idOf(prior.organisation), toApp: app.ref } });
+    taken.docs.shift();
+  }
   if (taken.docs[0]) {
+    if (idOf(taken.docs[0].app) !== app.id && !taken.docs[0].verifiedAt) throw new ProviderError('Another Launchpad account has started connecting this domain but hasn’t proved it owns it yet. If it’s yours, try again in 72 hours or contact support.');
     throw new ProviderError(idOf(taken.docs[0].app) === app.id ? 'This domain is already on this app.' : 'This domain is already connected to another Launchpad app. Remove it there first.');
   }
   const count = await payload.count({ collection: 'launchpad-app-domains', where: { app: { equals: app.id } }, overrideAccess: true });

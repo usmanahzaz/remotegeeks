@@ -1,5 +1,6 @@
 import * as ops from '@/lib/launchpad/api/ops';
 import { ApiError, authenticate, run, type ApiAuth } from '@/lib/launchpad/api/ops';
+import { ipFrom } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +41,7 @@ async function handle(req: Request, ctx: Ctx) {
   const path = ((await ctx.params).path ?? []).join('/');
   const url = new URL(req.url);
   if (!path && req.method === 'GET') return json({ api: 'Launchpad', version: 'v1', docs: 'https://portal.remotegeeks.com/launchpad/ai-tools', endpoints: ROUTES.map((r) => r.doc) });
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ip = ipFrom(req.headers);
   try {
     const auth = await authenticate(req.headers.get('authorization'), ip);
     const route = ROUTES.find((r) => r.method === req.method && r.pattern.test(path));

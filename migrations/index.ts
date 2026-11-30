@@ -21,6 +21,7 @@ import * as migration_20261130_152952_launchpad_settings_fields from './20261130
 import * as migration_20261130_155235_launchpad_ai_tokens from './20261130_155235_launchpad_ai_tokens';
 import * as migration_20261130_164144_launchpad_billing from './20261130_164144_launchpad_billing';
 import * as migration_20261130_211904_launchpad_domain_checks from './20261130_211904_launchpad_domain_checks';
+import * as migration_20261130_213851_launchpad_abuse from './20261130_213851_launchpad_abuse';
 
 export const migrations = [
   {
@@ -136,6 +137,11 @@ export const migrations = [
   {
     up: migration_20261130_211904_launchpad_domain_checks.up,
     down: migration_20261130_211904_launchpad_domain_checks.down,
-    name: '20261130_211904_launchpad_domain_checks'
+    name: '20261130_211904_launchpad_domain_checks',
+  },
+  {
+    up: migration_20261130_213851_launchpad_abuse.up,
+    down: migration_20261130_213851_launchpad_abuse.down,
+    name: '20261130_213851_launchpad_abuse'
   },
 ];

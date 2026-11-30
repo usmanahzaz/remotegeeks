@@ -57,9 +57,15 @@ export async function verifyToken(raw: string): Promise<{ organisationId: number
   const { docs } = await payload.find({ collection: 'launchpad-api-tokens', where: { tokenHash: { equals: hash(raw) } }, limit: 1, depth: 0, overrideAccess: true });
   const t = docs[0];
   if (!t || t.revokedAt || (t.expiresAt && new Date(t.expiresAt) < new Date())) return null;
+  const organisationId = typeof t.organisation === 'object' ? t.organisation.id : t.organisation;
+  const customerId = t.createdBy ? (typeof t.createdBy === 'object' ? t.createdBy.id : t.createdBy) : null;
+  // A token only works while the person who made it is still an owner or developer of the account
+  if (!customerId) return null;
+  const member = await payload.count({ collection: 'memberships', where: { and: [{ organisation: { equals: organisationId } }, { customer: { equals: customerId } }, { role: { in: ['owner', 'developer'] } }] }, overrideAccess: true });
+  if (!member.totalDocs) return null;
   // Record use at most once a minute
   if (!t.lastUsedAt || Date.now() - new Date(t.lastUsedAt).getTime() > 60_000) {
     await payload.update({ collection: 'launchpad-api-tokens', id: t.id, overrideAccess: true, data: { lastUsedAt: new Date().toISOString() } }).catch(() => undefined);
   }
-  return { organisationId: typeof t.organisation === 'object' ? t.organisation.id : t.organisation, scopes: (t.scopes ?? []) as TokenScope[], tokenId: t.id, customerId: t.createdBy ? (typeof t.createdBy === 'object' ? t.createdBy.id : t.createdBy) : null, name: t.name };
+  return { organisationId, scopes: (t.scopes ?? []) as TokenScope[], tokenId: t.id, customerId, name: t.name };
 }

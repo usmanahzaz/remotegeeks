@@ -11,6 +11,7 @@ import { ProviderError } from './provider';
 import { cancelDeployment, createApp, deleteApp, setAppRunning, startDeployment, type Actor } from './service';
 import { getEntitlements } from './entitlements';
 import { addAppDomain, autoConfigure, checkAppDomain, removeAppDomain } from './domains';
+import { checkAbuse } from './abuse';
 import { connectionInfo, createDatabase, deleteDatabase, linkDatabase, parseDotEnv, revealEnv, setEnv, updateSettings, type SettingsInput } from './manage';
 
 /* Server actions behind the Launchpad portal. Each one checks the customer's role and that the record belongs to their organisation. */
@@ -119,7 +120,8 @@ const clip = (s: string | null | undefined, n = 500) => (s ?? '').trim().slice(0
 
 export async function createAndDeploy(form: NewAppForm): Promise<Result<{ ref: string }>> {
   try {
-    const { organisation, actor } = await ctx();
+    const { organisation, actor, customer } = await ctx();
+    if (!customer._verified) return { ok: false, error: 'Please confirm your email address before your first deployment (check your inbox for the link).' };
     if (!(await allowed('order', `lpcreate:${organisation.id}`))) return { ok: false, error: TOO_MANY };
     const name = form.name.trim();
     if (!/^[\w .-]{2,60}$/.test(name)) return { ok: false, error: 'Use 2–60 letters, numbers, spaces, dots or dashes for the app name.' };
@@ -127,6 +129,12 @@ export async function createAndDeploy(form: NewAppForm): Promise<Result<{ ref: s
     if (!(port >= 1 && port <= 65535)) return { ok: false, error: 'Enter a port between 1 and 65535.' };
     const root = (form.rootDirectory || '/').trim();
     if (!/^\/?[\w./-]*$/.test(root) || root.includes('..')) return { ok: false, error: 'The root directory should look like / or /apps/web.' };
+    // Everything below ends up in the build server's configuration: allow plain path and branch characters only
+    if (!/^[\w./-]{1,200}$/.test(form.branch ?? '')) return { ok: false, error: 'That branch name isn’t valid.' };
+    for (const [label, v] of [['Dockerfile path', form.dockerfilePath], ['publish directory', form.publishDirectory]] as const) {
+      if (v && v.trim() && (!/^\/?[\w./-]{1,200}$/.test(v.trim()) || v.includes('..'))) return { ok: false, error: `The ${label} can only contain letters, numbers, dots, dashes, underscores and slashes.` };
+    }
+    if (form.healthCheckPath && !/^\/[\w./?=&%-]{0,199}$/.test(form.healthCheckPath.trim())) return { ok: false, error: 'The health check path should start with /, like /health.' };
     // Variables left empty (e.g. required ones from .env.example) aren't saved: an empty value isn't a value
     const env = form.env.filter((e) => e.key.trim() && e.value !== '');
     const bad = env.find((e) => !ENV_KEY.test(e.key.trim()));
@@ -142,6 +150,11 @@ export async function createAndDeploy(form: NewAppForm): Promise<Result<{ ref: s
     const branches = await gh.listBranches(inst.installationId, form.repo);
     if (!branches.includes(form.branch)) return { ok: false, error: 'That branch doesn’t exist any more. Pick another.' };
     const commit = await gh.latestCommit(inst.installationId, form.repo, form.branch);
+
+    // Abuse checks on what will run: the repository's manifests and the commands
+    const files = await repoFiles(gh, inst.installationId, form.repo, form.branch, root);
+    const abuse = await checkAbuse({ organisationId: organisation.id, repo: form.repo, where: 'create', texts: [files.read('package.json'), files.read('Dockerfile'), files.read('Procfile'), form.installCommand, form.buildCommand, form.startCommand] });
+    if (abuse) return { ok: false, error: abuse };
 
     const { app } = await createApp({
       organisationId: organisation.id,

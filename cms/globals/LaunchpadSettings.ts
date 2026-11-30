@@ -1,5 +1,5 @@
-import type { GlobalConfig } from 'payload';
-import { staff } from '../access';
+import type { FieldAccess, GlobalConfig } from 'payload';
+import { isStaffUser, staff } from '../access';
 import { audit, actorFrom } from '../audit';
 import { revalidateSite } from '../revalidate';
 
@@ -17,6 +17,9 @@ export const defaultInfraProviders = (): InfraProvider[] => {
   return (fromEnv.length ? fromEnv : ['google_cloud']) as InfraProvider[];
 };
 
+// Only the infrastructure badges are read by the public page; everything else is for staff
+const staffRead: { read: FieldAccess } = { read: ({ req }) => isStaffUser(req.user) };
+
 export const LaunchpadSettings: GlobalConfig = {
   slug: 'launchpad-settings',
   label: 'Launchpad settings',
@@ -33,7 +36,7 @@ export const LaunchpadSettings: GlobalConfig = {
   },
   fields: [
     {
-      name: 'portalAccess',
+      name: 'portalAccess', access: staffRead,
       type: 'select',
       defaultValue: 'auto',
       label: 'Launchpad in the customer portal',
@@ -48,9 +51,9 @@ export const LaunchpadSettings: GlobalConfig = {
       type: 'collapsible',
       label: 'Billing',
       fields: [
-        { name: 'trialEnabled', type: 'checkbox', defaultValue: true, label: 'Accounts without a plan get the trial allowance', admin: { description: 'Off: customers must pick a plan before deploying.' } },
+        { name: 'trialEnabled', access: staffRead, type: 'checkbox', defaultValue: true, label: 'Accounts without a plan get the trial allowance', admin: { description: 'Off: customers must pick a plan before deploying.' } },
         {
-          name: 'trial',
+          name: 'trial', access: staffRead,
           type: 'group',
           label: 'Trial allowance',
           admin: { condition: (data) => data?.trialEnabled !== false },
@@ -70,18 +73,25 @@ export const LaunchpadSettings: GlobalConfig = {
           ],
         },
         { type: 'row', fields: [
-          { name: 'graceDays', type: 'number', min: 0, max: 30, defaultValue: 7, label: 'Grace period after a failed payment (days)', admin: { description: 'Apps keep running; then they are suspended.' } },
-          { name: 'retentionDays', type: 'number', min: 7, max: 365, defaultValue: 30, label: 'Keep data after a subscription ends (days)', admin: { description: 'Then it is only marked for deletion; staff delete it.' } },
+          { name: 'graceDays', access: staffRead, type: 'number', min: 0, max: 30, defaultValue: 7, label: 'Grace period after a failed payment (days)', admin: { description: 'Apps keep running; then they are suspended.' } },
+          { name: 'retentionDays', access: staffRead, type: 'number', min: 7, max: 365, defaultValue: 30, label: 'Keep data after a subscription ends (days)', admin: { description: 'Then it is only marked for deletion; staff delete it.' } },
         ] },
-        { name: 'stripeMeters', type: 'json', admin: { readOnly: true, description: 'Stripe Billing Meters used for overage (created by the plan sync)' } },
+        { name: 'stripeMeters', access: staffRead, type: 'json', admin: { readOnly: true, description: 'Stripe Billing Meters used for overage (created by the plan sync)' } },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Abuse prevention',
+      fields: [
+        { name: 'abuseBlocklist', access: staffRead, type: 'textarea', label: 'Abuse blocklist', admin: { description: 'One pattern per line (text or a regular expression), checked against repository names, manifests and commands when an app is created or its commands change. Built-in checks already block crypto miners, mining pools and known phishing kits. Lines starting with # are ignored.' } },
       ],
     },
     {
       type: 'collapsible',
       label: 'Servers',
       fields: [
-        { name: 'defaultServerRef', type: 'text', label: 'Server for new apps', admin: { description: 'The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.' } },
-        { name: 'ramAlertPercent', type: 'number', defaultValue: 75, min: 50, max: 95, label: 'Warn when server memory is above (%)' },
+        { name: 'defaultServerRef', access: staffRead, type: 'text', label: 'Server for new apps', admin: { description: 'The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.' } },
+        { name: 'ramAlertPercent', access: staffRead, type: 'number', defaultValue: 75, min: 50, max: 95, label: 'Warn when server memory is above (%)' },
       ],
     },
     {

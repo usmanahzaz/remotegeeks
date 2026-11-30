@@ -115,6 +115,14 @@ export async function updateSettings(app: LaunchpadApp, input: SettingsInput, ac
   if (input.healthCheckPath !== undefined && !/^\/[\w./?=&%-]*$/.test(input.healthCheckPath.trim() || '/')) throw new ProviderError('The health check path should start with /, like /health.');
   if (input.previews && !ent.previewDeploys) throw new ProviderError('Preview deployments are included on higher plans.');
   if (input.branch !== undefined && !/^[\w./-]{1,200}$/.test(input.branch)) throw new ProviderError('That branch name isn’t valid.');
+  for (const v of [input.dockerfilePath, input.publishDirectory]) {
+    if (v && v.trim() && (!/^\/?[\w./-]{1,200}$/.test(v.trim()) || v.includes('..'))) throw new ProviderError('Paths can only contain letters, numbers, dots, dashes, underscores and slashes.');
+  }
+  if (input.installCommand !== undefined || input.buildCommand !== undefined || input.startCommand !== undefined) {
+    const { checkAbuse } = await import('./abuse');
+    const abuse = await checkAbuse({ organisationId: idOf(app.organisation), repo: app.source?.repo, where: 'settings', texts: [input.installCommand, input.buildCommand, input.startCommand] });
+    if (abuse) throw new ProviderError(abuse);
+  }
 
   const data = {
     source: input.branch !== undefined ? { ...app.source, branch: input.branch } : undefined,

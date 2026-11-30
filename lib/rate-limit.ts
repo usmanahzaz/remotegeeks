@@ -25,11 +25,21 @@ export const LIMITS = {
   lpedit: { max: 60, windowMs: 10 * 60_000 },
   lpapi: { max: 120, windowMs: 60_000 },
   lpapiauth: { max: 30, windowMs: 10 * 60_000 },
+  lpstream: { max: 120, windowMs: 60_000 },
+  lplogs: { max: 60, windowMs: 60_000 },
 } as const;
 
+/**
+ * The caller's IP as seen by Railway's edge. X-Real-IP is set by the proxy; in X-Forwarded-For the
+ * proxy appends the address it saw, so the rightmost entry is trustworthy and the leftmost is not.
+ */
+export function ipFrom(h: Headers) {
+  const xff = h.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean) ?? [];
+  return h.get('x-real-ip')?.trim() || xff[xff.length - 1] || 'unknown';
+}
+
 export async function clientIp() {
-  const h = await headers();
-  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'unknown';
+  return ipFrom(await headers());
 }
 
 /** Records a hit; returns false when the caller is over the limit for this bucket. */
@@ -49,6 +59,17 @@ export function hit(bucket: keyof typeof LIMITS, key: string) {
 export async function allowed(bucket: keyof typeof LIMITS, extra?: string) {
   const ip = await clientIp();
   return hit(bucket, ip) && (extra ? hit(bucket, `${ip}|${extra.toLowerCase()}`) : true);
+}
+
+/** Counts open long-lived connections (log streams) per key; acquire returns a release function, or null when full. */
+const g2 = globalThis as { __rgOpen?: Map<string, number> };
+const open: Map<string, number> = (g2.__rgOpen ??= new Map<string, number>());
+export function acquireSlot(key: string, max: number): (() => void) | null {
+  const n = open.get(key) ?? 0;
+  if (n >= max) return null;
+  open.set(key, n + 1);
+  let released = false;
+  return () => { if (released) return; released = true; const m = (open.get(key) ?? 1) - 1; if (m <= 0) open.delete(key); else open.set(key, m); };
 }
 
 export const TOO_MANY = 'Too many attempts. Please wait a few minutes and try again.';

@@ -2,6 +2,7 @@ import { getPayloadClient } from '@/lib/panel/session';
 import { getProvider } from '@/lib/launchpad/provider';
 import { isTerminal, syncDeployment } from '@/lib/launchpad/service';
 import { customerOrgs, idOf, notFound, unauthorized } from '@/lib/launchpad/route-auth';
+import { acquireSlot, hit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,10 +14,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const who = await customerOrgs();
   if (!who) return unauthorized();
+  // Each browser tab reconnects every few minutes; this only stops runaway clients
+  if (!hit('lpstream', `c${who.customerId}`)) return new Response('Too many requests', { status: 429 });
   const payload = await getPayloadClient();
   const dep = await payload.findByID({ collection: 'launchpad-deployments', id: Number((await params).id), depth: 0, overrideAccess: true }).catch(() => null);
   if (!dep || !who.orgIds.includes(idOf(dep.organisation)) || !dep.providerRef) return notFound();
 
+  // At most a few live streams per customer: each one polls the build server
+  const release = acquireSlot(`lpstream:c${who.customerId}`, 4);
+  if (!release) return new Response('Too many open log views. Close another tab and try again.', { status: 429 });
   const provider = getProvider();
   const ref = dep.providerRef;
   let since = Math.max(0, Number(new URL(req.url).searchParams.get('since')) || 0);
@@ -44,9 +50,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         console.error('[launchpad] log stream failed', err);
         send('error', { message: 'Lost connection to the build. Reconnecting…' });
       } finally {
-        controller.close();
+        release();
+        try { controller.close(); } catch { /* already closed by the client */ }
       }
     },
+    cancel() { release(); },
   });
   return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' } });
 }

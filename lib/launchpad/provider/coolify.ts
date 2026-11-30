@@ -301,6 +301,8 @@ export class CoolifyProvider implements DeploymentProvider {
 
   /** Coolify doesn't report certificate status; we check whether HTTPS answers with a valid certificate. */
   async getDomainStatus(_ref: string, hostname: string): Promise<DomainStatus> {
+    // Only probe names that resolve to public addresses (a customer could re-point DNS at internal hosts)
+    if (!(await resolvesPublicly(hostOf(hostname)))) return { ssl: 'pending', message: 'Waiting for the domain to point at Launchpad.' };
     try {
       await this.fetchFn(httpsUrl(hostname), { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(6000), cache: 'no-store' });
       return { ssl: 'active' };
@@ -366,4 +368,22 @@ export class CoolifyProvider implements DeploymentProvider {
     const resources = await this.call<Json[]>('GET', `/servers/${serverRef}/resources`);
     return { cpuPct: null, memoryPct: null, diskPct: null, apps: resources.filter((r) => /application/i.test(String(r.type ?? ''))).length };
   }
+}
+
+/** True when every address the name resolves to is public (no loopback, private, link-local or reserved ranges). */
+export async function resolvesPublicly(host: string): Promise<boolean> {
+  const { lookup } = await import('dns/promises');
+  const addrs = await lookup(host, { all: true }).catch(() => []);
+  return addrs.length > 0 && addrs.every((a) => !isPrivateAddress(a.address));
+}
+
+export function isPrivateAddress(ip: string): boolean {
+  const v = ip.toLowerCase();
+  if (v.includes(':')) {
+    const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateAddress(mapped[1]);
+    return v === '::' || v === '::1' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v);
+  }
+  const [a, b] = v.split('.').map(Number);
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19));
 }

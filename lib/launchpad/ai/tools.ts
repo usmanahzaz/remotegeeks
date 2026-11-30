@@ -43,7 +43,9 @@ export const AI_TOOLS = [
   { name: 'stop_app', description: 'Propose stopping the app (visitors get an error until it is started again).', input_schema: { type: 'object', properties: { reason: str }, required: ['reason'], additionalProperties: false } },
 ] as const;
 
-const DESTRUCTIVE: ToolName[] = ['rollback', 'stop_app', 'delete_env_var'];
+// Also confirmed twice: changing commands (they run with the app's secrets) and variables whose value
+// the model wrote, so a prompt-injected log line can't get a one-click change through.
+const DESTRUCTIVE: ToolName[] = ['rollback', 'stop_app', 'delete_env_var', 'set_build_commands'];
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** Validates model (or offline) input and turns it into a proposal, or null if it doesn't make sense. */
@@ -72,7 +74,7 @@ export function toProposal(tool: string, input: Record<string, unknown>): Propos
       const key = s(input.key).toUpperCase();
       if (!ENV_KEY.test(key) || key === 'PORT') return null;
       const value = typeof input.value === 'string' ? input.value : null;
-      return { ...base, input: { key, value }, needsValue: value === null, summary: value === null ? `Add ${key} (you enter the value)` : `Set ${key} = ${value}` };
+      return { ...base, destructive: value !== null, input: { key, value }, needsValue: value === null, summary: value === null ? `Add ${key} (you enter the value)` : `Set ${key} = ${value}` };
     }
     case 'delete_env_var': {
       const key = s(input.key);

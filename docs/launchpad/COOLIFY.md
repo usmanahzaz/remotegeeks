@@ -69,6 +69,7 @@ deploys, rollbacks and other actions are never retried automatically, so nothing
 | **No build-time flag for variables** in v4.7.10's write API. | All variables are available at build and run time; the "Also available while building" checkbox is kept for later versions. |
 | **No certificate status.** | We check that the domain answers over HTTPS with a valid certificate; "pending" until it does. |
 | **Database create response isn't documented** in the spec (the code returns 201 `{uuid, internal_db_url}`). | We read `uuid` and fail clearly if it's missing. |
+| **Webhook secret in the URL.** Coolify's webhook setting is a URL only, so the secret is a query parameter and may appear in proxy logs. It only triggers a status re-check (no data, no changes); rotate it if it leaks. The route also accepts an `X-Launchpad-Secret` header. |
 | **Webhook payload format** isn't specified. | Any authenticated webhook call triggers an immediate status sync; the every-minute sync is the fallback. |
 | **Bandwidth isn't measured.** | Measured at the proxy in the server phase (Traefik metrics/access logs). |
 

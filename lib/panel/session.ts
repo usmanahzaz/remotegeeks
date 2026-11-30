@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import type { Customer, Organisation, Membership } from '@/cms/payload-types';
+import { ipFrom } from '@/lib/rate-limit';
 
 export const getPayloadClient = () => getPayload({ config });
 
@@ -96,7 +97,7 @@ export const requirePanel = cache(async (): Promise<PanelContext> => {
 export async function requestMeta() {
   const h = await headers();
   return {
-    ip: h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || undefined,
+    ip: ipFrom(h) === 'unknown' ? undefined : ipFrom(h),
     userAgent: h.get('user-agent') || undefined,
   };
 }

@@ -1,6 +1,6 @@
 # Launchpad: Plan (Milestone 0)
 
-Status: **draft, waiting for approval.** No Launchpad code has been written yet.
+Status: **approved and built (Milestones 1–7).** This was the original plan; see README.md for the current docs.
 Source brief: `LAUNCHPAD_CLAUDE_CODE_PROMPT.md` (Desktop).
 
 ---

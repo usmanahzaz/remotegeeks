@@ -2707,6 +2707,10 @@ export interface LaunchpadSetting {
     | boolean
     | null;
   /**
+   * One pattern per line (text or a regular expression), checked against repository names, manifests and commands when an app is created or its commands change. Built-in checks already block crypto miners, mining pools and known phishing kits. Lines starting with # are ignored.
+   */
+  abuseBlocklist?: string | null;
+  /**
    * The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.
    */
   defaultServerRef?: string | null;
@@ -4850,6 +4854,7 @@ export interface LaunchpadSettingsSelect<T extends boolean = true> {
   graceDays?: T;
   retentionDays?: T;
   stripeMeters?: T;
+  abuseBlocklist?: T;
   defaultServerRef?: T;
   ramAlertPercent?: T;
   infraProviders?: T;
