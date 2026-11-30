@@ -1,0 +1,55 @@
+/**
+ * AI tools customers can connect to Launchpad. Add a tool here (no new page needed).
+ * Placeholders: {{TOKEN}} (the customer's token), {{MCP_URL}}, {{API_URL}}.
+ * Methods are the officially supported ones: remote MCP over HTTPS with a bearer token, the
+ * Launchpad CLI, and plain git push (auto-deploy), which works with any tool that commits to GitHub.
+ */
+
+export type ToolStep = { text: string; code?: string; lang?: 'bash' | 'json' };
+export type AiTool = { id: string; name: string; tagline: string; method: string; steps: ToolStep[]; note?: string };
+
+export const AI_TOOL_REGISTRY: AiTool[] = [
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    tagline: 'Deploy, read logs and set variables from your terminal.',
+    method: 'MCP server',
+    steps: [
+      { text: 'Run this once in your terminal to add Launchpad to Claude Code:', code: 'claude mcp add --transport http launchpad {{MCP_URL}} --header "Authorization: Bearer {{TOKEN}}"', lang: 'bash' },
+      { text: 'Then ask Claude Code things like “deploy this app to Launchpad” or “why did my last Launchpad deploy fail?”.' },
+    ],
+  },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    tagline: 'Use Launchpad tools from Cursor’s agent.',
+    method: 'MCP server',
+    steps: [
+      { text: 'Open Cursor Settings → MCP → Add new global MCP server, and paste this into mcp.json:', code: '{\n  "mcpServers": {\n    "launchpad": {\n      "url": "{{MCP_URL}}",\n      "headers": { "Authorization": "Bearer {{TOKEN}}" }\n    }\n  }\n}', lang: 'json' },
+      { text: 'Restart Cursor, then ask the agent to deploy or check your Launchpad apps.' },
+    ],
+  },
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    tagline: 'Let ChatGPT push code; Launchpad deploys it.',
+    method: 'GitHub + CLI',
+    steps: [
+      { text: 'Connect your repository in New deployment → Deploy from GitHub, with auto-deploy on.' },
+      { text: 'When ChatGPT (or Codex) commits to that branch on GitHub, Launchpad deploys it automatically.' },
+      { text: 'To deploy or read logs from a terminal ChatGPT is helping you in, use the Launchpad CLI:', code: 'npx launchpad login --token {{TOKEN}}\nnpx launchpad deploy', lang: 'bash' },
+    ],
+    note: 'Direct ChatGPT connector support depends on the authentication ChatGPT accepts for custom connectors; we’ll add it here once confirmed.',
+  },
+  {
+    id: 'any',
+    name: 'Any other tool',
+    tagline: 'REST API with your token.',
+    method: 'REST API',
+    steps: [
+      { text: 'Send the token as a bearer header. For example, to list your apps:', code: 'curl -H "Authorization: Bearer {{TOKEN}}" {{API_URL}}/apps', lang: 'bash' },
+    ],
+  },
+];
+
+export const fillTemplate = (s: string, vars: Record<string, string>) => s.replace(/\{\{(\w+)\}\}/g, (_, k: string) => vars[k] ?? `{{${k}}}`);

@@ -127,7 +127,8 @@ export async function createAndDeploy(form: NewAppForm): Promise<Result<{ ref: s
     if (!(port >= 1 && port <= 65535)) return { ok: false, error: 'Enter a port between 1 and 65535.' };
     const root = (form.rootDirectory || '/').trim();
     if (!/^\/?[\w./-]*$/.test(root) || root.includes('..')) return { ok: false, error: 'The root directory should look like / or /apps/web.' };
-    const env = form.env.filter((e) => e.key.trim());
+    // Variables left empty (e.g. required ones from .env.example) aren't saved: an empty value isn't a value
+    const env = form.env.filter((e) => e.key.trim() && e.value !== '');
     const bad = env.find((e) => !ENV_KEY.test(e.key.trim()));
     if (bad) return { ok: false, error: `“${bad.key}” isn’t a valid variable name. Use letters, numbers and underscores, not starting with a number.` };
     if (new Set(env.map((e) => e.key.trim())).size !== env.length) return { ok: false, error: 'Each variable name can only be used once.' };
@@ -392,6 +393,143 @@ export async function removeDatabase(dbId: number, typedName: string): Promise<R
     if (typedName.trim() !== db.name) return { ok: false, error: `Type ${db.name} exactly to confirm.` };
     await deleteDatabase(db, actor);
     revalidatePath('/panel/launchpad', 'layout');
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
+/* ---------------- Deploy with a prompt ---------------- */
+
+export type PromptPlan = {
+  prompt: string;
+  note: string;
+  engine: string;
+  repo: string | null;
+  branch: string;
+  appName: string;
+  detection: Detection | null;
+  commit: Commit | null;
+  database: 'postgresql' | 'mysql' | 'redis' | null;
+  installationId: number | null;
+  limits: { apps: string; databases: string; resources: string; ok: boolean; problem?: string };
+};
+
+/** Makes a plan from a plain-language request. Nothing is created until confirmPlan. */
+export async function planFromPrompt(prompt: string): Promise<Result<{ plan: PromptPlan }>> {
+  try {
+    const { organisation, customer } = await ctx();
+    const text = prompt.trim().slice(0, 1000);
+    if (text.length < 5) return { ok: false, error: 'Describe what you want to deploy, e.g. “Deploy acme/store with a Postgres database”.' };
+    if (!(await allowed('lpedit', `plan:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const ent = await getEntitlements(organisation.id);
+    const { aiUsage } = await import('./ai-actions');
+    if ((await aiUsage(organisation.id)) >= ent.aiRequestsPerMonth) return { ok: false, error: `You’ve used this month’s ${ent.aiRequestsPerMonth} assistant requests.` };
+    const payload = await getPayloadClient();
+    const inst = (await payload.find({ collection: 'launchpad-github-installations', where: { and: [{ organisation: { equals: organisation.id } }, { suspendedAt: { exists: false } }] }, limit: 1, depth: 0, overrideAccess: true })).docs[0];
+    if (!inst) return { ok: false, error: 'Connect GitHub first (New deployment → Deploy from GitHub), then try again.' };
+    const gh = getGithub();
+    const repos = await gh.listRepos(inst.installationId);
+    const { choosePlan } = await import('./ai/planner');
+    const choice = await choosePlan(text, repos);
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, role: 'user', text, author: customer.id } });
+
+    let detection: Detection | null = null;
+    let commit: Commit | null = null;
+    let branch = choice.branch ?? '';
+    if (choice.repo) {
+      const repo = repos.find((r) => r.fullName === choice.repo)!;
+      const branches = await gh.listBranches(inst.installationId, repo.fullName);
+      if (!branch || !branches.includes(branch)) branch = branches.includes(repo.defaultBranch) ? repo.defaultBranch : branches[0] ?? 'main';
+      const files = await repoFiles(gh, inst.installationId, repo.fullName, branch);
+      detection = detectFramework(files);
+      commit = await gh.latestCommit(inst.installationId, repo.fullName, branch);
+    }
+    const [appsUsed, dbsUsed] = await Promise.all([
+      payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, overrideAccess: true }),
+      payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisation.id } }, overrideAccess: true }),
+    ]);
+    const appsOk = appsUsed.totalDocs < ent.maxApps;
+    const dbOk = !choice.database || dbsUsed.totalDocs < ent.maxDatabases;
+    const plan: PromptPlan = {
+      prompt: text,
+      note: choice.note,
+      engine: choice.engine,
+      repo: choice.repo,
+      branch,
+      appName: (choice.appName || choice.repo?.split('/')[1] || 'app').replace(/[^\w .-]/g, '').slice(0, 60),
+      detection,
+      commit,
+      database: choice.database,
+      installationId: inst.id,
+      limits: {
+        apps: `${appsUsed.totalDocs + 1} of ${ent.maxApps} apps`,
+        databases: choice.database ? `${dbsUsed.totalDocs + 1} of ${ent.maxDatabases} databases` : `${dbsUsed.totalDocs} of ${ent.maxDatabases} databases`,
+        resources: `${ent.cpus} vCPU · ${ent.memoryMb} MB for the app`,
+        ok: appsOk && dbOk,
+        problem: !appsOk ? `Your plan allows ${ent.maxApps} apps. Delete one first.` : !dbOk ? `Your plan includes ${ent.maxDatabases} database${ent.maxDatabases === 1 ? '' : 's'}. Delete one or deploy without a new database.` : undefined,
+      },
+    };
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, role: 'assistant', text: `${choice.note}${choice.repo ? ` Plan: ${plan.appName} from ${choice.repo}@${branch}${choice.database ? ` + ${choice.database}` : ''}.` : ''}`, engine: choice.engine } });
+    return { ok: true, plan };
+  } catch (err) { return fail(err); }
+}
+
+/** Runs a reviewed plan: creates the app (and database), then deploys. */
+export async function confirmPlan(plan: PromptPlan, values: { appName: string; env: { key: string; value: string }[] }): Promise<Result<{ ref: string }>> {
+  try {
+    if (!plan.repo || !plan.detection || !plan.installationId) return { ok: false, error: 'This plan has no repository to deploy.' };
+    const d = plan.detection;
+    const r = await createAndDeploy({
+      installationId: plan.installationId,
+      repo: plan.repo,
+      branch: plan.branch,
+      name: values.appName || plan.appName,
+      projectId: null,
+      projectName: values.appName || plan.appName,
+      framework: d.frameworkLabel,
+      buildPack: d.buildPack,
+      packageManager: d.packageManager,
+      runtimeVersion: d.runtimeVersion,
+      installCommand: d.installCommand ?? '',
+      buildCommand: d.buildCommand ?? '',
+      startCommand: d.startCommand ?? '',
+      rootDirectory: '/',
+      dockerfilePath: d.dockerfilePath,
+      publishDirectory: d.publishDirectory,
+      port: d.port,
+      healthCheckPath: '/',
+      env: values.env.filter((e) => e.key && !(plan.database && ['DATABASE_URL', 'REDIS_URL'].includes(e.key))),
+      detected: Object.fromEntries(Object.entries(d.origin).filter(([, v]) => v)) as Record<string, string>,
+    });
+    if (!r.ok) return r;
+    if (plan.database) {
+      const db = await addDatabase(r.ref, plan.database, plan.database === 'redis' ? 'cache' : 'main', true);
+      if (!db.ok) return { ok: false, error: `The app was created and is deploying, but the database couldn’t be added: ${db.error}` };
+      // The first deploy started before the database existed; redeploy so it picks up the connection
+      await redeployApp(r.ref);
+    }
+    return { ok: true, ref: r.ref };
+  } catch (err) { return fail(err); }
+}
+
+/* ---------------- API tokens ---------------- */
+
+export async function createApiToken(name: string, scopes: string[], expiresInDays: number | null): Promise<Result<{ token: string }>> {
+  try {
+    const { organisation, customer } = await ctx();
+    if (!(await allowed('lpedit', `token:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const { createToken } = await import('./tokens');
+    const { token } = await createToken(organisation.id, customer.id, name, scopes, expiresInDays);
+    revalidatePath('/panel/launchpad/ai-tools');
+    return { ok: true, token };
+  } catch (err) { return fail(err); }
+}
+
+export async function revokeApiToken(id: number): Promise<Result> {
+  try {
+    const { organisation, customer } = await ctx();
+    const { revokeToken } = await import('./tokens');
+    await revokeToken(organisation.id, customer.id, id);
+    revalidatePath('/panel/launchpad/ai-tools');
     return { ok: true };
   } catch (err) { return fail(err); }
 }

@@ -95,6 +95,8 @@ export interface Config {
     'launchpad-databases': LaunchpadDatabase;
     'launchpad-app-domains': LaunchpadAppDomain;
     'launchpad-github-installations': LaunchpadGithubInstallation;
+    'launchpad-ai-messages': LaunchpadAiMessage;
+    'launchpad-api-tokens': LaunchpadApiToken;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -149,6 +151,8 @@ export interface Config {
     'launchpad-databases': LaunchpadDatabasesSelect<false> | LaunchpadDatabasesSelect<true>;
     'launchpad-app-domains': LaunchpadAppDomainsSelect<false> | LaunchpadAppDomainsSelect<true>;
     'launchpad-github-installations': LaunchpadGithubInstallationsSelect<false> | LaunchpadGithubInstallationsSelect<true>;
+    'launchpad-ai-messages': LaunchpadAiMessagesSelect<false> | LaunchpadAiMessagesSelect<true>;
+    'launchpad-api-tokens': LaunchpadApiTokensSelect<false> | LaunchpadApiTokensSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -1236,6 +1240,9 @@ export interface LaunchpadApp {
    * Last change to build, run or network settings (shows “Redeploy to apply”)
    */
   settingsChangedAt?: string | null;
+  /**
+   * Shown to the customer while the app is suspended (e.g. “Payment overdue”, “Abuse report”)
+   */
   suspendedReason?: string | null;
   createdBy?: (number | null) | Customer;
   updatedAt: string;
@@ -1360,6 +1367,57 @@ export interface LaunchpadAppDomain {
     | boolean
     | null;
   disabledReason?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-ai-messages".
+ */
+export interface LaunchpadAiMessage {
+  id: number;
+  organisation: number | Organisation;
+  /**
+   * Empty for “deploy with a prompt” planning
+   */
+  app?: (number | null) | LaunchpadApp;
+  role: 'user' | 'assistant';
+  text: string;
+  proposals?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Model used, or “offline” (built-in troubleshooter)
+   */
+  engine?: string | null;
+  author?: (number | null) | Customer;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-api-tokens".
+ */
+export interface LaunchpadApiToken {
+  id: number;
+  organisation: number | Organisation;
+  name: string;
+  /**
+   * First characters, to recognise the token
+   */
+  prefix: string;
+  tokenHash: string;
+  scopes: ('read' | 'deploy' | 'configure' | 'domains')[];
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+  createdBy?: (number | null) | Customer;
   updatedAt: string;
   createdAt: string;
 }
@@ -1544,6 +1602,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-github-installations';
         value: number | LaunchpadGithubInstallation;
+      } | null)
+    | ({
+        relationTo: 'launchpad-ai-messages';
+        value: number | LaunchpadAiMessage;
+      } | null)
+    | ({
+        relationTo: 'launchpad-api-tokens';
+        value: number | LaunchpadApiToken;
       } | null)
     | ({
         relationTo: 'media';
@@ -2264,6 +2330,38 @@ export interface LaunchpadGithubInstallationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-ai-messages_select".
+ */
+export interface LaunchpadAiMessagesSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  role?: T;
+  text?: T;
+  proposals?: T;
+  engine?: T;
+  author?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-api-tokens_select".
+ */
+export interface LaunchpadApiTokensSelect<T extends boolean = true> {
+  organisation?: T;
+  name?: T;
+  prefix?: T;
+  tokenHash?: T;
+  scopes?: T;
+  expiresAt?: T;
+  lastUsedAt?: T;
+  revokedAt?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -2459,6 +2557,11 @@ export interface LaunchpadSetting {
    * Automatic hides Launchpad on the live site while deployments are simulated (preview mode), and shows it everywhere else.
    */
   portalAccess?: ('auto' | 'everyone' | 'hidden') | null;
+  /**
+   * The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.
+   */
+  defaultServerRef?: string | null;
+  ramAlertPercent?: number | null;
   /**
    * Only tick a provider while customer apps really run on it. The page shows its official logo if a file is in /public/brand/infra/ (e.g. google_cloud.svg), otherwise a text badge, plus the trademark line. Never claim a provider we do not use.
    */
@@ -4582,6 +4685,8 @@ export interface SupplierSettingsSelect<T extends boolean = true> {
  */
 export interface LaunchpadSettingsSelect<T extends boolean = true> {
   portalAccess?: T;
+  defaultServerRef?: T;
+  ramAlertPercent?: T;
   infraProviders?: T;
   updatedAt?: T;
   createdAt?: T;

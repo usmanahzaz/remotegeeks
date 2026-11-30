@@ -2,6 +2,7 @@ import type { CollectionConfig, Field } from 'payload';
 import { anyStaff, isCustomerUser, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
+import { suspendHook } from '../../lib/launchpad/suspend';
 
 /*
  * Launchpad (app hosting). Our database is the source of truth; the deployment engine (Coolify, or the
@@ -61,7 +62,7 @@ export const LaunchpadApps: CollectionConfig = {
   labels: { singular: 'App', plural: 'Apps' },
   admin: { group: GROUP, useAsTitle: 'name', defaultColumns: ['name', 'organisation', 'status', 'framework', 'lastDeployedAt'], listSearchableFields: ['name', 'ref'] },
   access: orgAccess,
-  hooks: auditHooks('launchpad-apps'),
+  hooks: { ...auditHooks('launchpad-apps'), afterChange: [...auditHooks('launchpad-apps').afterChange, suspendHook] },
   fields: [
     organisation,
     { name: 'project', type: 'relationship', relationTo: 'launchpad-projects', required: true, index: true },
@@ -111,7 +112,7 @@ export const LaunchpadApps: CollectionConfig = {
     { name: 'currentDeployment', type: 'relationship', relationTo: 'launchpad-deployments' },
     { name: 'lastDeployedAt', type: 'date', admin: ts },
     { name: 'settingsChangedAt', type: 'date', admin: { ...ts, description: 'Last change to build, run or network settings (shows “Redeploy to apply”)' } },
-    { name: 'suspendedReason', type: 'text', admin: { readOnly: true } },
+    { name: 'suspendedReason', type: 'text', admin: { description: 'Shown to the customer while the app is suspended (e.g. “Payment overdue”, “Abuse report”)' } },
     { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
   ],
 };
@@ -217,4 +218,47 @@ export const LaunchpadGithubInstallations: CollectionConfig = {
   ],
 };
 
-export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations];
+export const LaunchpadAiMessages: CollectionConfig = {
+  slug: 'launchpad-ai-messages',
+  labels: { singular: 'AI message', plural: 'AI assistant messages' },
+  admin: { group: GROUP, useAsTitle: 'text', defaultColumns: ['app', 'role', 'text', 'createdAt'] },
+  access: orgAccess,
+  defaultSort: 'createdAt',
+  fields: [
+    organisation,
+    { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', index: true, admin: { description: 'Empty for “deploy with a prompt” planning' } },
+    { name: 'role', type: 'select', required: true, options: [{ label: 'Customer', value: 'user' }, { label: 'Assistant', value: 'assistant' }] },
+    { name: 'text', type: 'textarea', required: true },
+    // Proposed actions: [{ id, tool, input, summary, destructive, status: proposed|applied|dismissed|failed, result, at }]
+    { name: 'proposals', type: 'json' },
+    { name: 'engine', type: 'text', admin: { readOnly: true, description: 'Model used, or “offline” (built-in troubleshooter)' } },
+    { name: 'author', type: 'relationship', relationTo: 'customers' },
+  ],
+};
+
+export const LaunchpadApiTokens: CollectionConfig = {
+  slug: 'launchpad-api-tokens',
+  labels: { singular: 'API token', plural: 'API tokens' },
+  admin: { group: GROUP, useAsTitle: 'name', defaultColumns: ['name', 'organisation', 'prefix', 'expiresAt', 'lastUsedAt', 'revokedAt'] },
+  access: orgAccess,
+  hooks: auditHooks('launchpad-api-tokens'),
+  fields: [
+    organisation,
+    { type: 'row', fields: [{ name: 'name', type: 'text', required: true }, { name: 'prefix', type: 'text', required: true, admin: { readOnly: true, description: 'First characters, to recognise the token' } }] },
+    // Only a SHA-256 hash is stored; the token itself is shown once, when it is created
+    { name: 'tokenHash', type: 'text', required: true, unique: true, index: true, access: { read: () => false }, admin: { hidden: true } },
+    {
+      name: 'scopes', type: 'select', hasMany: true, required: true,
+      options: [
+        { label: 'Read apps, logs and status', value: 'read' },
+        { label: 'Deploy, redeploy and roll back', value: 'deploy' },
+        { label: 'Change variables and settings', value: 'configure' },
+        { label: 'Add and remove domains', value: 'domains' },
+      ],
+    },
+    { type: 'row', fields: [{ name: 'expiresAt', type: 'date', admin: ts }, { name: 'lastUsedAt', type: 'date', admin: ts }, { name: 'revokedAt', type: 'date', admin: ts }] },
+    { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
+  ],
+};
+
+export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens];

@@ -20,6 +20,7 @@
     "start:railway": "payload migrate && tsx scripts/seed.ts && next start -p ${PORT:-3000}"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@payloadcms/db-postgres": "^3.94.1",
     "@payloadcms/email-nodemailer": "^3.94.1",
     "@payloadcms/next": "^3.94.1",

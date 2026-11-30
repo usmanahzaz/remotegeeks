@@ -17,7 +17,7 @@ const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number })
 export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const RESERVED = new Set(['PORT']);
 
-type Actor = { customerId?: number };
+type Actor = { customerId?: number; via?: string };
 const who = (a: Actor) => ({ actorType: a.customerId ? ('customer' as const) : ('system' as const), actorId: a.customerId ? String(a.customerId) : undefined });
 
 /* ---------------- Variables ---------------- */
@@ -81,7 +81,7 @@ export async function setEnv(app: LaunchpadApp, set: { key: string; value: strin
   }
   if (remove.length) await payload.delete({ collection: 'launchpad-env-vars', where: { and: [{ app: { equals: app.id } }, { key: { in: remove } }] }, overrideAccess: true });
   if (app.providerRef && set.length) await getProvider().setEnvironmentVariables(app.providerRef, set.map((v) => ({ key: v.key, value: v.value, isBuildTime: !!v.isBuildTime })));
-  await audit(payload, { action: 'launchpad.env_changed', ...who(actor), entity: 'launchpad-apps', entityId: String(app.id), meta: { app: app.ref, set: set.map((v) => v.key), removed: remove } });
+  await audit(payload, { action: 'launchpad.env_changed', ...who(actor), entity: 'launchpad-apps', entityId: String(app.id), meta: { app: app.ref, set: set.map((v) => v.key), removed: remove, via: actor.via ?? 'user' } });
 }
 
 /** True when variables or settings changed after the live deployment started (shows "Redeploy to apply"). */
@@ -137,7 +137,7 @@ export async function updateSettings(app: LaunchpadApp, input: SettingsInput, ac
   };
   const updated = await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)) });
   if (updated.providerRef) await getProvider().updateApplication(updated.providerRef, specOf(updated));
-  await audit(payload, { action: 'launchpad.settings_changed', ...who(actor), entity: 'launchpad-apps', entityId: String(app.id), meta: { app: app.ref, changed: Object.keys(input) } });
+  await audit(payload, { action: 'launchpad.settings_changed', ...who(actor), entity: 'launchpad-apps', entityId: String(app.id), meta: { app: app.ref, changed: Object.keys(input), via: actor.via ?? 'user' } });
   return updated;
 }
 

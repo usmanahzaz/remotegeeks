@@ -46,6 +46,14 @@ export const LaunchpadSettings: GlobalConfig = {
     },
     {
       type: 'collapsible',
+      label: 'Servers',
+      fields: [
+        { name: 'defaultServerRef', type: 'text', label: 'Server for new apps', admin: { description: 'The deployment engine’s server ID that new apps are placed on. Leave empty to use the engine’s default. Server load is on the admin dashboard.' } },
+        { name: 'ramAlertPercent', type: 'number', defaultValue: 75, min: 50, max: 95, label: 'Warn when server memory is above (%)' },
+      ],
+    },
+    {
+      type: 'collapsible',
       label: 'Infrastructure shown on the public page',
       fields: [
         {

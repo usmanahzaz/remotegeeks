@@ -18,18 +18,18 @@ export default async function NewDeployment() {
           <p>Pick a repository and branch. We detect the framework and settings, and redeploy on every push.</p>
           <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>Choose a repository <Icon name="arrow" size={14} /></span>
         </Link>
-        <div className={`${s.option} ${s.optionSoon}`} aria-disabled="true">
-          <span className={s.optionBadge}>Coming next</span>
+        <Link href="/panel/launchpad/ai-tools" className={s.option}>
           <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="sparkle" stroke="var(--accent)" /></span>
           <h3>Deploy with AI</h3>
           <p>Connect Claude Code, Cursor or ChatGPT with a personal token and deploy right from your editor.</p>
-        </div>
-        <div className={`${s.option} ${s.optionSoon}`} aria-disabled="true">
-          <span className={s.optionBadge}>Coming next</span>
+          <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>Connect your AI tool <Icon name="arrow" size={14} /></span>
+        </Link>
+        <Link href="/panel/launchpad/new/prompt" className={s.option}>
           <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="bolt" stroke="var(--accent)" /></span>
           <h3>Deploy with a prompt</h3>
           <p>Describe what you want. Review the plan the assistant makes, then click Confirm.</p>
-        </div>
+          <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>Write a prompt <Icon name="arrow" size={14} /></span>
+        </Link>
       </div>
     </>
   );

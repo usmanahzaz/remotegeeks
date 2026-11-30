@@ -1,5 +1,6 @@
 import type { Payload } from 'payload';
 import { dashboardStats, reconciliation } from '@/lib/admin/stats';
+import { LaunchpadAdmin } from './LaunchpadAdmin';
 import d from './dashboard.module.css';
 
 /** Business overview at the top of the admin home: money, services, renewals and what needs attention. */
@@ -140,6 +141,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           {s.supplier.lastSync && <p className={d.legend}>Last price sync: {s.supplier.lastSync}</p>}
         </section>
       </div>
+      <LaunchpadAdmin payload={payload} />
     </div>
   );
 }
