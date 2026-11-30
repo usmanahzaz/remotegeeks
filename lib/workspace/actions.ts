@@ -32,8 +32,12 @@ export async function placeWorkspaceOrder(_: WorkspaceCheckoutState, fd: FormDat
   const { docs: plans } = await payload.find({ collection: 'email-plans', where: { and: [{ slug: { equals: String(fd.get('plan') ?? '') } }, { enabled: { equals: true } }, { family: { equals: 'google' } }] }, limit: 1, depth: 0, overrideAccess: true });
   const plan = plans[0];
   if (!plan || plan.priceMonthly == null) return { error: 'Please choose a plan.' };
+  if (plan.contactSales) return { error: `${plan.name} is arranged with our sales team — please contact us.` };
   const interval = fd.get('interval') === 'year' && plan.priceYearly != null ? 'year' : 'month';
-  const unit = interval === 'year' ? plan.priceYearly! : plan.priceMonthly;
+  // Monthly intro offer (e.g. 10% off for 12 months): the first payment is at the intro price
+  const intro = interval === 'month' && plan.introPercent && plan.introPercent > 0 && plan.introMonths ? { percent: plan.introPercent, months: plan.introMonths } : null;
+  const regularUnit = interval === 'year' ? plan.priceYearly! : plan.priceMonthly;
+  const unit = intro ? Math.round(regularUnit * (1 - intro.percent / 100) * 100) / 100 : regularUnit;
 
   const domain = String(fd.get('domain') === '__other' ? fd.get('otherDomain') : fd.get('domain') ?? '').trim().toLowerCase().replace(/^www\./, '');
   if (!isValidDomain(domain)) errors.domain = 'Enter a domain like yourbrand.com';
@@ -75,7 +79,7 @@ export async function placeWorkspaceOrder(_: WorkspaceCheckoutState, fd: FormDat
     collection: 'order-items', overrideAccess: true, depth: 0, context: { skipAudit: true },
     data: {
       order: order.id, organisation: organisation.id, kind: 'workspace_new', label: domain, quantity: seats, years: 1, amount: total, status: 'awaiting_payment',
-      details: { emailPlanId: plan.id, providerPlanId: plan.providerPlanId ?? undefined, planName: plan.name, interval, admin, ...(contactResult.contact ? { contact: contactResult.contact } : {}) },
+      details: { emailPlanId: plan.id, providerPlanId: plan.providerPlanId ?? undefined, planName: plan.name, interval, admin, regularUnit, ...(intro ? { intro } : {}), ...(contactResult.contact ? { contact: contactResult.contact } : {}) },
     },
   });
   await audit(payload, { action: 'orders.placed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'orders', entityId: String(order.id), meta: { total, workspace: domain, seats, interval, plan: plan.name } });

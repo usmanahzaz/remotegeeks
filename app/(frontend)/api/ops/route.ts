@@ -144,6 +144,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, updated: done });
   }
 
+  if (body.action === 'plan-update') {
+    // Set one plan's prices / offer / name exactly (staff decision); prices become manual so the sync keeps them
+    const b = body as { id?: number; data?: Record<string, unknown> };
+    const allowed = ['name', 'priceMonthly', 'priceYearly', 'introPercent', 'introMonths', 'contactSales', 'featured', 'enabled'] as const;
+    const data = Object.fromEntries(Object.entries(b.data ?? {}).filter(([k]) => (allowed as readonly string[]).includes(k)));
+    if (!b.id || !Object.keys(data).length) return NextResponse.json({ error: 'id and data needed' }, { status: 400 });
+    const doc = await payload.update({ collection: 'email-plans', id: b.id, overrideAccess: true, depth: 0, context: { priceSource: 'staff' }, data: { ...data, ...('priceMonthly' in data || 'priceYearly' in data ? { priceMode: 'manual' } : {}) } });
+    await audit(payload, { action: 'ops.plan_update', actorType: 'system', entity: 'email-plans', entityId: String(b.id), meta: data });
+    return NextResponse.json({ ok: true, plan: { id: doc.id, name: doc.name, monthly: doc.priceMonthly, yearly: doc.priceYearly, intro: doc.introPercent ? `${doc.introPercent}% for ${doc.introMonths} months` : null, contactSales: doc.contactSales, mode: doc.priceMode } });
+  }
+
   if (body.action === 'retry-now') {
     // Re-queue every item that's waiting or retrying, to run on the next worker tick
     const { docs } = await payload.find({ collection: 'order-items', where: { status: { in: ['paid', 'provisioning', 'waiting_supplier', 'waiting_funds', 'failed'] } }, limit: 100, overrideAccess: true, depth: 0 });

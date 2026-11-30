@@ -14,7 +14,7 @@ export default async function NewWorkspacePage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const { customer, organisation, role } = await requirePanel();
   if (!(role === 'owner' || role === 'billing')) return (<><PageHead title="Google Workspace" /><Notice tone="info">Only owners and billing members of {organisation.name} can place orders.</Notice></>);
-  const plans = await getWorkspacePlanPrices();
+  const plans = (await getWorkspacePlanPrices()).filter((p) => !p.contactSales);
   if (!plans.length) return (<><PageHead title="Google Workspace" /><Notice tone="info">Google Workspace plans open shortly.</Notice><Link href="/panel/workspace" className="btn btn--light btn--sm">Back</Link></>);
 
   const payload = await getPayloadClient();

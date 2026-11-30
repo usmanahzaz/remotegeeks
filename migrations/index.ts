@@ -14,6 +14,7 @@ import * as migration_20261128_083222_staff_tools from './20261128_083222_staff_
 import * as migration_20261129_111058_email_setup from './20261129_111058_email_setup';
 import * as migration_20261129_214600_google_workspace from './20261129_214600_google_workspace';
 import * as migration_20261129_232922_pricing_cost_lock from './20261129_232922_pricing_cost_lock';
+import * as migration_20261130_002034_plan_intro_offer from './20261130_002034_plan_intro_offer';
 
 export const migrations = [
   {
@@ -94,6 +95,11 @@ export const migrations = [
   {
     up: migration_20261129_232922_pricing_cost_lock.up,
     down: migration_20261129_232922_pricing_cost_lock.down,
-    name: '20261129_232922_pricing_cost_lock'
+    name: '20261129_232922_pricing_cost_lock',
+  },
+  {
+    up: migration_20261130_002034_plan_intro_offer.up,
+    down: migration_20261130_002034_plan_intro_offer.down,
+    name: '20261130_002034_plan_intro_offer'
   },
 ];

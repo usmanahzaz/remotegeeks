@@ -69,6 +69,20 @@ export const EmailPlans: CollectionConfig = {
         { name: 'minMailboxes', type: 'number', defaultValue: 1, min: 1, label: 'Minimum mailboxes / users' },
       ],
     },
+    {
+      type: 'collapsible',
+      label: 'Introductory offer and sales',
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            { name: 'introPercent', type: 'number', min: 0, max: 90, label: 'Intro discount %', admin: { description: 'e.g. 10 = 10% off the monthly price. Leave empty for no offer. Monthly billing only.' } },
+            { name: 'introMonths', type: 'number', min: 1, max: 36, label: 'For how many months', admin: { description: 'e.g. 12. After this, the regular monthly price applies automatically.' } },
+          ],
+        },
+        { name: 'contactSales', type: 'checkbox', label: 'Contact sales instead of buying online', admin: { description: 'Shows “Let’s talk” and a Contact sales button (e.g. Enterprise). Not sold in checkout.' } },
+      ],
+    },
     { name: 'features', type: 'array', admin: { description: 'Optional. Leave empty to show the standard highlights for the tier.' }, fields: [{ name: 'text', type: 'text', required: true }] },
     ...pricingFields(EMAIL_KINDS, 'USD per mailbox'),
     {

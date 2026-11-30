@@ -5,7 +5,7 @@ import { Reveal } from '@/components/Reveal';
 import { ButtonLink, CtaBanner, FeatureGrid, SectionHead } from '@/components/ui';
 import { FaqSection } from '@/components/hosting/sections';
 import { PricingTable } from '@/components/workspace/PricingTable';
-import { getWorkspacePlanPrices } from '@/lib/pricing/catalog';
+import { getWorkspacePlanPrices, introMonthly } from '@/lib/pricing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
 import { GW_COMPARISON, GW_TIERS, GW_TIER_INFO, type GwTier } from '@/lib/workspace/plans';
 import s from '@/components/hosting/hosting.module.css';
@@ -51,7 +51,8 @@ export default async function GoogleWorkspacePage() {
   const plans = await getWorkspacePlanPrices();
   const onSale = GW_TIERS.filter((t) => plans.some((p) => p.tier === t));
   const cols = onSale.length ? onSale : (['gw_starter', 'gw_standard', 'gw_plus'] as GwTier[]);
-  const from = plans.length ? Math.min(...plans.map((p) => (p.yearly != null ? p.yearly / 12 : p.monthly))) : null;
+  const sellable = plans.filter((p) => !p.contactSales);
+  const from = sellable.length ? Math.min(...sellable.map((p) => Math.min(p.intro ? introMonthly(p) : p.monthly, p.yearly != null ? p.yearly / 12 : Infinity))) : null;
 
   return (
     <>
@@ -159,7 +160,7 @@ export default async function GoogleWorkspacePage() {
         <div className={`wrap ${s.stackCenter}`}>
           <SectionHead center eyebrow="Plans and pricing" title="Choose your Google Workspace plan." lead="Priced per user. Set how many people need an account to see your total." />
           {plans.length ? (
-            <Reveal style={{ width: '100%' }}><PricingTable plans={plans.map((p) => ({ slug: p.slug, name: p.name, tier: p.tier, monthly: p.monthly, yearly: p.yearly, minUsers: p.minMailboxes, featured: p.featured || p.tier === 'gw_standard' }))} /></Reveal>
+            <Reveal style={{ width: '100%' }}><PricingTable plans={plans.map((p) => ({ slug: p.slug, name: p.name, tier: p.tier, monthly: p.monthly, yearly: p.yearly, minUsers: p.minMailboxes, featured: p.featured || p.tier === 'gw_standard', intro: p.intro, contactSales: p.contactSales }))} /></Reveal>
           ) : (
             <div className={`card ${x.soon}`}>Google Workspace plans open shortly. <a href="/contact" className="link-inline">Talk to us</a> to get started now.</div>
           )}

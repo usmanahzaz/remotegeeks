@@ -56,7 +56,16 @@ export const getEmailPlanPrices = cache(async (): Promise<EmailPlanPrice[]> => {
     });
 });
 
-export type WorkspacePlanPrice = Omit<EmailPlanPrice, 'tier'> & { id: number; tier: GwTier | null; storage: string | null; meet: string | null };
+export type WorkspacePlanPrice = Omit<EmailPlanPrice, 'tier'> & {
+  id: number; tier: GwTier | null; storage: string | null; meet: string | null;
+  /** Introductory offer on monthly billing: % off for the first N months, then the regular monthly price. */
+  intro: { percent: number; months: number } | null;
+  /** "Let's talk" — shown on the page, not sold in checkout. */
+  contactSales: boolean;
+};
+
+/** First-period monthly price per user when an intro offer applies. */
+export const introMonthly = (p: { monthly: number; intro: { percent: number } | null }) => (p.intro ? Math.round(p.monthly * (1 - p.intro.percent / 100) * 100) / 100 : p.monthly);
 
 /** Google Workspace plans on sale (prices per user). */
 export const getWorkspacePlanPrices = cache(async (): Promise<WorkspacePlanPrice[]> => {
@@ -82,6 +91,8 @@ export const getWorkspacePlanPrices = cache(async (): Promise<WorkspacePlanPrice
         monthly: d.priceMonthly!,
         yearly: d.priceYearly ?? null,
         features: own.length ? own : (info?.highlights ?? []),
+        intro: d.introPercent && d.introPercent > 0 && d.introMonths ? { percent: d.introPercent, months: d.introMonths } : null,
+        contactSales: !!d.contactSales,
       };
     });
 });

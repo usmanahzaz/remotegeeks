@@ -7,7 +7,7 @@ import { ContactFields } from '@/components/domains/ContactFields';
 import { placeEmailOrder, type EmailCheckoutState } from '@/lib/email/actions';
 import { placeWorkspaceOrder } from '@/lib/workspace/actions';
 /** The plan fields this form needs (Premium Email and Google Workspace plans both have them). */
-type CheckoutPlan = { slug: string; name: string; blurb: string | null; featured: boolean; minMailboxes: number; monthly: number; yearly: number | null; features: string[] };
+type CheckoutPlan = { slug: string; name: string; blurb: string | null; featured: boolean; minMailboxes: number; monthly: number; yearly: number | null; features: string[]; intro?: { percent: number; months: number } | null };
 import { formatUsd } from '@/lib/pricing/rules';
 import type { Contact } from '@/lib/suppliers/types';
 import s from '@/components/domains/domains.module.css';
@@ -41,7 +41,8 @@ export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: stri
   }, {} as EmailCheckoutState);
   const fe = state.fieldErrors ?? {};
   const yearly = interval === 'year' && current.yearly != null;
-  const unit = yearly ? current.yearly! : current.monthly;
+  const intro = !yearly && current.intro ? current.intro : null;
+  const unit = yearly ? current.yearly! : intro ? Math.round(current.monthly * (1 - intro.percent / 100) * 100) / 100 : current.monthly;
   const total = Math.round(unit * seats * 100) / 100;
   const saving = current.yearly != null ? Math.round((1 - current.yearly / (current.monthly * 12)) * 100) : 0;
 
@@ -60,7 +61,8 @@ export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: stri
                 <input type="radio" name="planPick" checked={plan === x.slug} onChange={() => { setPlan(x.slug); setSeats((n) => Math.max(n, x.minMailboxes)); }} />
                 <span className={e.planBody}>
                   <span className={e.planName}>{x.name}{x.featured && <span className={e.badge}>Most popular</span>}</span>
-                  <span className={e.planPrice}>{formatUsd(x.monthly)}<small> / {unitWord} / month</small></span>
+                  <span className={e.planPrice}>{formatUsd(x.intro ? Math.round(x.monthly * (1 - x.intro.percent / 100) * 100) / 100 : x.monthly)}<small> / {unitWord} / month</small></span>
+                  {x.intro && <span className={e.planMeta} style={{ color: 'var(--green)' }}>{x.intro.percent}% off for {x.intro.months} months, then {formatUsd(x.monthly)}</span>}
                   {x.blurb && <span className={e.planMeta}>{x.blurb}</span>}
                   {x.features.slice(0, 3).map((f) => <span key={f} className={e.planMeta}><Icon name="check" size={12} strokeWidth={2.6} /> {f}</span>)}
                 </span>
@@ -164,6 +166,7 @@ export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: stri
         <button type="submit" className="btn btn--accent btn--block" disabled={pending || source === 'new'} aria-busy={pending} style={{ opacity: pending ? 0.8 : 1 }}>
           {pending ? <><span className={p.spinner} aria-hidden="true" />Setting up your order…</> : 'Continue to payment'}
         </button>
+        {intro && <p className={s.fine} style={{ color: 'var(--green)' }}>{intro.percent}% off for your first {intro.months} months, then {formatUsd(Math.round(current.monthly * seats * 100) / 100)} per month.</p>}
         <p className={s.fine}>Billed {yearly ? 'yearly' : 'monthly'} until you cancel. Adding {gw ? 'users' : 'mailboxes'} later is charged pro rata.</p>
       </aside>
     </form>

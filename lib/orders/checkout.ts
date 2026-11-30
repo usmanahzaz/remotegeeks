@@ -28,13 +28,18 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
     const email = items.find((i) => i.kind === 'email_new' || i.kind === 'workspace_new');
     let params: Stripe.Checkout.SessionCreateParams;
     if (email) {
-      const d = (email.details ?? {}) as { interval?: 'month' | 'year'; planName?: string };
+      const d = (email.details ?? {}) as { interval?: 'month' | 'year'; planName?: string; intro?: { percent: number; months: number }; regularUnit?: number };
       const seats = email.quantity ?? 1;
+      // Intro offer: bill the regular price with a coupon for the first N months, so renewal at full price is automatic
+      const intro = d.intro && (d.interval ?? 'month') === 'month' && d.regularUnit ? d.intro : null;
+      const unitAmount = intro ? toCents(d.regularUnit!) : toCents(email.amount / seats);
+      const discounts = intro ? [{ coupon: await introCoupon(stripe, intro.percent, intro.months) }] : undefined;
       params = {
         mode: 'subscription',
         customer,
-        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: toCents(email.amount / seats), recurring: { interval: d.interval ?? 'month' }, product_data: { name: `${email.kind === 'workspace_new' ? 'Google Workspace' : 'Premium Email'}${d.planName ? ` — ${d.planName}` : ''} (${email.label})` } } }],
+        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: unitAmount, recurring: { interval: d.interval ?? 'month' }, product_data: { name: `${email.kind === 'workspace_new' ? 'Google Workspace' : 'Premium Email'}${d.planName ? ` — ${d.planName}` : ''} (${email.label})` } } }],
         subscription_data: { metadata: { orderId: String(order.id), domain: email.label } },
+        ...(discounts ? { discounts } : {}),
       };
     } else {
       params = {
@@ -97,4 +102,17 @@ export async function chargeSavedCard(payload: Payload, order: Order, org: Organ
     const e = err as { code?: string; message?: string };
     return { failed: e.code === 'authentication_required' ? 'Your bank needs you to confirm this payment' : e.message ?? 'Card was declined' };
   }
+}
+
+/** A reusable Stripe coupon for an introductory offer, e.g. 10% off for 12 months (created once, then reused). */
+async function introCoupon(stripe: Stripe, percent: number, months: number): Promise<string> {
+  const id = `rg-intro-${percent}pct-${months}m`;
+  try { await stripe.coupons.retrieve(id); return id; } catch { /* not created yet */ }
+  try {
+    await stripe.coupons.create({ id, percent_off: percent, duration: 'repeating', duration_in_months: months, name: `${percent}% off for ${months} months` });
+  } catch (err) {
+    // created by a parallel checkout a moment ago is fine
+    if (!(err instanceof Error && /already exists/i.test(err.message))) throw err;
+  }
+  return id;
 }

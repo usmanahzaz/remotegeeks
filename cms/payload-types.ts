@@ -498,6 +498,18 @@ export interface EmailPlan {
   storageGb?: number | null;
   minMailboxes?: number | null;
   /**
+   * e.g. 10 = 10% off the monthly price. Leave empty for no offer. Monthly billing only.
+   */
+  introPercent?: number | null;
+  /**
+   * e.g. 12. After this, the regular monthly price applies automatically.
+   */
+  introMonths?: number | null;
+  /**
+   * Shows “Let’s talk” and a Contact sales button (e.g. Enterprise). Not sold in checkout.
+   */
+  contactSales?: boolean | null;
+  /**
    * Optional. Leave empty to show the standard highlights for the tier.
    */
   features?:
@@ -1740,6 +1752,9 @@ export interface EmailPlansSelect<T extends boolean = true> {
   blurb?: T;
   storageGb?: T;
   minMailboxes?: T;
+  introPercent?: T;
+  introMonths?: T;
+  contactSales?: T;
   features?:
     | T
     | {
