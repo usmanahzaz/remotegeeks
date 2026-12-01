@@ -173,11 +173,13 @@ Generate a **client secret** and a **private key** (downloads a `.pem`).
 2. 🤖 Switch staging to `DEPLOYMENT_PROVIDER=coolify`. 👤 Connect a GitHub account in the staging portal and
    deploy a real repository. 🤖 Check build logs, the live URL with HTTPS, a custom domain, rollback,
    stop/start, a database, and a push that auto-deploys.
-3. 👤 Tighten SSH:
-   - Delete the default `default-allow-ssh` rule.
-   - Add `lp-ssh-iap`: targets `lp-control,lp-app`, source `35.235.240.0/20` (Google's browser-SSH range),
-     tcp:22.
-   - Once `https://ops.remotegeeks.com` works, delete `lp-control-setup`.
+3. ✅ Tighten SSH (done 2026-12-02):
+   - Deleted `default-allow-ssh` (SSH from the whole internet) and `default-allow-rdp`.
+   - Added `lp-ssh-iap`: targets `lp-control,lp-app`, source `35.235.240.0/20` (Google IAP), tcp:22.
+   - `default-allow-internal` stays: Coolify reaches `lp-app-1` over the private network (10.128.0.0/9).
+   - To get a shell now, use Cloud Shell: `gcloud compute ssh lp-app-1 --zone=us-central1-a --tunnel-through-iap`.
+     The console's plain **SSH** button may hang, because it connects from a wider Google range.
+   - `lp-control-setup` (port 8000) was already deleted once `https://ops.remotegeeks.com` worked.
 4. 👤 Live: repeat Phase 5 with the **live** GitHub App, a `launchpad-live` API token and
    `COOLIFY_ENVIRONMENT=production`. 🤖 Switch live to `DEPLOYMENT_PROVIDER=coolify`. Launchpad plans can then
    be bought on the live site automatically (they show "open soon" until this switch).
