@@ -149,7 +149,7 @@ Generate a **client secret** and a **private key** (downloads a `.pem`).
 | `GITHUB_APP_CLIENT_SECRET` | client secret |
 | `GITHUB_APP_PRIVATE_KEY` | contents of the `.pem` |
 | `GITHUB_APP_WEBHOOK_SECRET` | webhook secret |
-| `COOLIFY_API_TOKEN` | Coolify → Keys & Tokens → API tokens → *Create*, name `launchpad-staging`, permissions **read, write, deploy, delete** (Coolify 4.7 checks delete separately; without it removing an app fails with 403) |
+| `COOLIFY_API_TOKEN` | Coolify → Keys & Tokens → API tokens → *Create*, name `launchpad-staging`, permissions **read, write, deploy, delete, read:sensitive** (Coolify 4.7 checks delete separately, and only returns build logs to tokens with read:sensitive; leave root off) |
 | `LAUNCHPAD_COOLIFY_WEBHOOK_SECRET` | a new random value (`openssl rand -hex 24`) |
 
 👤 Also add the staging app's `.pem` to Coolify (Keys & Tokens → Private keys → Add → paste), name it
