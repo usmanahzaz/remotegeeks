@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import type { Payload } from 'payload';
 import type { LaunchpadApp, LaunchpadDeployment } from '@/cms/payload-types';
 import { audit } from '@/cms/audit';
-import { encrypt } from '@/lib/crypto';
+import { decrypt, encrypt } from '@/lib/crypto';
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import { getProvider, ProviderError, type AppSpec, type BuildPack, type DeployStatus } from './provider';
@@ -106,15 +106,10 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
     },
   });
 
+  // Saved first, so a failed setup can be finished later by Redeploy with the same variables
+  for (const v of input.env) await upsertEnv(payload, app, v.key, v.value, actor, false);
   try {
-    const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
-    // The engine needs GitHub's own installation number (not our record id) to pull the repository
-    const inst = await payload.findByID({ collection: 'launchpad-github-installations', id: input.source.installationId, depth: 0, overrideAccess: true }).catch(() => null);
-    const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, inst?.installationId ?? ''), serverRef: settings?.defaultServerRef || null });
-    await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
-    app.providerRef = providerRef;
-    for (const v of input.env) await upsertEnv(payload, app, v.key, v.value, actor, false);
-    if (input.env.length) await provider.setEnvironmentVariables(providerRef, input.env.map((v) => ({ key: v.key, value: v.value, isBuildTime: false })));
+    await provisionApp(payload, app);
   } catch (err) {
     await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { status: 'failed' } });
     throw err;
@@ -122,6 +117,21 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
   await log(payload, actor, 'app_created', 'launchpad-apps', app.id, { ref, repo: input.source.repo, branch: input.source.branch });
   const deployment = await startDeployment(app.id, actor, { commit: input.commit ?? null });
   return { app, deployment };
+}
+
+/** Creates the app on the deployment server and pushes its saved variables. Sets app.providerRef. */
+async function provisionApp(payload: Payload, app: LaunchpadApp) {
+  const provider = getProvider();
+  const project = await payload.findByID({ collection: 'launchpad-projects', id: idOf(app.project), depth: 0, overrideAccess: true });
+  const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
+  // The engine needs GitHub's own installation number (not our record id) to pull the repository
+  const instId = app.source?.installation ? idOf(app.source.installation) : null;
+  const inst = instId ? await payload.findByID({ collection: 'launchpad-github-installations', id: instId, depth: 0, overrideAccess: true }).catch(() => null) : null;
+  const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, inst?.installationId ?? ''), serverRef: settings?.defaultServerRef || null });
+  await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
+  app.providerRef = providerRef;
+  const vars = await payload.find({ collection: 'launchpad-env-vars', where: { app: { equals: app.id } }, limit: 500, depth: 0, overrideAccess: true });
+  if (vars.docs.length) await provider.setEnvironmentVariables(providerRef, vars.docs.filter((v) => v.valueEncrypted).map((v) => ({ key: v.key, value: decrypt(v.valueEncrypted as string), isBuildTime: !!v.isBuildTime })));
 }
 
 async function upsertEnv(payload: Payload, app: LaunchpadApp, key: string, value: string, actor: Actor, push = true) {
@@ -137,7 +147,12 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
   const payload = await getPayloadClient();
   const provider = getProvider();
   const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
-  if (!app.providerRef) throw new ProviderError('This app isn’t set up yet. Try again in a moment.');
+  if (!app.providerRef) {
+    // The first setup failed before the app existed on the server (e.g. a server error): finish it now
+    if (app.status !== 'failed') throw new ProviderError('This app isn’t set up yet. Try again in a moment.');
+    await provisionApp(payload, app);
+  }
+  const appRef = app.providerRef as string;
   if (app.status === 'suspended') throw new ProviderError('This app is suspended. Resolve the billing issue to deploy again.');
   if (!opts.rollbackOf) {
     // Builds use build minutes: stop at the allowance unless the plan bills overage
@@ -154,7 +169,7 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
   }
 
   const rollback = opts.rollbackOf;
-  const { deploymentRef } = rollback?.providerRef ? await provider.rollback(app.providerRef, rollback.providerRef) : await provider.deploy(app.providerRef, { commitSha: opts.commit?.sha });
+  const { deploymentRef } = rollback?.providerRef ? await provider.rollback(appRef, rollback.providerRef) : await provider.deploy(appRef, { commitSha: opts.commit?.sha });
   const trigger = rollback ? 'rollback' : actor.via === 'ai' ? 'ai' : actor.via === 'api' ? 'api' : actor.via === 'push' ? 'push' : 'user';
   const dep = await payload.create({
     collection: 'launchpad-deployments',
