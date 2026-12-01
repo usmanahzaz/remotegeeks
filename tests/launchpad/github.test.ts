@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { GithubAppClient, appJwt, normalisePem, repoPath, signState, userCanAccessInstallation, verifyState, verifyWebhookSignature } from '../../lib/launchpad/github/app';
 import { appMatchesPush, parsePush } from '../../lib/launchpad/github/push';
-import { CoolifyProvider } from '../../lib/launchpad/provider/coolify';
+import { CoolifyProvider, brandLogLine } from '../../lib/launchpad/provider/coolify';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const PEM = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
@@ -139,4 +139,12 @@ test('Coolify: a non-production environment is created in the project once, then
   await c.createDatabase('prj-1', { engine: 'redis', name: 'b' });
   assert.equal(calls.filter((k) => k === 'POST /projects/prj-1/environments').length, 1);
   assert.equal(calls.filter((k) => k === 'GET /projects/prj-1/environments').length, 1);
+});
+
+test('build and runtime logs never show the engine name to customers', () => {
+  assert.equal(brandLogLine('Preparing container with helper image: docker.io/coollabsio/coolify-helper:1.0.19'), 'Preparing the Launchpad build environment.');
+  assert.equal(brandLogLine("Generating nixpacks configuration with: nixpacks plan -f json --env 'COOLIFY_URL=https://a.remotegeeks.online' --env 'SECRET=x'"), 'Generating the build plan.');
+  assert.equal(brandLogLine('Coolify started the coolify proxy (COOLIFY_FQDN set)'), 'Launchpad started the launchpad proxy (LAUNCHPAD_FQDN set)');
+  assert.equal(brandLogLine('npm run build'), 'npm run build');
+  for (const l of ['Preparing container with helper image: docker.io/coollabsio/coolify-helper:1.0.19', 'Rolling update completed.']) assert.doesNotMatch(brandLogLine(l), /coolify|coollabs/i);
 });

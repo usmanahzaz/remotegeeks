@@ -60,6 +60,19 @@ export function explainFailure(output: string): { summary: string; hint?: string
   return { summary: 'The deployment failed.', hint: 'Open the build log to see the last lines, or ask the assistant to explain them.' };
 }
 
+/**
+ * Customers only ever see "RemoteGeeks Launchpad": log lines from the engine are rewritten before they reach
+ * the portal, the API or the assistant. The build-plan line is replaced whole because it also lists build variables.
+ */
+export function brandLogLine(text: string): string {
+  if (/coollabsio\/coolify-helper|helper image/i.test(text)) return 'Preparing the Launchpad build environment.';
+  if (/^\s*Generating nixpacks configuration with:/i.test(text)) return 'Generating the build plan.';
+  return text
+    .replace(/coollabsio\/[\w.-]+(:[\w.-]+)?/gi, 'launchpad-builder')
+    .replace(/\bCOOLIFY_/g, 'LAUNCHPAD_')
+    .replace(/coolify/gi, (m) => (m[0] === 'C' ? 'Launchpad' : 'launchpad'));
+}
+
 export class CoolifyProvider implements DeploymentProvider {
   readonly name = 'coolify' as const;
   private readonly base: string;
@@ -289,7 +302,7 @@ export class CoolifyProvider implements DeploymentProvider {
       .filter((e): e is Json => !!e && typeof e === 'object' && !(e as Json).hidden)
       .flatMap((e) => String(e.output ?? '').split('\n').filter((t) => t.trim()).map((text) => ({
         at: typeof e.timestamp === 'string' ? e.timestamp : new Date().toISOString(),
-        text: text.slice(0, 2000),
+        text: brandLogLine(text).slice(0, 2000),
         level: e.type === 'stderr' ? ('error' as const) : undefined,
       })));
   }
@@ -312,7 +325,7 @@ export class CoolifyProvider implements DeploymentProvider {
     return String(r.logs ?? '').split('\n').filter((l) => l.trim()).map((line) => {
       // With show_timestamps, Docker prefixes each line with an RFC3339 timestamp
       const m = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z?)\s(.*)$/.exec(line);
-      const text = (m ? m[2] : line).slice(0, 4000);
+      const text = brandLogLine(m ? m[2] : line).slice(0, 4000);
       return { at: m ? m[1] : new Date().toISOString(), text, level: /\b(error|exception|fatal)\b/i.test(text) ? 'error' : /\bwarn(ing)?\b/i.test(text) ? 'warn' : undefined };
     });
   }
