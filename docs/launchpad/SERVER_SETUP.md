@@ -8,7 +8,7 @@ Layout:
 
 ```
                          ┌──────────────────────────────┐
- portal.remotegeeks.com ─┤ Coolify control server        │  coolify.remotegeeks.com
+ portal.remotegeeks.com ─┤ Coolify control server        │  ops.remotegeeks.com
  (Railway, our app)  API │ e2-medium · Ubuntu 24.04      │  (dashboard + API, no customer apps)
                          └──────────────┬───────────────┘
                                         │ SSH (private network only)
@@ -60,7 +60,7 @@ IPs ≈ $7/mo. More app servers (also on AWS or Azure) can be added later from C
    - `*` → A → **app server IP**
    - `remotegeeks.online` (`@`) → A → app server IP (optional; we'll redirect it to remotegeeks.com/launchpad)
 3. In the **`remotegeeks.com`** zone add (**DNS only**):
-   - `coolify` → A → **control server IP**
+   - `ops` → A → **control server IP** (34.31.175.61)
 
    Coolify lives on `remotegeeks.com`, not on `remotegeeks.online`, so customer apps can never share
    cookies or a wildcard with the control panel.
@@ -79,7 +79,7 @@ IPs ≈ $7/mo. More app servers (also on AWS or Azure) can be added later from C
 2. Open `http://<control IP>:8000` **straight away** and create the admin account. Use your own email and a
    strong password from your password manager. The first person to open it becomes the admin, so don't wait.
 3. Coolify → **Settings**:
-   - *Instance domain* → `https://coolify.remotegeeks.com`, then save. HTTPS comes from Let's Encrypt; give
+   - *Instance domain* → `https://ops.remotegeeks.com`, then save. HTTPS comes from Let's Encrypt; give
      it a minute, then use that address from now on.
    - Turn **off** *Registration allowed*.
    - Turn **on** *API access*.
@@ -149,14 +149,14 @@ Generate a **client secret** and a **private key** (downloads a `.pem`).
 | `GITHUB_APP_CLIENT_SECRET` | client secret |
 | `GITHUB_APP_PRIVATE_KEY` | contents of the `.pem` |
 | `GITHUB_APP_WEBHOOK_SECRET` | webhook secret |
-| `COOLIFY_API_TOKEN` | Coolify → Keys & Tokens → API tokens → *Create*, name `launchpad-staging`, permissions **read, write, deploy** |
+| `COOLIFY_API_TOKEN` | Coolify → Keys & Tokens → API tokens → *Create*, name `launchpad-staging`, permissions **read, write, deploy, delete** (Coolify 4.7 checks delete separately; without it removing an app fails with 403) |
 | `LAUNCHPAD_COOLIFY_WEBHOOK_SECRET` | a new random value (`openssl rand -hex 24`) |
 
 👤 Also add the staging app's `.pem` to Coolify (Keys & Tokens → Private keys → Add → paste), name it
 `github-staging`, and send Claude its **UUID**.
 
 🤖 Claude sets the non-secret variables on staging:
-- `COOLIFY_API_URL=https://coolify.remotegeeks.com`
+- `COOLIFY_API_URL=https://ops.remotegeeks.com`
 - `COOLIFY_SERVER_UUID`
 - `COOLIFY_GITHUB_KEY_UUID`
 - `COOLIFY_ENVIRONMENT=staging`
@@ -177,7 +177,7 @@ Generate a **client secret** and a **private key** (downloads a `.pem`).
    - Delete the default `default-allow-ssh` rule.
    - Add `lp-ssh-iap`: targets `lp-control,lp-app`, source `35.235.240.0/20` (Google's browser-SSH range),
      tcp:22.
-   - Once `https://coolify.remotegeeks.com` works, delete `lp-control-setup`.
+   - Once `https://ops.remotegeeks.com` works, delete `lp-control-setup`.
 4. 👤 Live: repeat Phase 5 with the **live** GitHub App, a `launchpad-live` API token and
    `COOLIFY_ENVIRONMENT=production`. 🤖 Switch live to `DEPLOYMENT_PROVIDER=coolify`. Launchpad plans can then
    be bought on the live site automatically (they show "open soon" until this switch).

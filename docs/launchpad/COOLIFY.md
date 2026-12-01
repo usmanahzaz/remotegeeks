@@ -14,7 +14,7 @@ logged, and Coolify errors are turned into plain-language messages.
 | Variable | What |
 | --- | --- |
 | `DEPLOYMENT_PROVIDER` | `coolify` (default `mock`) |
-| `COOLIFY_API_URL` | The Coolify control server, e.g. `https://coolify.remotegeeks.com` (never on remotegeeks.online) (without `/api/v1`) |
+| `COOLIFY_API_URL` | The Coolify control server, e.g. `https://ops.remotegeeks.com` (never on remotegeeks.online) (without `/api/v1`) |
 | `COOLIFY_API_TOKEN` | API token from Coolify → Keys & Tokens → API tokens (permission: read + write + deploy) |
 | `COOLIFY_SERVER_UUID` | Default app server. Launchpad settings → "Server for new apps" overrides it |
 | `COOLIFY_GITHUB_KEY_UUID` | The GitHub App's private key as stored in Coolify. A Coolify GitHub source is created per customer installation (`POST /github-apps`), reusing it. (`COOLIFY_GITHUB_APP_UUID` still works for a single fixed source.) |
