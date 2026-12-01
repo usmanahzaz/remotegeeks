@@ -148,3 +148,23 @@ test('build and runtime logs never show the engine name to customers', () => {
   assert.equal(brandLogLine('npm run build'), 'npm run build');
   for (const l of ['Preparing container with helper image: docker.io/coollabsio/coolify-helper:1.0.19', 'Rolling update completed.']) assert.doesNotMatch(brandLogLine(l), /coolify|coollabs/i);
 });
+
+test('start commands: LAUNCHPAD_ variables, engine variables cleared, accepted by the engine, logs show the original', async () => {
+  const { wrapStartCommand } = await import('../../lib/launchpad/provider/coolify');
+  // Coolify 4.7.10 ValidationPatterns::SHELL_SAFE_COMMAND_PATTERN
+  const SAFE = /^(?:[ \t]+|&&|\|\||"[^"$`\\\n\r]*"|'[^'\n\r]*'|[a-zA-Z0-9._\-/=:@,+[\]{}#%^~*?!]+)+$/;
+  for (const cmd of ['npm run start', 'npm run migrate && npm start', 'node dist/server.js --port=3000', 'python -m gunicorn app:app']) {
+    const w = wrapStartCommand(cmd);
+    assert.match(w, SAFE, cmd);
+    assert.match(w, /LAUNCHPAD_URL=/);
+    assert.doesNotMatch(w, /\\/, 'no backslashes (Nixpacks JSON CMD)');
+    // Nixpacks writes CMD ["<cmd with \" escaped>"]: it must parse back to the same command
+    assert.deepEqual(JSON.parse(`["${w.replace(/"/g, '\\"')}"]`), [w]);
+    assert.equal(brandLogLine(`Start command: ${w}`), `Start command: ${cmd}`);
+  }
+  assert.match(wrapStartCommand('npm start'), /exec npm start'$/);
+  assert.doesNotMatch(wrapStartCommand('a && b'), /exec a/);
+  assert.equal(wrapStartCommand("node -e 'x'"), "node -e 'x'", 'single quotes: left as is');
+  assert.equal(wrapStartCommand(''), '');
+  assert.equal(wrapStartCommand(wrapStartCommand('npm start')), wrapStartCommand('npm start'), 'never wrapped twice');
+});

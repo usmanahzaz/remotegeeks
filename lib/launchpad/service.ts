@@ -169,7 +169,11 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
   }
 
   const rollback = opts.rollbackOf;
-  const { deploymentRef } = rollback?.providerRef ? await provider.rollback(appRef, rollback.providerRef) : await provider.deploy(appRef, { commitSha: opts.commit?.sha });
+  // Build settings (commands, root directory, …) changed since the last attempt: build from scratch, because the
+  // engine otherwise reuses the previous image for the same commit
+  const last = (await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, overrideAccess: true })).docs[0];
+  const force = !!app.settingsChangedAt && (!last?.startedAt || app.settingsChangedAt > last.startedAt);
+  const { deploymentRef } = rollback?.providerRef ? await provider.rollback(appRef, rollback.providerRef) : await provider.deploy(appRef, { commitSha: opts.commit?.sha, force });
   const trigger = rollback ? 'rollback' : actor.via === 'ai' ? 'ai' : actor.via === 'api' ? 'api' : actor.via === 'push' ? 'push' : 'user';
   const dep = await payload.create({
     collection: 'launchpad-deployments',

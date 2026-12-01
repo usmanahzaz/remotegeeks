@@ -60,11 +60,32 @@ export function explainFailure(output: string): { summary: string; hint?: string
   return { summary: 'The deployment failed.', hint: 'Open the build log to see the last lines, or ask the assistant to explain them.' };
 }
 
+/** Marks the prefix Launchpad adds to start commands (so logs can show the customer's own command). */
+export const ENV_WRAP_MARK = ': launchpad-env;';
+
+/**
+ * Customers get LAUNCHPAD_URL / LAUNCHPAD_HOST / LAUNCHPAD_BRANCH, and the engine's own COOLIFY_* variables are
+ * cleared before their app starts, so they never see the engine name. Applies where the start command is used
+ * (Nixpacks builds); apps with their own Dockerfile keep the engine's variables.
+ * The engine only accepts shell metacharacters inside single quotes, hence `sh -c '…'` with none inside; a command
+ * that itself contains a single quote is passed through unchanged. No backslashes either: Nixpacks writes the command
+ * into the image's JSON CMD, where they break parsing. Simple commands are exec'd so the app receives stop signals directly.
+ */
+export function wrapStartCommand(cmd: string): string {
+  const c = cmd.trim();
+  if (!c || c.includes(ENV_WRAP_MARK) || c.includes("'")) return c;
+  const simple = !/[;&|<>()`$\n\\"]/.test(c);
+  const script = `${ENV_WRAP_MARK} export LAUNCHPAD_URL="$COOLIFY_URL" LAUNCHPAD_HOST="$COOLIFY_FQDN" LAUNCHPAD_BRANCH="$COOLIFY_BRANCH"; `
+    + `for v in $(env | cut -d= -f1 | grep "^COOLIFY_"); do unset "$v"; done; ${simple ? 'exec ' : ''}${c}`;
+  return `sh -c '${script}'`;
+}
+
 /**
  * Customers only ever see "RemoteGeeks Launchpad": log lines from the engine are rewritten before they reach
  * the portal, the API or the assistant. The build-plan line is replaced whole because it also lists build variables.
  */
 export function brandLogLine(text: string): string {
+  text = text.replace(/sh -c ': launchpad-env;.*?; done; (?:exec )?([^']*)'/g, '$1'); // show the customer's own start command
   if (/coollabsio\/coolify-helper|helper image/i.test(text)) return 'Preparing the Launchpad build environment.';
   if (/^\s*Generating nixpacks configuration with:/i.test(text)) return 'Generating the build plan.';
   return text
@@ -160,7 +181,7 @@ export class CoolifyProvider implements DeploymentProvider {
     if (spec.buildPack) b.build_pack = spec.buildPack satisfies BuildPack;
     if (spec.installCommand !== undefined) b.install_command = spec.installCommand ?? '';
     if (spec.buildCommand !== undefined) b.build_command = spec.buildCommand ?? '';
-    if (spec.startCommand !== undefined) b.start_command = spec.startCommand ?? '';
+    if (spec.startCommand !== undefined) b.start_command = wrapStartCommand(spec.startCommand ?? '');
     if (spec.rootDirectory !== undefined) b.base_directory = spec.rootDirectory || '/';
     if (spec.publishDirectory !== undefined && spec.publishDirectory) b.publish_directory = spec.publishDirectory;
     if (spec.dockerfilePath !== undefined && spec.dockerfilePath) b.dockerfile_location = spec.dockerfilePath;
