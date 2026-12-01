@@ -40,7 +40,6 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   if (!EMAIL_RE.test(values.email)) errors.email = 'Enter a valid email address.';
   const pwErr = passwordProblem(password);
   if (pwErr) errors.password = pwErr;
-  if (fd.get('terms') !== 'on') errors.terms = 'Please accept the terms to continue.';
   if (Object.keys(errors).length) return { errors, values };
   if (!(await allowed('signup'))) return { message: TOO_MANY, values };
 
@@ -72,7 +71,8 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
       overrideAccess: true,
       data: { customer: customer.id, organisation: org.id, role: 'owner' },
     });
-    await audit(payload, { action: 'customer.signup', actorType: 'customer', actorId: String(customer.id), actorEmail: values.email, entity: 'customers', entityId: String(customer.id), ...meta });
+    // Agreement is shown next to the button ("By creating an account, you agree to …") and recorded here
+    await audit(payload, { action: 'customer.signup', actorType: 'customer', actorId: String(customer.id), actorEmail: values.email, entity: 'customers', entityId: String(customer.id), ...meta, meta: { acceptedTerms: true, termsUrl: '/legal/terms', privacyUrl: '/legal/privacy', acceptedAt: new Date().toISOString() } });
   } catch (err) {
     payload.logger.error({ err }, 'signup failed');
     if (customerId) await payload.delete({ collection: 'customers', id: customerId, overrideAccess: true }).catch(() => {});

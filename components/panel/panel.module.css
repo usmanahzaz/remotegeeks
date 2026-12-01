@@ -32,6 +32,7 @@
 .fieldHint { font-size: 13px; font-weight: 400; color: var(--muted); }
 .fieldError { font-size: 13px; font-weight: 500; color: #b3261e; }
 .inputError { border-color: #d9877f !important; }
+.legalNote { margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); text-align: center; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; color: var(--ink-2); cursor: pointer; }
 .check input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
 .notice { padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; display: flex; gap: 10px; align-items: flex-start; }

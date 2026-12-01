@@ -160,16 +160,24 @@ export function LoginForm({ next, notice, email }: { next?: string; notice?: { t
         <Field name="email" label="Email" type="email" autoComplete="email" defaultValue={state.values?.email ?? email} required autoFocus={!email} />
         <PasswordField name="password" label="Password" autoComplete="current-password" autoFocus={!!email} hint={<Link href="/panel/forgot-password" className="link-inline">Forgot password?</Link>} />
         <Submit pendingLabel="Signing in…">Sign in</Submit>
+        <LegalNote action="signing in" />
       </form>
     </>
   );
 }
 
+/** "By signing in / creating an account, you agree to …": the usual pattern instead of a tick box. */
+function LegalNote({ action }: { action: string }) {
+  return (
+    <p className={s.legalNote}>
+      By {action}, you agree to our <Link href="/legal/terms" target="_blank" className="link-inline">Terms of Service</Link> and{' '}
+      <Link href="/legal/privacy" target="_blank" className="link-inline">Privacy Policy</Link>.
+    </p>
+  );
+}
+
 export function SignupForm({ next }: { next?: string } = {}) {
   const [state, action] = useActionState(signUp, initial);
-  const [termsTouched, setTermsTouched] = useState(false);
-  const [lastState, setLastState] = useState(state);
-  if (state !== lastState) { setLastState(state); setTermsTouched(false); }
   const e = state.errors ?? {};
   return (
     <>
@@ -180,12 +188,8 @@ export function SignupForm({ next }: { next?: string } = {}) {
         <Field name="email" label="Work email" type="email" autoComplete="email" defaultValue={state.values?.email} error={e.email} required />
         <Field name="company" label="Company or project" hint="Optional" autoComplete="organization" defaultValue={state.values?.company} />
         <PasswordField name="password" label="Password" autoComplete="new-password" hint="10+ characters" error={e.password} meter />
-        <label className={s.check}>
-          <input type="checkbox" name="terms" onChange={() => setTermsTouched(true)} />
-          <span>I agree to the <Link href="/legal/terms" target="_blank" className="link-inline">Terms of Service</Link> and <Link href="/legal/privacy" target="_blank" className="link-inline">Privacy Policy</Link>.</span>
-        </label>
-        {e.terms && !termsTouched && <span className={`fade-in ${s.fieldError}`}>{e.terms}</span>}
         <Submit pendingLabel="Creating account…">Create account</Submit>
+        <LegalNote action="creating an account" />
       </form>
     </>
   );
