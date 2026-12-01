@@ -12,7 +12,7 @@ const url = process.env.COOLIFY_API_URL;
 const token = process.env.COOLIFY_API_TOKEN;
 const skip = !url || !token ? 'COOLIFY_API_URL / COOLIFY_API_TOKEN not set' : false;
 const write = process.env.COOLIFY_LIVE_WRITE === '1';
-const p = () => new CoolifyProvider({ url: url!, token: token!, serverUuid: process.env.COOLIFY_SERVER_UUID, githubAppUuid: process.env.COOLIFY_GITHUB_APP_UUID });
+const p = () => new CoolifyProvider({ url: url!, token: token!, serverUuid: process.env.COOLIFY_SERVER_UUID, githubAppUuid: process.env.COOLIFY_GITHUB_APP_UUID, environment: process.env.COOLIFY_ENVIRONMENT });
 
 test('live: lists servers and their resources', { skip }, async () => {
   const servers = await p().listServers();

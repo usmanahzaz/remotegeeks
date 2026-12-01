@@ -119,6 +119,27 @@ export class CoolifyProvider implements DeploymentProvider {
   }
   async deleteProject(ref: string) { await this.call('DELETE', `/projects/${ref}`); }
 
+  private readonly envReady = new Set<string>();
+  /**
+   * New Coolify projects only have a "production" environment. When Launchpad files resources under another
+   * one (COOLIFY_ENVIRONMENT=staging), create it on first use, otherwise Coolify answers "Environment not found".
+   */
+  private async ensureEnvironment(projectRef: string) {
+    if (this.env === 'production' || this.envReady.has(projectRef)) return;
+    const has = async () => {
+      const list = await this.call<{ name?: string }[]>('GET', `/projects/${projectRef}/environments`);
+      return Array.isArray(list) && list.some((e) => e.name === this.env);
+    };
+    if (!(await has())) {
+      try {
+        await this.call('POST', `/projects/${projectRef}/environments`, { name: this.env });
+      } catch (err) {
+        if (!(await has())) throw err; // created by a parallel request is fine
+      }
+    }
+    this.envReady.add(projectRef);
+  }
+
   /* ---------------- Applications ---------------- */
 
   private appBody(spec: Partial<AppSpec>): Json {
@@ -148,7 +169,8 @@ export class CoolifyProvider implements DeploymentProvider {
   async createApplication(projectRef: string, spec: AppSpec) {
     const server = spec.serverRef || this.cfg.serverUuid;
     if (!server) throw new ProviderError('No app server is configured yet.', 'COOLIFY_SERVER_UUID missing');
-    const common = { project_uuid: projectRef, server_uuid: server, environment_name: this.env, name: spec.name, instant_deploy: false, ...this.appBody(spec) };
+    await this.ensureEnvironment(projectRef);
+    const common ={ project_uuid: projectRef, server_uuid: server, environment_name: this.env, name: spec.name, instant_deploy: false, ...this.appBody(spec) };
     if (spec.source.kind === 'github') {
       const githubAppUuid = await this.githubSourceFor(spec.source.installationId);
       const r = await this.call<{ uuid: string }>('POST', '/applications/private-github-app', {
@@ -361,7 +383,8 @@ export class CoolifyProvider implements DeploymentProvider {
   async createDatabase(projectRef: string, opts: { engine: DatabaseEngine; name: string; serverRef?: string | null }) {
     const server = opts.serverRef || this.cfg.serverUuid;
     if (!server) throw new ProviderError('No database server is configured yet.', 'COOLIFY_SERVER_UUID missing');
-    const r = await this.call<{ uuid?: string }>('POST', `/databases/${opts.engine}`, { server_uuid: server, project_uuid: projectRef, environment_name: this.env, name: opts.name, is_public: false, instant_deploy: true }, { retry: false });
+    await this.ensureEnvironment(projectRef);
+    const r =await this.call<{ uuid?: string }>('POST', `/databases/${opts.engine}`, { server_uuid: server, project_uuid: projectRef, environment_name: this.env, name: opts.name, is_public: false, instant_deploy: true }, { retry: false });
     if (!r.uuid) throw new ProviderError('The database wasn’t created. Please try again.', `no uuid: ${JSON.stringify(r).slice(0, 200)}`);
     return { ref: r.uuid };
   }

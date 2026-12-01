@@ -121,3 +121,22 @@ test('Coolify: a GitHub source per installation, reused when it already exists',
   assert.equal((created[0] as { private_key_uuid: string }).private_key_uuid, 'key-1');
   await assert.rejects(() => c.githubSourceFor('../x'));
 });
+
+test('Coolify: a non-production environment is created in the project once, then reused', async () => {
+  const calls: string[] = [];
+  let envs = [{ name: 'production' }];
+  const fetchFn = (async (input: string | URL, init: RequestInit = {}) => {
+    const url = new URL(String(input));
+    const key = `${init.method ?? 'GET'} ${url.pathname.replace(/^\/api\/v1/, '')}`;
+    calls.push(key);
+    if (key === 'GET /projects/prj-1/environments') return new Response(JSON.stringify(envs));
+    if (key === 'POST /projects/prj-1/environments') { envs = [...envs, { name: JSON.parse(String(init.body)).name }]; return new Response('{"uuid":"env-1"}', { status: 201 }); }
+    if (key === 'POST /databases/redis') { assert.equal(JSON.parse(String(init.body)).environment_name, 'staging'); return new Response('{"uuid":"db-1"}', { status: 201 }); }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  const c = new CoolifyProvider({ url: 'https://coolify.test', token: 't', fetch: fetchFn, retries: 1, serverUuid: 'srv-1', environment: 'staging' });
+  await c.createDatabase('prj-1', { engine: 'redis', name: 'a' });
+  await c.createDatabase('prj-1', { engine: 'redis', name: 'b' });
+  assert.equal(calls.filter((k) => k === 'POST /projects/prj-1/environments').length, 1);
+  assert.equal(calls.filter((k) => k === 'GET /projects/prj-1/environments').length, 1);
+});
