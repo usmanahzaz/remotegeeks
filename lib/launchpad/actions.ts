@@ -104,6 +104,39 @@ export async function detectRepo(installationId: number, repo: string, branch: s
   } catch (err) { return fail(err); }
 }
 
+/* ---------------- One-click deploy (the board's "+ New → GitHub repository") ---------------- */
+
+/**
+ * Pick a repository and it deploys: the default branch, with the settings we detect from the code (framework,
+ * commands, port). Variables that have an example value are filled in; ones that need a real value are left for the
+ * customer to add afterwards (the app's Variables tab), exactly as if they had left them empty in the step-by-step setup.
+ */
+export async function quickDeploy(installationId: number, repo: string): Promise<Result<{ ref: string; missingEnv: string[] }>> {
+  try {
+    const { organisation } = await ctx();
+    const inst = await ownInstallation(installationId, organisation.id);
+    const gh = getGithub();
+    const found = (await gh.listRepos(inst.installationId)).find((r) => r.fullName === repo);
+    if (!found) return { ok: false, error: 'That repository isn’t available through your GitHub connection.' };
+    const branches = await gh.listBranches(inst.installationId, repo);
+    const branch = branches.includes(found.defaultBranch) ? found.defaultBranch : branches[0];
+    if (!branch) return { ok: false, error: 'That repository has no branches yet. Push some code first.' };
+    const d = detectFramework(await repoFiles(gh, inst.installationId, repo, branch, '/'));
+    const short = (repo.split('/')[1] ?? repo).replace(/[^\w .-]/g, '-').slice(0, 60);
+    const name = short.length >= 2 ? short : `app-${short}`;
+    const r = await createAndDeploy({
+      installationId, repo, branch, name, projectId: null, projectName: name,
+      framework: d.frameworkLabel, buildPack: d.buildPack, packageManager: d.packageManager, runtimeVersion: d.runtimeVersion,
+      installCommand: d.installCommand ?? '', buildCommand: d.buildCommand ?? '', startCommand: d.startCommand ?? '',
+      rootDirectory: '/', dockerfilePath: d.dockerfilePath, publishDirectory: d.publishDirectory ?? '', port: d.port,
+      env: d.env.filter((e) => !e.required && e.example).map((e) => ({ key: e.key, value: e.example })),
+      detected: Object.fromEntries(Object.entries(d.origin).filter(([, v]) => v)) as Record<string, string>,
+    });
+    if (!r.ok) return r;
+    return { ok: true, ref: r.ref, missingEnv: d.env.filter((e) => e.required).map((e) => e.key) };
+  } catch (err) { return fail(err); }
+}
+
 /* ---------------- Create + deploy ---------------- */
 
 export type NewAppForm = {

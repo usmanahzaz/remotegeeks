@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const origin = await currentOrigin();
   const back = (status: string, installation?: number) =>
-    Response.redirect(`${origin}/panel/launchpad/new/github?github=${status}${installation ? `&installation=${installation}` : ''}`, 303);
+    Response.redirect(`${origin}/panel/launchpad?new=github&github=${status}${installation ? `&installation=${installation}` : ''}`, 303);
 
   const cfg = githubAppConfig();
   const app = githubApp();

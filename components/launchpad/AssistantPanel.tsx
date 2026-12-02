@@ -46,7 +46,7 @@ function Card({ appRef, msgId, p, canManage }: { appRef: string; msgId: number; 
 }
 
 /** Persistent assistant on the right of every app page (a drawer on small screens). */
-export function AssistantPanel({ appRef, appName, messages, canManage, usage, offline, children }: { appRef: string; appName: string; messages: ChatMessage[]; canManage: boolean; usage: { used: number; max: number }; offline: boolean; children: React.ReactNode }) {
+export function AssistantPanel({ appRef, appName, messages, canManage, usage, offline, floating = false, children }: { appRef: string; appName: string; messages: ChatMessage[]; canManage: boolean; usage: { used: number; max: number }; offline: boolean; /** Inside the app panel beside the board: a button that opens the assistant over the page, at every width */ floating?: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
   const [drawer, setDrawer] = useState(false);
@@ -105,6 +105,20 @@ export function AssistantPanel({ appRef, appName, messages, canManage, usage, of
       ) : <p className={s.note} style={{ padding: '0 14px 14px' }}>Owners and developers can ask the assistant to change this app.</p>}
     </>
   );
+
+  if (floating) {
+    return (
+      <div className={s.layoutClosed}>
+        <div className={s.main}>{children}</div>
+        <button type="button" className={s.reopen} style={{ display: 'inline-flex' }} onClick={() => setDrawer(true)} aria-label="Open the AI assistant"><Icon name="sparkle" size={16} stroke="var(--accent)" /> Assistant</button>
+        {drawer && (
+          <div className={s.backdrop} onClick={(e) => { if (e.target === e.currentTarget) setDrawer(false); }}>
+            <aside className={s.drawer} aria-label="AI assistant" role="dialog" aria-modal="true">{body}</aside>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={open ? s.layout : s.layoutClosed}>

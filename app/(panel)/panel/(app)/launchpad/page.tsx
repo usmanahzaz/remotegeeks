@@ -1,109 +1,89 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { AutoRefresh } from '@/components/panel/AutoRefresh';
-import { EmptyState, PageHead } from '@/components/panel/ui';
-import { LpStatus, ago, appMark } from '@/components/launchpad/bits';
+import { Board } from '@/components/launchpad/Board';
+import { NewService } from '@/components/launchpad/NewService';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { getEntitlements } from '@/lib/launchpad/entitlements';
+import { GITHUB_NOTICES, loadBoard } from '@/lib/launchpad/board';
+import { githubConfigured } from '@/lib/launchpad/github';
 import { storageFor } from '@/lib/launchpad/storage';
 import { providerName } from '@/lib/launchpad/provider';
 import { syncOrgDeployments } from '@/lib/launchpad/service';
-import s from '@/components/launchpad/portal.module.css';
+import b from '@/components/launchpad/board.module.css';
 import p from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Launchpad' };
 
-const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
-
-function Meter({ used, max, label, unit = '' }: { used: number; max: number; label: string; unit?: string }) {
-  const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
-  return (
-    <div className={`card ${s.usageItem}`}>
-      <span>{label}</span>
-      <strong>{used}{unit} <small>of {max}{unit}</small></strong>
-      <div className={`${s.bar} ${pct >= 100 ? s.barFull : pct >= 80 ? s.barWarn : ''}`} role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={used} aria-label={label}><i style={{ width: `${pct}%` }} /></div>
-    </div>
-  );
-}
-
-export default async function LaunchpadHome() {
+/**
+ * Launchpad's home is the board: projects and their apps on a canvas, "+ New" to deploy another.
+ * No plan yet → the plans (a plan is needed before anything can be deployed).
+ */
+export default async function LaunchpadHome({ searchParams }: { searchParams: Promise<{ welcome?: string; new?: string; installation?: string; github?: string }> }) {
+  const sp = await searchParams;
   const { customer, organisation, role } = await requirePanel();
   await syncOrgDeployments(organisation.id);
   const payload = await getPayloadClient();
-  const [projects, apps, dbs, ent, disk] = await Promise.all([
-    payload.find({ collection: 'launchpad-projects', where: { organisation: { equals: organisation.id } }, sort: 'name', limit: 100, depth: 0, user: customer, overrideAccess: false }),
-    payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, sort: '-updatedAt', limit: 200, depth: 0, user: customer, overrideAccess: false }),
-    payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisation.id } }, user: customer, overrideAccess: false }),
+  const real = githubConfigured();
+  const [board, ent, disk, installs] = await Promise.all([
+    loadBoard(organisation.id, customer),
     getEntitlements(organisation.id),
     storageFor(payload, organisation.id),
+    payload.find({ collection: 'launchpad-github-installations', where: { and: [{ organisation: { equals: organisation.id } }, { suspendedAt: { exists: false } }, ...(real ? [{ mock: { not_equals: true } }] : [])] }, limit: 20, depth: 0, user: customer, overrideAccess: false }),
   ]);
+  if (ent.source === 'none' && board.total === 0) redirect('/panel/launchpad/plans?need=1');
+
   const usedGb = Math.round(((disk?.usedBytes ?? 0) / 1024 ** 3) * 10) / 10;
   const canManage = role === 'owner' || role === 'developer';
-  const inProgress = apps.docs.some((a) => ['created', 'building', 'deploying'].includes(a.status));
-  const live = apps.docs.filter((a) => a.status === 'live').length;
-  const failed = apps.docs.filter((a) => a.status === 'failed').length;
-  const newBtn = canManage ? <Link href="/panel/launchpad/new" className="btn btn--dark btn--sm"><Icon name="plus" size={15} /> New deployment</Link> : undefined;
+  const full = ent.maxApps === 0
+    ? 'Your account doesn’t have an active Launchpad plan, so nothing new can be deployed. Pick a plan to carry on.'
+    : board.total >= ent.maxApps
+      ? `Your ${ent.plan} plan includes ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'} and you’re using ${ent.maxApps === 1 ? 'it' : 'them all'}. Upgrade to deploy more, or delete an app you no longer need.`
+      : null;
+  const fresh = {
+    installations: installs.docs.map((i) => ({ id: i.id, login: i.accountLogin })),
+    demo: !real, canManage, full,
+    initialInstall: Number(sp.installation) || null,
+  };
+  const openNew = sp.new === 'github' ? ('github' as const) : null;
+  const githubNotice = sp.github ? GITHUB_NOTICES[sp.github] ?? null : null;
 
   return (
     <>
-      <AutoRefresh active={inProgress} every={4000} />
-      <PageHead
-        title="Launchpad"
-        lead={apps.totalDocs ? `${apps.totalDocs} app${apps.totalDocs === 1 ? '' : 's'} · ${live} live${failed ? ` · ${failed} need${failed === 1 ? 's' : ''} attention` : ''}` : 'Deploy apps from GitHub, your AI tool or a prompt.'}
-        action={newBtn}
-      />
+      <AutoRefresh active={board.inProgress} every={4000} />
+      <div className={`enter ${b.head}`}>
+        <div>
+          <h1>Launchpad</h1>
+          <p>{board.total ? 'Your apps. Open one to see its deployments, variables and domains.' : 'Connect GitHub, pick a repository, and it’s live on its own address.'}</p>
+        </div>
+        <div className={b.headRight}>
+          <span className={b.chip}>Apps <b>{board.total}</b> of {ent.maxApps}</span>
+          <span className={b.chip}>Disk <b>{usedGb} GB</b> of {ent.storageGb} GB</span>
+          <Link href="/panel/launchpad/plans" className={b.chip}><b>{ent.plan}</b>{ent.source === 'plan' ? ' plan' : ''}</Link>
+          {board.total > 0 && <NewService {...fresh} open={openNew} notice={githubNotice} />}
+        </div>
+      </div>
 
+      {sp.welcome && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} /><span><strong>Your {ent.plan} plan is active.</strong> {board.total ? 'Your allowance applies to all your apps now.' : 'Deploy your first app: connect GitHub and pick a repository.'}</span></div>}
       {providerName() === 'mock' && (
         <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="sparkle" size={16} /><span><strong>Preview mode.</strong> Deployments are simulated with demo repositories while Launchpad’s servers are being set up. Everything else works as it will for real.</span></div>
       )}
 
-      <div className={s.usage}>
-        <Meter label="Apps" used={apps.totalDocs} max={ent.maxApps} />
-        <Meter label="Databases" used={dbs.totalDocs} max={ent.maxDatabases} />
-        <Meter label="Disk space" used={usedGb} max={ent.storageGb} unit=" GB" />
-        <div className={`card ${s.usageItem}`}>
-          <span>Each app gets</span>
-          <strong>{ent.memoryMb >= 1024 ? `${ent.memoryMb / 1024} GB` : `${ent.memoryMb} MB`} <small>· {ent.cpus} vCPU</small></strong>
-          <small>{ent.plan}{ent.source === 'plan' ? ' plan' : ' allowance'} · <Link href="/panel/launchpad/plans" className="link-inline">{ent.source === 'plan' ? 'Change plan' : 'See plans'}</Link></small>
-        </div>
-      </div>
-
-      {apps.totalDocs === 0 ? (
-        <section className={`card enter ${p.panelCard}`}>
-          <EmptyState icon="rocket" title="Deploy your first app" text="Connect a GitHub repository and we’ll detect the framework, build it and give you a live HTTPS address in about a minute.">
-            {canManage ? <Link href="/panel/launchpad/new/github" className="btn btn--dark btn--sm">Deploy from GitHub</Link> : <span className="muted">Ask an account owner or developer to deploy.</span>}
-            <Link href="/launchpad" className="btn btn--light btn--sm">How Launchpad works</Link>
-          </EmptyState>
-        </section>
-      ) : (
-        projects.docs.map((proj) => {
-          const list = apps.docs.filter((a) => idOf(a.project) === proj.id);
-          if (!list.length) return null;
-          return (
-            <section key={proj.id} className={`enter ${s.project}`}>
-              <div className={s.projectHead}>
-                <h2><Icon name="layers" size={16} stroke="var(--muted)" />{proj.name} <small>{list.length} app{list.length === 1 ? '' : 's'}</small></h2>
-              </div>
-              <div className={s.apps}>
-                {list.map((a) => (
-                  <Link key={a.id} href={`/panel/launchpad/apps/${a.ref}`} className={s.appCard}>
-                    <span className={s.appTop}>
-                      <span className={s.appName}><span className={s.mark} aria-hidden="true">{appMark(a.name)}</span><strong>{a.name}</strong></span>
-                      <LpStatus status={a.status} />
-                    </span>
-                    <span className={s.appUrl}>{a.network?.defaultHost}</span>
-                    <span className={s.appMeta}>
-                      <span><Icon name="code" size={13} />{a.build?.framework ?? 'App'}</span>
-                      {a.source?.repo && <span><Icon name="branch" size={13} />{a.source.branch}</span>}
-                      <span><Icon name="rocket" size={13} />{a.lastDeployedAt ? `Deployed ${ago(a.lastDeployedAt)}` : 'Not live yet'}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          );
-        })
-      )}
+      <Board projects={board.projects}>
+        {board.total === 0 && (
+          <div className={`enter ${b.empty}`}>
+            <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="rocket" stroke="var(--accent)" /></span>
+            <h2>Deploy your first app</h2>
+            <p>Pick a repository and we detect the framework, build it and put it on a secure address. Every push to GitHub redeploys it.</p>
+            <div className={b.emptySteps}><span><i>1</i>Connect GitHub</span><span><i>2</i>Pick a repository</span><span><i>3</i>It’s live</span></div>
+            {canManage
+              ? <NewService {...fresh} variant="hero" open={openNew} notice={githubNotice} />
+              : <span className="muted" style={{ fontSize: 14 }}>Ask an account owner or developer to deploy.</span>}
+            {canManage && <div className={b.emptyAlt}><Link href="/panel/launchpad/new/prompt" className="link-inline">Describe it instead</Link><Link href="/panel/launchpad/ai-tools" className="link-inline">Use your AI tool</Link></div>}
+          </div>
+        )}
+      </Board>
     </>
   );
 }

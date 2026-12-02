@@ -9,9 +9,11 @@ import { syncDeployment } from '@/lib/launchpad/service';
 import { needsRedeploy } from '@/lib/launchpad/manage';
 import { RedeployBanner } from '@/components/launchpad/DomainsPanel';
 import s from '@/components/launchpad/portal.module.css';
+import p from '@/components/panel/panel.module.css';
 
-export default async function AppOverview({ params }: { params: Promise<{ ref: string }> }) {
+export default async function AppOverview({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ needs?: string }> }) {
   const { ref } = await params;
+  const needs = ((await searchParams).needs ?? '').split(',').map((k) => k.trim()).filter((k) => /^[A-Za-z_][A-Za-z0-9_]{0,80}$/.test(k)).slice(0, 12);
   const { app, customer, canManage } = await loadApp(ref);
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, user: customer, overrideAccess: false });
@@ -21,6 +23,9 @@ export default async function AppOverview({ params }: { params: Promise<{ ref: s
 
   return (
     <>
+      {needs.length > 0 && (
+        <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="sliders" size={16} /><span>Your code expects {needs.length === 1 ? 'a variable' : 'these variables'} we couldn’t fill in: <strong>{needs.join(', ')}</strong>. If the app doesn’t start, <Link href={`${base}/variables`} className="link-inline">add {needs.length === 1 ? 'it' : 'them'} under Variables</Link> and redeploy.</span></div>
+      )}
       {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}
       <Section title="App">
         <div className={s.facts}>
