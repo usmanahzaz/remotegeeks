@@ -124,8 +124,11 @@ export async function quickDeploy(installationId: number, repo: string): Promise
     const d = detectFramework(await repoFiles(gh, inst.installationId, repo, branch, '/'));
     const short = (repo.split('/')[1] ?? repo).replace(/[^\w .-]/g, '-').slice(0, 60);
     const name = short.length >= 2 ? short : `app-${short}`;
+    // Deploying the same repository again adds to its project rather than making a second one with the same name
+    const payload = await getPayloadClient();
+    const same = await payload.find({ collection: 'launchpad-projects', where: { and: [{ organisation: { equals: organisation.id } }, { name: { equals: name } }] }, limit: 1, depth: 0, overrideAccess: true });
     const r = await createAndDeploy({
-      installationId, repo, branch, name, projectId: null, projectName: name,
+      installationId, repo, branch, name, projectId: same.docs[0]?.id ?? null, projectName: same.docs[0] ? undefined : name,
       framework: d.frameworkLabel, buildPack: d.buildPack, packageManager: d.packageManager, runtimeVersion: d.runtimeVersion,
       installCommand: d.installCommand ?? '', buildCommand: d.buildCommand ?? '', startCommand: d.startCommand ?? '',
       rootDirectory: '/', dockerfilePath: d.dockerfilePath, publishDirectory: d.publishDirectory ?? '', port: d.port,
