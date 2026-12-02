@@ -25,6 +25,7 @@ import * as migration_20261130_213851_launchpad_abuse from './20261130_213851_la
 import * as migration_20261130_221550_launchpad_azure from './20261130_221550_launchpad_azure';
 import * as migration_20261202_001100_launchpad_storage from './20261202_001100_launchpad_storage';
 import * as migration_20261202_130015_coupons from './20261202_130015_coupons';
+import * as migration_20261202_150518_launchpad_oauth from './20261202_150518_launchpad_oauth';
 
 export const migrations = [
   {
@@ -160,6 +161,11 @@ export const migrations = [
   {
     up: migration_20261202_130015_coupons.up,
     down: migration_20261202_130015_coupons.down,
-    name: '20261202_130015_coupons'
+    name: '20261202_130015_coupons',
+  },
+  {
+    up: migration_20261202_150518_launchpad_oauth.up,
+    down: migration_20261202_150518_launchpad_oauth.down,
+    name: '20261202_150518_launchpad_oauth'
   },
 ];

@@ -98,6 +98,8 @@ export interface Config {
     'launchpad-github-installations': LaunchpadGithubInstallation;
     'launchpad-ai-messages': LaunchpadAiMessage;
     'launchpad-api-tokens': LaunchpadApiToken;
+    'launchpad-oauth-clients': LaunchpadOauthClient;
+    'launchpad-oauth-grants': LaunchpadOauthGrant;
     'launchpad-storage': LaunchpadStorage;
     media: Media;
     users: User;
@@ -156,6 +158,8 @@ export interface Config {
     'launchpad-github-installations': LaunchpadGithubInstallationsSelect<false> | LaunchpadGithubInstallationsSelect<true>;
     'launchpad-ai-messages': LaunchpadAiMessagesSelect<false> | LaunchpadAiMessagesSelect<true>;
     'launchpad-api-tokens': LaunchpadApiTokensSelect<false> | LaunchpadApiTokensSelect<true>;
+    'launchpad-oauth-clients': LaunchpadOauthClientsSelect<false> | LaunchpadOauthClientsSelect<true>;
+    'launchpad-oauth-grants': LaunchpadOauthGrantsSelect<false> | LaunchpadOauthGrantsSelect<true>;
     'launchpad-storage': LaunchpadStorageSelect<false> | LaunchpadStorageSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -1564,6 +1568,62 @@ export interface LaunchpadApiToken {
   createdAt: string;
 }
 /**
+ * Created automatically when an AI app (e.g. Claude) registers to connect. Customers approve each connection separately.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-oauth-clients".
+ */
+export interface LaunchpadOauthClient {
+  id: number;
+  name: string;
+  clientId: string;
+  secretHash?: string | null;
+  redirectUris:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  clientUri?: string | null;
+  registeredFromIp?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-oauth-grants".
+ */
+export interface LaunchpadOauthGrant {
+  id: number;
+  organisation: number | Organisation;
+  client: number | LaunchpadOauthClient;
+  clientName?: string | null;
+  customer: number | Customer;
+  scopes: ('read' | 'deploy' | 'configure' | 'domains')[];
+  /**
+   * The MCP address the tokens are for
+   */
+  resource: string;
+  redirectUri?: string | null;
+  codeHash?: string | null;
+  codeChallenge?: string | null;
+  codeExpiresAt?: string | null;
+  accessHash?: string | null;
+  accessExpiresAt?: string | null;
+  refreshHash?: string | null;
+  previousRefreshHash?: string | null;
+  rotatedAt?: string | null;
+  refreshExpiresAt?: string | null;
+  approvedAt?: string | null;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Written by the storage agent; the quota comes from the account’s plan.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1786,6 +1846,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-api-tokens';
         value: number | LaunchpadApiToken;
+      } | null)
+    | ({
+        relationTo: 'launchpad-oauth-clients';
+        value: number | LaunchpadOauthClient;
+      } | null)
+    | ({
+        relationTo: 'launchpad-oauth-grants';
+        value: number | LaunchpadOauthGrant;
       } | null)
     | ({
         relationTo: 'launchpad-storage';
@@ -2595,6 +2663,47 @@ export interface LaunchpadApiTokensSelect<T extends boolean = true> {
   lastUsedAt?: T;
   revokedAt?: T;
   createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-oauth-clients_select".
+ */
+export interface LaunchpadOauthClientsSelect<T extends boolean = true> {
+  name?: T;
+  clientId?: T;
+  secretHash?: T;
+  redirectUris?: T;
+  clientUri?: T;
+  registeredFromIp?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-oauth-grants_select".
+ */
+export interface LaunchpadOauthGrantsSelect<T extends boolean = true> {
+  organisation?: T;
+  client?: T;
+  clientName?: T;
+  customer?: T;
+  scopes?: T;
+  resource?: T;
+  redirectUri?: T;
+  codeHash?: T;
+  codeChallenge?: T;
+  codeExpiresAt?: T;
+  accessHash?: T;
+  accessExpiresAt?: T;
+  refreshHash?: T;
+  previousRefreshHash?: T;
+  rotatedAt?: T;
+  refreshExpiresAt?: T;
+  approvedAt?: T;
+  lastUsedAt?: T;
+  revokedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

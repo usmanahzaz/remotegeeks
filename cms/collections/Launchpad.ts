@@ -279,4 +279,47 @@ export const LaunchpadStorage: CollectionConfig = {
   ],
 };
 
-export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadStorage];
+/** Apps that registered themselves for "Sign in with RemoteGeeks" to Launchpad's MCP server (OAuth dynamic client registration, e.g. Claude). */
+export const LaunchpadOAuthClients: CollectionConfig = {
+  slug: 'launchpad-oauth-clients',
+  labels: { singular: 'Connector app', plural: 'Connector apps' },
+  admin: { group: GROUP, useAsTitle: 'name', defaultColumns: ['name', 'redirectUris', 'createdAt'], description: 'Created automatically when an AI app (e.g. Claude) registers to connect. Customers approve each connection separately.' },
+  access: { read: staff('admin', 'support'), create: () => false, update: staff('admin'), delete: staff('admin') },
+  fields: [
+    { type: 'row', fields: [{ name: 'name', type: 'text', required: true }, { name: 'clientId', type: 'text', required: true, unique: true, index: true, admin: { readOnly: true } }] },
+    { name: 'secretHash', type: 'text', access: { read: () => false }, admin: { hidden: true } },
+    { name: 'redirectUris', type: 'json', required: true, admin: { readOnly: true } },
+    { name: 'clientUri', type: 'text', admin: { readOnly: true } },
+    { name: 'registeredFromIp', type: 'text', admin: { readOnly: true } },
+  ],
+};
+
+/** One customer's approval of a connector app for one account: the sign-in code, then rotating access/refresh tokens. */
+export const LaunchpadOAuthGrants: CollectionConfig = {
+  slug: 'launchpad-oauth-grants',
+  labels: { singular: 'Connected app', plural: 'Connected apps' },
+  admin: { group: GROUP, useAsTitle: 'clientName', defaultColumns: ['clientName', 'organisation', 'scopes', 'lastUsedAt', 'revokedAt'] },
+  access: { ...orgAccess, create: () => false },
+  // Approvals and revocations are audited in lib/launchpad/oauth.ts (token rotation every hour would flood the log)
+  fields: [
+    organisation,
+    { type: 'row', fields: [{ name: 'client', type: 'relationship', relationTo: 'launchpad-oauth-clients', required: true, index: true }, { name: 'clientName', type: 'text', admin: { readOnly: true } }] },
+    { name: 'customer', type: 'relationship', relationTo: 'customers', required: true },
+    { name: 'scopes', type: 'select', hasMany: true, required: true, options: ['read', 'deploy', 'configure', 'domains'].map((v) => ({ label: v, value: v })) },
+    { name: 'resource', type: 'text', required: true, admin: { readOnly: true, description: 'The MCP address the tokens are for' } },
+    { name: 'redirectUri', type: 'text', admin: { readOnly: true } },
+    // Hashes only (SHA-256). The sign-in code is single use; tokens rotate on every refresh.
+    { name: 'codeHash', type: 'text', index: true, access: { read: () => false }, admin: { hidden: true } },
+    { name: 'codeChallenge', type: 'text', access: { read: () => false }, admin: { hidden: true } },
+    { name: 'codeExpiresAt', type: 'date', admin: { hidden: true } },
+    { name: 'accessHash', type: 'text', index: true, access: { read: () => false }, admin: { hidden: true } },
+    { name: 'accessExpiresAt', type: 'date', admin: ts },
+    { name: 'refreshHash', type: 'text', index: true, access: { read: () => false }, admin: { hidden: true } },
+    { name: 'previousRefreshHash', type: 'text', index: true, access: { read: () => false }, admin: { hidden: true } },
+    { name: 'rotatedAt', type: 'date', admin: { hidden: true } },
+    { name: 'refreshExpiresAt', type: 'date', admin: ts },
+    { type: 'row', fields: [{ name: 'approvedAt', type: 'date', admin: ts }, { name: 'lastUsedAt', type: 'date', admin: ts }, { name: 'revokedAt', type: 'date', admin: ts }] },
+  ],
+};
+
+export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadOAuthClients, LaunchpadOAuthGrants, LaunchpadStorage];

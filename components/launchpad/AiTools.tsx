@@ -4,11 +4,13 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { createApiToken, revokeApiToken } from '@/lib/launchpad/actions';
+import { disconnectConnectedApp } from '@/lib/launchpad/oauth/actions';
 import { AI_TOOL_REGISTRY, fillTemplate } from '@/lib/launchpad/ai-tools-registry';
 import s from './portal.module.css';
 import p from '@/components/panel/panel.module.css';
 
 type TokenRow = { id: number; name: string; prefix: string; scopes: string[]; expires: string; lastUsed: string; revoked: boolean };
+type ConnectedApp = { id: number; name: string; scopes: string[]; approved: string; lastUsed: string; by: string };
 const SCOPES = [
   { value: 'read', label: 'Read apps, logs and status', fixed: true },
   { value: 'deploy', label: 'Deploy, redeploy and roll back' },
@@ -27,7 +29,7 @@ function CopyBlock({ code }: { code: string }) {
 }
 
 /** "Connect your AI tool": personal tokens + copy-paste setup per tool, with the new token filled in. */
-export function AiTools({ tokens, mcpUrl, apiUrl, canManage }: { tokens: TokenRow[]; mcpUrl: string; apiUrl: string; canManage: boolean }) {
+export function AiTools({ tokens, connected, mcpUrl, apiUrl, canManage }: { tokens: TokenRow[]; connected: ConnectedApp[]; mcpUrl: string; apiUrl: string; canManage: boolean }) {
   const router = useRouter();
   const [tool, setTool] = useState(AI_TOOL_REGISTRY[0].id);
   const [name, setName] = useState('');
@@ -64,7 +66,7 @@ export function AiTools({ tokens, mcpUrl, apiUrl, canManage }: { tokens: TokenRo
         </div>
       </section>
 
-      <section className={`card enter ${p.panelCard}`} style={{ ['--delay' as string]: '60ms' }}>
+      {!current.noToken && <section className={`card enter ${p.panelCard}`} style={{ ['--delay' as string]: '60ms' }}>
         <div className={p.cardHead}><span className={p.cardTitle}>2. Create a token</span></div>
         <div className={s.panelBody} style={{ paddingTop: 0 }}>
           {error && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />{error}</div>}
@@ -96,10 +98,10 @@ export function AiTools({ tokens, mcpUrl, apiUrl, canManage }: { tokens: TokenRo
             </>
           ) : <p className="muted" style={{ fontSize: 14 }}>Only account owners and developers can create tokens.</p>}
         </div>
-      </section>
+      </section>}
 
       <section className={`card enter ${p.panelCard}`} style={{ ['--delay' as string]: '120ms' }}>
-        <div className={p.cardHead}><span className={p.cardTitle}>3. Set up {current.name}</span></div>
+        <div className={p.cardHead}><span className={p.cardTitle}>{current.noToken ? 2 : 3}. Set up {current.name}</span></div>
         <div className={s.panelBody} style={{ paddingTop: 0 }}>
           <ol className={s.toolSteps}>
             {current.steps.map((st, i) => (
@@ -108,6 +110,20 @@ export function AiTools({ tokens, mcpUrl, apiUrl, canManage }: { tokens: TokenRo
           </ol>
           {current.note && <p className="muted" style={{ fontSize: 13 }}>{current.note}</p>}
         </div>
+      </section>
+
+      <section className={`card enter ${p.panelCard}`} style={{ ['--delay' as string]: '150ms' }}>
+        <div className={p.cardHead}><span className={p.cardTitle}>Connected apps</span></div>
+        {connected.length === 0 ? <p className="muted" style={{ fontSize: 14, padding: '0 20px 20px' }}>No apps connected with “Sign in with RemoteGeeks” yet.</p> : (
+          <div>
+            {connected.map((c) => (
+              <div key={c.id} className={s.depRow} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
+                <span className={s.depMain}><strong style={{ fontSize: 14.5, fontWeight: 600 }}>{c.name}</strong><small>{c.scopes.join(', ')} · allowed {c.approved}{c.by ? ` by ${c.by}` : ''} · last used {c.lastUsed}</small></span>
+                {canManage ? <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => confirm(`Disconnect ${c.name}? It loses access straight away.`) && start(async () => { const r = await disconnectConnectedApp(c.id); if (!r.ok) setError(r.error); router.refresh(); })}>Disconnect</button> : <span />}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className={`card enter ${p.panelCard}`} style={{ ['--delay' as string]: '180ms' }}>

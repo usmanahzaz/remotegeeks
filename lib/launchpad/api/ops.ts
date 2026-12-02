@@ -23,23 +23,29 @@ const getPayloadClient = () => getPayload({ config });
 const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
 
 /** Bearer token → auth context (or ApiError 401/429). */
-export async function authenticate(authorization: string | null, ip: string): Promise<ApiAuth> {
+/**
+ * Who is calling: a Launchpad API token (rglp_…, REST API and MCP), or, for the MCP server only, an access token from
+ * "Sign in with RemoteGeeks" (rglpa_…), which must have been issued for that MCP address (`resource`).
+ */
+export async function authenticate(authorization: string | null, ip: string, resource?: string): Promise<ApiAuth> {
   const raw = /^Bearer\s+(\S+)$/i.exec(authorization ?? '')?.[1];
-  if (!raw) {
-    if (!hit('lpapiauth', ip)) throw new ApiError(429, 'rate_limited', 'Too many requests. Try again in a few minutes.');
-    throw new ApiError(401, 'unauthorized', 'Send your Launchpad token as “Authorization: Bearer rglp_…”.');
-  }
-  const auth = await verifyToken(raw);
+  if (!raw) throw new ApiError(401, 'unauthorized', 'Send your Launchpad token as “Authorization: Bearer rglp_…”, or connect with “Sign in with RemoteGeeks”.');
+  const auth = raw.startsWith('rglpa_')
+    ? (resource ? await (await import('@/lib/launchpad/oauth/store')).verifyAccessToken(raw, resource) : null)
+    : await verifyToken(raw);
   if (!auth) {
     if (!hit('lpapiauth', ip)) throw new ApiError(429, 'rate_limited', 'Too many requests. Try again in a few minutes.');
-    throw new ApiError(401, 'invalid_token', 'This token is invalid, expired or revoked. Create a new one in Launchpad → AI tools.');
+    throw new ApiError(401, 'invalid_token', 'This token is invalid, expired or revoked. Create a new one in Launchpad → AI tools, or connect again.');
   }
   if (!hit('lpapi', `t${auth.tokenId}`)) throw new ApiError(429, 'rate_limited', 'Rate limit: 120 requests a minute per token.');
   return auth;
 }
 
 export function requireScope(auth: ApiAuth, scope: TokenScope) {
-  if (!auth.scopes.includes(scope)) throw new ApiError(403, 'missing_scope', `This token can’t do that. It needs the “${scope}” permission (Launchpad → AI tools → create a token with it).`);
+  if (auth.scopes.includes(scope)) return;
+  // Negative ids are apps connected with "Sign in with RemoteGeeks" (lib/launchpad/oauth/store.ts)
+  if (auth.tokenId < 0) throw new ApiError(403, 'missing_scope', `This connection wasn’t allowed to do that. To allow it, disconnect the app in Launchpad → AI tools, connect again and tick “${scope}”.`);
+  throw new ApiError(403, 'missing_scope', `This token can’t do that. It needs the “${scope}” permission (Launchpad → AI tools → create a token with it).`);
 }
 
 const actorOf = (auth: ApiAuth): Actor => ({ customerId: auth.customerId ?? undefined, via: 'api' });

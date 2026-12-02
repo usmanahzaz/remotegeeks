@@ -6,6 +6,17 @@ const nextConfig = {
   // Ticket attachments go through server actions: up to 5 files of 10 MB each (checked again on the server)
   experimental: { serverActions: { bodySizeLimit: '26mb' } },
   poweredByHeader: false,
+  // OAuth discovery for AI apps connecting to Launchpad's MCP server (lib/launchpad/oauth/core.ts)
+  async rewrites() {
+    const resource = '/api/launchpad/oauth/metadata/resource';
+    const server = '/api/launchpad/oauth/metadata/server';
+    return [
+      { source: '/.well-known/oauth-protected-resource', destination: resource },
+      { source: '/.well-known/oauth-protected-resource/:path*', destination: resource },
+      { source: '/.well-known/oauth-authorization-server', destination: server },
+      { source: '/.well-known/oauth-authorization-server/:path*', destination: server },
+    ];
+  },
   async headers() {
     const security = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

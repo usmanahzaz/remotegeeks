@@ -24,7 +24,13 @@ export const LIMITS = {
   dnsfix: { max: 6, windowMs: 10 * 60_000 },
   lpedit: { max: 60, windowMs: 10 * 60_000 },
   lpapi: { max: 120, windowMs: 60_000 },
-  lpapiauth: { max: 30, windowMs: 10 * 60_000 },
+  // Bad tokens only (a missing token costs nothing). Claude's servers share one IP range for every customer, and an
+  // expired access token is part of the normal refresh cycle, so this is a database guard, not a guessing guard
+  // (tokens are 40+ random characters).
+  lpapiauth: { max: 600, windowMs: 10 * 60_000 },
+  // OAuth for AI apps: same shared-IP reason; registration happens once per customer connection
+  lpoauthreg: { max: 300, windowMs: 60 * 60_000 },
+  lpoauth: { max: 600, windowMs: 10 * 60_000 },
   lpstream: { max: 120, windowMs: 60_000 },
   lplogs: { max: 60, windowMs: 60_000 },
 } as const;

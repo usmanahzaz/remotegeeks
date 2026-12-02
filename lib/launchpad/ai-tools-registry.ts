@@ -1,14 +1,29 @@
 /**
  * AI tools customers can connect to Launchpad. Add a tool here (no new page needed).
  * Placeholders: {{TOKEN}} (the customer's token), {{MCP_URL}}, {{API_URL}}.
- * Methods are the officially supported ones: remote MCP over HTTPS with a bearer token, the
+ * Methods are the officially supported ones: remote MCP over HTTPS (sign-in or a bearer token), the
  * Launchpad CLI, and plain git push (auto-deploy), which works with any tool that commits to GitHub.
  */
 
 export type ToolStep = { text: string; code?: string; lang?: 'bash' | 'json' };
-export type AiTool = { id: string; name: string; tagline: string; method: string; steps: ToolStep[]; note?: string };
+/** noToken: the tool connects with "Sign in with RemoteGeeks" (OAuth), so the token step is skipped. */
+export type AiTool = { id: string; name: string; tagline: string; method: string; steps: ToolStep[]; note?: string; noToken?: boolean };
 
 export const AI_TOOL_REGISTRY: AiTool[] = [
+  {
+    id: 'claude',
+    name: 'Claude',
+    tagline: 'Use Launchpad from Claude on the web, desktop and mobile.',
+    method: 'Connector',
+    noToken: true,
+    steps: [
+      { text: 'In Claude, open Settings → Connectors and choose Add custom connector.' },
+      { text: 'Name it “Launchpad” and paste this address as the remote MCP server URL:', code: '{{MCP_URL}}' },
+      { text: 'Choose Add, then Connect. Sign in to RemoteGeeks if asked, check what Claude may do, and choose Allow.' },
+      { text: 'In any chat, ask things like “list my Launchpad apps”, “deploy my store app” or “why did my last deploy fail?”. Claude asks you before it stops or rolls back an app.' },
+    ],
+    note: 'No token needed: Claude signs in with your RemoteGeeks account. On Claude Team and Enterprise plans an owner may need to add the connector first. Disconnect it any time under Connected apps below.',
+  },
   {
     id: 'claude-code',
     name: 'Claude Code',
@@ -17,6 +32,7 @@ export const AI_TOOL_REGISTRY: AiTool[] = [
     steps: [
       { text: 'Run this once in your terminal to add Launchpad to Claude Code:', code: 'claude mcp add --transport http launchpad {{MCP_URL}} --header "Authorization: Bearer {{TOKEN}}"', lang: 'bash' },
       { text: 'Then ask Claude Code things like “deploy this app to Launchpad” or “why did my last Launchpad deploy fail?”.' },
+      { text: 'Prefer signing in to a token? Add it without the header, then type /mcp in Claude Code and choose Authenticate:', code: 'claude mcp add --transport http launchpad {{MCP_URL}}', lang: 'bash' },
     ],
   },
   {
