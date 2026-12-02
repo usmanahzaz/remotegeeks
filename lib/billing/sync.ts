@@ -1,4 +1,4 @@
-import type { Payload } from 'payload';
+import type { Payload, PayloadRequest } from 'payload';
 import type Stripe from 'stripe';
 import type { Plan } from '@/cms/payload-types';
 import { CURRENCY, automaticTax, getStripe, isStripeConfigured, toCents } from './stripe';
@@ -8,7 +8,11 @@ import { CURRENCY, automaticTax, getStripe, isStripeConfigured, toCents } from '
  * Stripe prices can't change amount, so a new price is created and the old one archived
  * (existing subscribers keep their old price until they change plan).
  */
-export async function syncPlanToStripe(payload: Payload, plan: Plan) {
+/**
+ * `req` must be passed when called from a hook: the plan row is locked by the save's transaction, so writing it back on
+ * another connection would wait for that transaction forever (every admin Save of a plan used to hang).
+ */
+export async function syncPlanToStripe(payload: Payload, plan: Plan, req?: PayloadRequest) {
   if (!isStripeConfigured()) return;
   const stripe = getStripe();
   try {
@@ -33,6 +37,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan) {
     await payload.update({
       collection: 'plans',
       id: plan.id,
+      req,
       context: { skipStripeSync: true, skipAudit: true },
       overrideAccess: true,
       data: {
@@ -47,7 +52,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     payload.logger.error({ err, plan: plan.slug }, 'Stripe sync failed');
-    await payload.update({ collection: 'plans', id: plan.id, context: { skipStripeSync: true, skipAudit: true }, overrideAccess: true, data: { stripeSyncError: message.slice(0, 300) } });
+    await payload.update({ collection: 'plans', id: plan.id, req, context: { skipStripeSync: true, skipAudit: true }, overrideAccess: true, data: { stripeSyncError: message.slice(0, 300) } });
   }
 }
 

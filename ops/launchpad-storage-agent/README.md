@@ -19,7 +19,9 @@ account claims go into a 100 MB quarantine project. Usage is reported to Launchp
 ## Install on a new app server (as root)
 
 1. Attach a balanced persistent disk with device name `lp-data` (Compute Engine).
-2. `bash setup-disk.sh` (formats it as XFS, moves Docker onto it, sets the 1 GB and log caps).
+2. `bash setup-disk.sh` (formats it as XFS, moves Docker onto it, sets the 1 GB and log caps). Docker starts empty on
+   the new disk: restart the proxy in Coolify and redeploy every app afterwards (do this before customers are on the server,
+   or move their volumes first).
 3. Create `/etc/launchpad-storage-agent.env` (no secrets: the agent proves which server it is with a Google-signed
    identity token; Launchpad accepts servers listed in `LAUNCHPAD_AGENT_INSTANCES`, default `lp-app-1`, in project
    `LAUNCHPAD_AGENT_GCP_PROJECT`, default `remotegeeks-launchpad`):

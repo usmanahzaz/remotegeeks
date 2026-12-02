@@ -23,7 +23,7 @@ export const Plans: CollectionConfig = {
       async ({ doc, req, context }) => {
         if (context?.skipStripeSync) return doc;
         const { syncPlanToStripe } = await import('@/lib/billing/sync');
-        await syncPlanToStripe(req.payload, doc);
+        await syncPlanToStripe(req.payload, doc, req); // same transaction, or the save deadlocks on its own row lock
         return doc;
       },
     ],

@@ -1,7 +1,7 @@
 #!/bin/bash
 # One-time: move Docker onto the XFS quota disk. Run as root on the app server.
 #   - formats the attached disk (Google device name "lp-data") as XFS, mounts it at /lpdata with project quotas
-#   - copies Docker's data there (images, volumes, containers) and points Docker at it
+#   - points Docker at it (classic overlay2 storage; containers must be recreated afterwards, see below)
 #   - caps every container's writable layer at 1 GB and every container's logs at 3 x 10 MB
 # Safe to re-run: steps already done are skipped.
 set -euo pipefail
@@ -32,10 +32,12 @@ json.dump(d, open(p, 'w'), indent=2)
 print('daemon.json updated (backup: daemon.json.before-lpdata)')
 PY
 
-if [ ! -d "$MNT/docker" ]; then
-  systemctl stop docker.socket docker
-  rsync -aHAXx --numeric-ids /var/lib/docker/ "$MNT/docker/"
-  systemctl start docker
+# Docker 29 keeps images and containers in containerd's store by default; per-container size limits need the classic
+# overlay2 storage on the XFS disk, so Docker starts empty there. Afterwards recreate what ran before:
+# Coolify → the server → Proxy → Restart, and redeploy each app (Launchpad: Redeploy). Volumes are kept on the old disk
+# under /var/lib/docker/volumes only if they existed there; customer data should be moved before switching a busy server.
+if [ "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" != "$MNT/docker" ]; then
+  systemctl restart docker
 fi
 docker info --format 'Docker root: {{.DockerRootDir}}  driver: {{.Driver}}'
 echo "Check the 1 GB cap (should fail with 'No space left on device'):"
