@@ -5,6 +5,7 @@ import { EmptyState, PageHead } from '@/components/panel/ui';
 import { LpStatus, ago, appMark } from '@/components/launchpad/bits';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { getEntitlements } from '@/lib/launchpad/entitlements';
+import { storageFor } from '@/lib/launchpad/storage';
 import { providerName } from '@/lib/launchpad/provider';
 import { syncOrgDeployments } from '@/lib/launchpad/service';
 import s from '@/components/launchpad/portal.module.css';
@@ -29,12 +30,14 @@ export default async function LaunchpadHome() {
   const { customer, organisation, role } = await requirePanel();
   await syncOrgDeployments(organisation.id);
   const payload = await getPayloadClient();
-  const [projects, apps, dbs, ent] = await Promise.all([
+  const [projects, apps, dbs, ent, disk] = await Promise.all([
     payload.find({ collection: 'launchpad-projects', where: { organisation: { equals: organisation.id } }, sort: 'name', limit: 100, depth: 0, user: customer, overrideAccess: false }),
     payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, sort: '-updatedAt', limit: 200, depth: 0, user: customer, overrideAccess: false }),
     payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisation.id } }, user: customer, overrideAccess: false }),
     getEntitlements(organisation.id),
+    storageFor(payload, organisation.id),
   ]);
+  const usedGb = Math.round(((disk?.usedBytes ?? 0) / 1024 ** 3) * 10) / 10;
   const canManage = role === 'owner' || role === 'developer';
   const inProgress = apps.docs.some((a) => ['created', 'building', 'deploying'].includes(a.status));
   const live = apps.docs.filter((a) => a.status === 'live').length;
@@ -57,6 +60,7 @@ export default async function LaunchpadHome() {
       <div className={s.usage}>
         <Meter label="Apps" used={apps.totalDocs} max={ent.maxApps} />
         <Meter label="Databases" used={dbs.totalDocs} max={ent.maxDatabases} />
+        <Meter label="Disk space" used={usedGb} max={ent.storageGb} unit=" GB" />
         <div className={`card ${s.usageItem}`}>
           <span>Each app gets</span>
           <strong>{ent.memoryMb >= 1024 ? `${ent.memoryMb / 1024} GB` : `${ent.memoryMb} MB`} <small>· {ent.cpus} vCPU</small></strong>

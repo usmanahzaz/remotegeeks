@@ -46,7 +46,7 @@ function assertAllInSpec(calls: Call[]) {
 }
 
 test('create project + GitHub app with the right fields', async () => {
-  const { f, calls } = fake({ 'POST /projects': () => ({ uuid: 'prj-1' }), 'POST /applications/private-github-app': () => ({ uuid: 'app-1' }) });
+  const { f, calls } = fake({ 'POST /projects': () => ({ uuid: 'prj-1' }), 'POST /applications/private-github-app': () => ({ uuid: 'app-1' }), 'GET /applications/app-1/storages': () => ({ persistent_storages: [] }), 'POST /applications/app-1/storages': () => ({ uuid: 'st-1' }) });
   const p = provider(f);
   const { ref: prj } = await p.createProject('Shop');
   const { ref } = await p.createApplication(prj, {
@@ -67,6 +67,9 @@ test('create project + GitHub app with the right fields', async () => {
   assert.equal(body.domains, 'https://store-7k2.remotegeeks.online');
   assert.equal(body.health_check_path, '/health');
   assert.equal(body.environment_name, 'production');
+  // Every app gets a persistent /data volume (counted in the account's disk quota)
+  const vol = calls.find((c) => c.method === 'POST' && c.path.endsWith('/applications/app-1/storages'));
+  assert.deepEqual(vol?.body, { type: 'persistent', name: 'data', mount_path: '/data' });
   assertAllInSpec(calls);
 });
 

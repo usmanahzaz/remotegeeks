@@ -16,3 +16,18 @@ test('assistant proposals that change commands or set model-written values need 
   assert.equal(toProposal('set_env_var', { key: 'API_KEY', value: null, reason: 'x' })?.destructive, false);
   assert.equal(toProposal('set_port', { port: 3000, reason: 'x' })?.destructive, false);
 });
+
+test('storage agent: only the exact 32+ character secret is accepted', async () => {
+  const { agentAuthorised } = await import('../../lib/launchpad/storage');
+  const before = process.env.LAUNCHPAD_STORAGE_AGENT_SECRET;
+  process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = 'k'.repeat(40);
+  try {
+    assert.equal(agentAuthorised(`Bearer ${'k'.repeat(40)}`), true);
+    assert.equal(agentAuthorised(`Bearer ${'k'.repeat(39)}x`), false);
+    assert.equal(agentAuthorised(null), false);
+    process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = 'short';
+    assert.equal(agentAuthorised('Bearer short'), false, 'weak secrets are refused');
+  } finally {
+    process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = before;
+  }
+});

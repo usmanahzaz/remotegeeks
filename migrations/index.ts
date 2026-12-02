@@ -23,6 +23,7 @@ import * as migration_20261130_164144_launchpad_billing from './20261130_164144_
 import * as migration_20261130_211904_launchpad_domain_checks from './20261130_211904_launchpad_domain_checks';
 import * as migration_20261130_213851_launchpad_abuse from './20261130_213851_launchpad_abuse';
 import * as migration_20261130_221550_launchpad_azure from './20261130_221550_launchpad_azure';
+import * as migration_20261202_001100_launchpad_storage from './20261202_001100_launchpad_storage';
 
 export const migrations = [
   {
@@ -148,6 +149,11 @@ export const migrations = [
   {
     up: migration_20261130_221550_launchpad_azure.up,
     down: migration_20261130_221550_launchpad_azure.down,
-    name: '20261130_221550_launchpad_azure'
+    name: '20261130_221550_launchpad_azure',
+  },
+  {
+    up: migration_20261202_001100_launchpad_storage.up,
+    down: migration_20261202_001100_launchpad_storage.down,
+    name: '20261202_001100_launchpad_storage'
   },
 ];

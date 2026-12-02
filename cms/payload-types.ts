@@ -97,6 +97,7 @@ export interface Config {
     'launchpad-github-installations': LaunchpadGithubInstallation;
     'launchpad-ai-messages': LaunchpadAiMessage;
     'launchpad-api-tokens': LaunchpadApiToken;
+    'launchpad-storage': LaunchpadStorage;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -153,6 +154,7 @@ export interface Config {
     'launchpad-github-installations': LaunchpadGithubInstallationsSelect<false> | LaunchpadGithubInstallationsSelect<true>;
     'launchpad-ai-messages': LaunchpadAiMessagesSelect<false> | LaunchpadAiMessagesSelect<true>;
     'launchpad-api-tokens': LaunchpadApiTokensSelect<false> | LaunchpadApiTokensSelect<true>;
+    'launchpad-storage': LaunchpadStorageSelect<false> | LaunchpadStorageSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -520,6 +522,10 @@ export interface Plan {
     buildMinutes?: number | null;
     aiRequestsPerMonth?: number | null;
     maxDatabases?: number | null;
+    /**
+     * Hard limit for all apps’ /data folders and databases together. Enforced on the app server.
+     */
+    storageGb?: number | null;
     customDomains?: boolean | null;
     previewDeploys?: boolean | null;
     sleepWhenIdle?: boolean | null;
@@ -1506,6 +1512,36 @@ export interface LaunchpadApiToken {
   createdAt: string;
 }
 /**
+ * Written by the storage agent; the quota comes from the account’s plan.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-storage".
+ */
+export interface LaunchpadStorage {
+  id: number;
+  organisation: number | Organisation;
+  /**
+   * Hard limit currently applied on the server
+   */
+  quotaGb?: number | null;
+  usedBytes?: number | null;
+  reportedAt?: string | null;
+  /**
+   * Docker volumes counted for this account
+   */
+  volumes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
@@ -1694,6 +1730,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-api-tokens';
         value: number | LaunchpadApiToken;
+      } | null)
+    | ({
+        relationTo: 'launchpad-storage';
+        value: number | LaunchpadStorage;
       } | null)
     | ({
         relationTo: 'media';
@@ -2026,6 +2066,7 @@ export interface PlansSelect<T extends boolean = true> {
         buildMinutes?: T;
         aiRequestsPerMonth?: T;
         maxDatabases?: T;
+        storageGb?: T;
         customDomains?: T;
         previewDeploys?: T;
         sleepWhenIdle?: T;
@@ -2477,6 +2518,19 @@ export interface LaunchpadApiTokensSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-storage_select".
+ */
+export interface LaunchpadStorageSelect<T extends boolean = true> {
+  organisation?: T;
+  quotaGb?: T;
+  usedBytes?: T;
+  reportedAt?: T;
+  volumes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -2681,6 +2735,7 @@ export interface LaunchpadSetting {
     cpus?: number | null;
     memoryMb?: number | null;
     maxDatabases?: number | null;
+    storageGb?: number | null;
     bandwidthGb?: number | null;
     buildMinutes?: number | null;
     aiRequestsPerMonth?: number | null;
@@ -4846,6 +4901,7 @@ export interface LaunchpadSettingsSelect<T extends boolean = true> {
         cpus?: T;
         memoryMb?: T;
         maxDatabases?: T;
+        storageGb?: T;
         bandwidthGb?: T;
         buildMinutes?: T;
         aiRequestsPerMonth?: T;

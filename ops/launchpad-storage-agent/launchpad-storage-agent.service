@@ -1,0 +1,14 @@
+[Unit]
+Description=RemoteGeeks Launchpad storage agent (per-account disk quotas)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/launchpad-storage-agent.env
+ExecStart=/usr/bin/python3 /usr/local/lib/launchpad-storage-agent/agent.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

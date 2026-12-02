@@ -262,4 +262,21 @@ export const LaunchpadApiTokens: CollectionConfig = {
   ],
 };
 
-export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens];
+/** Disk usage per account, reported by the storage agent on each app server (hard XFS project quota). */
+export const LaunchpadStorage: CollectionConfig = {
+  slug: 'launchpad-storage',
+  labels: { singular: 'Account storage', plural: 'Account storage' },
+  admin: { group: GROUP, useAsTitle: 'id', defaultColumns: ['organisation', 'usedBytes', 'quotaGb', 'reportedAt'], description: 'Written by the storage agent; the quota comes from the account’s plan.' },
+  access: { ...orgAccess, create: staff('admin'), update: staff('admin') },
+  fields: [
+    { ...organisation, unique: true } as Field,
+    { type: 'row', fields: [
+      { name: 'quotaGb', type: 'number', admin: { readOnly: true, description: 'Hard limit currently applied on the server' } },
+      { name: 'usedBytes', type: 'number', admin: { readOnly: true } },
+      { name: 'reportedAt', type: 'date', admin: ts },
+    ] },
+    { name: 'volumes', type: 'json', admin: { readOnly: true, description: 'Docker volumes counted for this account' } },
+  ],
+};
+
+export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadStorage];

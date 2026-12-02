@@ -215,11 +215,24 @@ export class CoolifyProvider implements DeploymentProvider {
         build_pack: spec.buildPack,
         ports_exposes: String(spec.port),
       });
+      await this.ensureDataVolume(r.uuid);
       return { ref: r.uuid };
     }
     const [image, tag] = spec.source.image.split(':');
     const r = await this.call<{ uuid: string }>('POST', '/applications/dockerimage', { ...common, docker_registry_image_name: image, docker_registry_image_tag: tag || 'latest', ports_exposes: String(spec.port) });
+    await this.ensureDataVolume(r.uuid);
     return { ref: r.uuid };
+  }
+
+  /**
+   * Every app gets a persistent /data folder (Docker volume "<app uuid>-data"). The storage agent puts it into the
+   * account's disk quota as soon as Docker creates it. Safe to call again: an existing /data mount is kept.
+   */
+  async ensureDataVolume(ref: string) {
+    const existing = await this.call<{ persistent_storages?: { mount_path?: string }[] } | { mount_path?: string }[]>('GET', `/applications/${ref}/storages`).catch(() => null);
+    const list = Array.isArray(existing) ? existing : existing?.persistent_storages ?? [];
+    if (list.some((v) => v.mount_path === '/data')) return;
+    await this.call('POST', `/applications/${ref}/storages`, { type: 'persistent', name: 'data', mount_path: '/data' }, { retry: false });
   }
 
   private sources = new Map<string, string>();

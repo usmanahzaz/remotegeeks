@@ -79,6 +79,7 @@ export const Plans: CollectionConfig = {
         ] },
         { type: 'row', fields: [
           { name: 'maxDatabases', type: 'number', min: 0, defaultValue: 0, label: 'Databases' },
+          { name: 'storageGb', type: 'number', min: 0, defaultValue: 1, label: 'Disk space (GB, whole account)', admin: { description: 'Hard limit for all apps’ /data folders and databases together. Enforced on the app server.' } },
           { name: 'customDomains', type: 'checkbox', defaultValue: false, label: 'Custom domains' },
           { name: 'previewDeploys', type: 'checkbox', defaultValue: false, label: 'Preview deployments' },
           { name: 'sleepWhenIdle', type: 'checkbox', defaultValue: false, label: 'Apps sleep when idle' },

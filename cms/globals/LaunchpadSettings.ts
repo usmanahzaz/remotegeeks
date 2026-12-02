@@ -66,6 +66,7 @@ export const LaunchpadSettings: GlobalConfig = {
             ] },
             { type: 'row', fields: [
               { name: 'maxDatabases', type: 'number', min: 0, defaultValue: 1, label: 'Databases' },
+              { name: 'storageGb', type: 'number', min: 0, defaultValue: 1, label: 'Disk space (GB)' },
               { name: 'bandwidthGb', type: 'number', min: 0, defaultValue: 5, label: 'Bandwidth / month (GB)' },
               { name: 'buildMinutes', type: 'number', min: 0, defaultValue: 100, label: 'Build minutes / month' },
               { name: 'aiRequestsPerMonth', type: 'number', min: 0, defaultValue: 20, label: 'Assistant requests / month' },

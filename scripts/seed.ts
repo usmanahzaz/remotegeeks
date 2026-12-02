@@ -187,26 +187,21 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
-// 2h. Launchpad launch: paid packages (no free plan), trial off, clouds shown, open in the portal.
-// Runs once, while the three plans don't all exist yet; after that the admin owns all of it.
+// 2h. Launchpad launch: two paid packages (Starter $9: 1 app, 5 GB; Pro $29: 5 apps, 50 GB), trial off, open in the portal.
+// Runs once, while the plans don't exist yet; after that the admin owns all of it.
 {
   const lpPlans = await payload.count({ collection: 'plans', where: { product: { equals: 'launchpad' } }, overrideAccess: true });
-  if (lpPlans.totalDocs < 3) {
+  if (lpPlans.totalDocs < 2) {
     const LP = [
       {
         slug: 'launchpad-starter', name: 'Starter', monthlyPrice: 9, yearlyPrice: 90, cta: 'Choose Starter', blurb: 'For side projects and small business sites.',
-        features: ['3 apps', '1 vCPU · 1 GB RAM per app', 'Custom domains + free HTTPS', '50 GB bandwidth', '500 build minutes', 'AI assistant (100 requests)'],
-        launchpad: { maxApps: 3, cpus: 1, memoryMb: 1024, bandwidthGb: 50, buildMinutes: 500, aiRequestsPerMonth: 100, maxDatabases: 1, customDomains: true, previewDeploys: false, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.1, overageBuildMinute: 0.01, overageAiRequest: 0.05 },
+        features: ['1 app', '5 GB disk space', '1 vCPU · 1 GB RAM', 'Custom domains + free HTTPS', '50 GB bandwidth', '500 build minutes', 'AI assistant (100 requests)'],
+        launchpad: { maxApps: 1, storageGb: 5, cpus: 1, memoryMb: 1024, bandwidthGb: 50, buildMinutes: 500, aiRequestsPerMonth: 100, maxDatabases: 1, customDomains: true, previewDeploys: false, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.1, overageBuildMinute: 0.01, overageAiRequest: 0.05 },
       },
       {
         slug: 'launchpad-pro', name: 'Pro', monthlyPrice: 29, yearlyPrice: 290, cta: 'Choose Pro', featured: true, blurb: 'For production apps and growing teams.',
-        features: ['10 apps', '2 vCPU · 2 GB RAM per app', 'Preview deployments', '5 managed databases', '200 GB bandwidth', 'AI assistant (500 requests)'],
-        launchpad: { maxApps: 10, cpus: 2, memoryMb: 2048, bandwidthGb: 200, buildMinutes: 2000, aiRequestsPerMonth: 500, maxDatabases: 5, customDomains: true, previewDeploys: true, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.08, overageBuildMinute: 0.008, overageAiRequest: 0.04 },
-      },
-      {
-        slug: 'launchpad-business', name: 'Business', monthlyPrice: 79, yearlyPrice: 790, cta: 'Choose Business', blurb: 'For agencies and busy production workloads.',
-        features: ['30 apps', '4 vCPU · 8 GB RAM per app', 'Preview deployments', '15 managed databases', '1 TB bandwidth', 'AI assistant (2,000 requests)'],
-        launchpad: { maxApps: 30, cpus: 4, memoryMb: 8192, bandwidthGb: 1000, buildMinutes: 6000, aiRequestsPerMonth: 2000, maxDatabases: 15, customDomains: true, previewDeploys: true, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.06, overageBuildMinute: 0.006, overageAiRequest: 0.03 },
+        features: ['5 apps', '50 GB disk space', '2 vCPU · 2 GB RAM per app', '5 managed databases', '200 GB bandwidth', '2,000 build minutes', 'AI assistant (500 requests)'],
+        launchpad: { maxApps: 5, storageGb: 50, cpus: 2, memoryMb: 2048, bandwidthGb: 200, buildMinutes: 2000, aiRequestsPerMonth: 500, maxDatabases: 5, customDomains: true, previewDeploys: false, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.08, overageBuildMinute: 0.008, overageAiRequest: 0.04 },
       },
     ];
     let created = 0;
