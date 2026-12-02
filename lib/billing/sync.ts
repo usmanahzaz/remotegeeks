@@ -32,7 +32,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan, req?: Paylo
       typeof plan.yearlyPrice === 'number' && plan.yearlyPrice > 0
         ? await ensurePrice(stripe, product.id, plan.stripeYearlyPriceId, plan.yearlyPrice, 'year', plan)
         : await archivePrice(stripe, plan.stripeYearlyPriceId);
-    const overage = plan.product === 'launchpad' ? await (await import('@/lib/launchpad/stripe-meters')).syncOveragePrices(stripe, payload, plan, product.id) : undefined;
+    const overage = plan.product === 'launchpad' ? await (await import('@/lib/launchpad/stripe-meters')).syncOveragePrices(stripe, payload, plan) : undefined;
 
     await payload.update({
       collection: 'plans',

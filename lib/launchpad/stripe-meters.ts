@@ -1,24 +1,40 @@
 import type { Payload } from 'payload';
 import type Stripe from 'stripe';
 import type { Plan } from '@/cms/payload-types';
-import { CURRENCY } from '@/lib/billing/stripe';
+import { CURRENCY, automaticTax } from '@/lib/billing/stripe';
 
 /**
  * Usage-based billing for Launchpad overage, with Stripe Billing Meters.
  * Three meters (bandwidth GB, build minutes, assistant requests) are created once and shared by all
- * plans; each plan that allows overage gets a monthly metered price per meter. Usage is sent as
- * meter events by lib/launchpad/metering.ts, only for the part above the plan's allowance.
+ * plans; each plan that allows overage gets a monthly metered price per meter, each on its own Stripe product
+ * ("Launchpad — extra bandwidth", per GB, "only above the 50 GB included") so checkout and invoices say what the
+ * line is, not the plan's name four times. Usage is sent as meter events by lib/launchpad/metering.ts, only for the
+ * part above the plan's allowance.
  * Overage applies to monthly billing (Stripe bills every item in a subscription on the same interval).
  */
 
 export const METERS = {
-  bandwidth: { event: 'launchpad_bandwidth_gb', name: 'Launchpad bandwidth (GB)', field: 'overageBandwidthPerGb' },
-  buildMinutes: { event: 'launchpad_build_minutes', name: 'Launchpad build minutes', field: 'overageBuildMinute' },
-  aiRequests: { event: 'launchpad_ai_requests', name: 'Launchpad assistant requests', field: 'overageAiRequest' },
+  bandwidth: { event: 'launchpad_bandwidth_gb', name: 'Launchpad bandwidth (GB)', field: 'overageBandwidthPerGb', allowance: 'bandwidthGb', title: 'extra bandwidth', unit: 'GB', units: 'GB' },
+  buildMinutes: { event: 'launchpad_build_minutes', name: 'Launchpad build minutes', field: 'overageBuildMinute', allowance: 'buildMinutes', title: 'extra build minutes', unit: 'minute', units: 'build minutes' },
+  aiRequests: { event: 'launchpad_ai_requests', name: 'Launchpad assistant requests', field: 'overageAiRequest', allowance: 'aiRequestsPerMonth', title: 'extra AI assistant requests', unit: 'request', units: 'AI assistant requests' },
 } as const;
 export type MeterKey = keyof typeof METERS;
 export type MeterIds = Partial<Record<MeterKey, string>>;
-export type OveragePrices = Partial<Record<MeterKey, { priceId: string; usd: number }>>;
+export type OveragePrices = Partial<Record<MeterKey, { priceId: string; usd: number; productId?: string }>>;
+
+/** The Stripe product a usage charge is shown as, e.g. "Launchpad — extra bandwidth · Only if you use more than the 50 GB included in Starter each month · per GB". */
+export function overageProduct(plan: Plan, key: MeterKey) {
+  const m = METERS[key];
+  const included = Number(plan.launchpad?.[m.allowance] ?? 0);
+  return {
+    name: `Launchpad — ${m.title}`,
+    description: `Only if you use more than the ${included.toLocaleString('en-US')} ${m.units} included in ${plan.name} each month.`,
+    unit_label: m.unit,
+    active: true,
+    metadata: { planId: String(plan.id), planSlug: plan.slug, overage: key, managedBy: 'remotegeeks' },
+    ...(automaticTax() ? { tax_code: 'txcd_10000000' } : {}),
+  };
+}
 
 export async function ensureMeters(stripe: Stripe, payload: Payload): Promise<MeterIds> {
   const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true });
@@ -43,8 +59,11 @@ export async function ensureMeters(stripe: Stripe, payload: Payload): Promise<Me
   return ids;
 }
 
-/** Creates or replaces the plan's metered overage prices (Stripe prices are immutable, so changes make new ones). */
-export async function syncOveragePrices(stripe: Stripe, payload: Payload, plan: Plan, productId: string): Promise<OveragePrices> {
+/**
+ * Creates or replaces the plan's metered overage prices, each on its own product (Stripe prices are immutable, so a new
+ * amount or a move to another product makes a new price; the old one is archived and existing subscribers keep it).
+ */
+export async function syncOveragePrices(stripe: Stripe, payload: Payload, plan: Plan): Promise<OveragePrices> {
   const lp = plan.launchpad;
   const current = (lp?.stripeOveragePrices ?? {}) as OveragePrices;
   const next: OveragePrices = {};
@@ -53,7 +72,9 @@ export async function syncOveragePrices(stripe: Stripe, payload: Payload, plan: 
     const usd = lp?.allowOverage ? Number(lp?.[m.field] ?? 0) : 0;
     const have = current[key];
     if (usd > 0 && meters[key]) {
-      if (have && have.usd === usd) { next[key] = have; continue; }
+      const data = overageProduct(plan, key);
+      const productId = have?.productId ? (await stripe.products.update(have.productId, data)).id : (await stripe.products.create(data)).id;
+      if (have && have.usd === usd && have.productId === productId) { next[key] = have; continue; }
       if (have) await stripe.prices.update(have.priceId, { active: false }).catch(() => undefined);
       const price = await stripe.prices.create({
         product: productId,
@@ -64,9 +85,10 @@ export async function syncOveragePrices(stripe: Stripe, payload: Payload, plan: 
         nickname: `${plan.name} — ${m.name} overage`,
         metadata: { planId: String(plan.id), overage: key },
       });
-      next[key] = { priceId: price.id, usd };
+      next[key] = { priceId: price.id, usd, productId };
     } else if (have) {
       await stripe.prices.update(have.priceId, { active: false }).catch(() => undefined);
+      if (have.productId) await stripe.products.update(have.productId, { active: false }).catch(() => undefined);
     }
   }
   return next;
