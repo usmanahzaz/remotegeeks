@@ -5,7 +5,7 @@ import { EmptyState, PageHead, PRODUCT_ICON, PRODUCT_LABEL, Section, formatDate 
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import s from '@/components/panel/panel.module.css';
 
-export const metadata = { title: 'Services' };
+export const metadata = { title: 'My services' };
 
 export default async function ServicesPage() {
   const { customer, organisation } = await requirePanel();
@@ -31,7 +31,7 @@ export default async function ServicesPage() {
 
   return (
     <>
-      <PageHead title="Services" lead="Everything you have with RemoteGeeks, in one list." />
+      <PageHead title="My services" lead="Everything you have with RemoteGeeks, in one list." />
       <Section title="Active" delay={60}>
         {live.length ? list(live) : (
           <EmptyState icon="layers" title="Nothing here yet" text="Your domains, email plans and, later, hosting will all be listed here with their status and renewal date.">

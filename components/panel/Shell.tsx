@@ -9,7 +9,11 @@ import s from './panel.module.css';
 
 type NavItem = { label: string; href: string; icon: IconName };
 
-/** Sidebar navigation. New products (hosting, apps) get their own item in the first group. */
+/**
+ * Sidebar navigation. Every product is always listed (the sidebar is where the next one is found); the ones the
+ * account has show how many, the others are quieter. "My services" is the list of everything bought, so it sits
+ * with the account, not with the products.
+ */
 const NAV: { label?: string; items: NavItem[] }[] = [
   { items: [{ label: 'Overview', href: '/panel', icon: 'layout' }] },
   {
@@ -17,14 +21,14 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     items: [
       { label: 'Domains', href: '/panel/domains', icon: 'globe' },
       { label: 'Premium Email', href: '/panel/email', icon: 'mail' },
-      { label: 'Google Workspace', href: '/panel/workspace', icon: 'layers' },
+      { label: 'Google Workspace', href: '/panel/workspace', icon: 'drive' },
       { label: 'Launchpad', href: '/panel/launchpad', icon: 'rocket' },
-      { label: 'Services', href: '/panel/services', icon: 'layers' },
     ],
   },
   {
     label: 'Account',
     items: [
+      { label: 'My services', href: '/panel/services', icon: 'box' },
       { label: 'Billing & Payments', href: '/panel/billing', icon: 'briefcase' },
       { label: 'Support', href: '/panel/support', icon: 'headset' },
       { label: 'Account Settings', href: '/panel/settings', icon: 'sliders' },
@@ -36,7 +40,7 @@ const NEW_MENU: { label: string; text: string; href: string; icon: IconName }[] 
   { label: 'Register a domain', text: 'Find and buy a new name', href: '/panel/domains?new=register', icon: 'search' },
   { label: 'Transfer a domain', text: 'Move a domain you own to us', href: '/panel/domains?new=transfer', icon: 'migrate' },
   { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email/new', icon: 'mail' },
-  { label: 'Google Workspace', text: 'Gmail, Drive, Meet and Docs', href: '/panel/workspace/new', icon: 'layers' },
+  { label: 'Google Workspace', text: 'Gmail, Drive, Meet and Docs', href: '/panel/workspace/new', icon: 'drive' },
   { label: 'Deploy an app', text: 'From GitHub, your AI tool or a prompt', href: '/panel/launchpad/new', icon: 'rocket' },
 ];
 
@@ -57,8 +61,11 @@ export function Shell({
   organisation,
   role,
   launchpad = true,
+  counts = {},
   children,
 }: {
+  /** Per product link: how many the account has (0 = none yet, null = has it, nothing to count). Missing = unknown. */
+  counts?: Record<string, number | null>;
   customer: { name: string; email: string };
   organisation: { name: string };
   role: string;
@@ -110,18 +117,24 @@ export function Shell({
           {nav.map((group, gi) => (
             <div key={gi} className={s.navGroup}>
               {group.label && <span className={s.navLabel}>{group.label}</span>}
-              {group.items.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className={`${s.navItem} ${current === item ? s.navActive : ''}`}
-                  aria-current={current === item ? 'page' : undefined}
-                >
-                  <Icon name={item.icon} size={17} />
-                  <span>{item.label}</span>
-                  <Pending />
-                </Link>
-              ))}
+              {group.items.map((item) => {
+                const n = counts[item.href];
+                const none = n === 0 && current !== item;
+                return (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    className={`${s.navItem} ${current === item ? s.navActive : ''} ${none ? s.navNone : ''}`}
+                    aria-current={current === item ? 'page' : undefined}
+                    title={none ? `You don’t have ${item.label} yet` : undefined}
+                  >
+                    <Icon name={item.icon} size={17} />
+                    <span>{item.label}</span>
+                    <Pending />
+                    {typeof n === 'number' && n > 0 && <span className={s.navCount} aria-label={`${n} in your account`}>{n > 99 ? '99+' : n}</span>}
+                  </Link>
+                );
+              })}
             </div>
           ))}
         </nav>

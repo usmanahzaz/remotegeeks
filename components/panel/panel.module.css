@@ -82,6 +82,14 @@
 .navItem:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .navActive, .navActive:hover { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(20, 20, 19, 0.05); }
 .navActive svg { color: var(--accent); }
+/* A product the account has: how many. One it doesn't have yet: still there, quieter. */
+.navCount { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); font-size: 11.5px; font-weight: 600; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.navActive .navCount { background: var(--bg-2); }
+.navPending + .navCount { margin-left: 6px; }
+.navNone { color: var(--muted); font-weight: 400; }
+.navNone svg { color: var(--faint); opacity: 0.8; }
+.navNone:hover { color: var(--ink); }
+.navNone:hover svg { color: var(--muted); opacity: 1; }
 .navButton { width: 100%; border: 0; background: transparent; cursor: pointer; font-family: inherit; }
 .navPending { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(0.4); transition: opacity 160ms ease, transform 200ms var(--ease-out); }
 .navPendingOn { opacity: 1; transform: none; animation: rg-pulse-dot 900ms ease-in-out infinite; }
