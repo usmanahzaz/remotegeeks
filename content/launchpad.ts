@@ -3,7 +3,8 @@ import type { IconName } from '@/components/Icon';
 type Link = { label: string; href: string };
 
 /** Where "Start deploying" goes: sign up (or sign in), then straight into the portal. */
-const START = '/panel/signup?next=%2Fpanel';
+/** Straight to the plans (signed-out visitors create an account first and come back here). */
+const START = '/panel/launchpad/plans';
 
 /**
  * Launchpad page content (editable in the CMS as "Launchpad").
@@ -154,7 +155,7 @@ export const launchpad = {
     unit: '/mo',
     emptyTitle: 'Plans are on the way',
     emptyText: 'Launchpad pricing will be published here shortly. Create your account now and we’ll let you know the moment you can deploy.',
-    emptyCta: { label: 'Create your account', href: START } as Link,
+    emptyCta: { label: 'See plans', href: START } as Link,
   },
 
   faq: {

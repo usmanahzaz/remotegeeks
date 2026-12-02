@@ -38,6 +38,8 @@ export default async function LaunchpadPage() {
   const [content, plans, providers] = await Promise.all([getContent('launchpad'), plansFor('launchpad'), getInfraProviders()]);
   const salesOpen = launchpadSalesOpen();
   const { hero, deploy, ways, how, frameworks, assistant, infrastructure, features, pricing, faq, cta } = content;
+  // Links saved in the CMS before plans could be bought point at plain sign-up; a visitor ready to start goes to the plans
+  for (const link of [hero.primary, cta.primary, pricing.emptyCta]) if (link?.href === '/panel/signup?next=%2Fpanel') link.href = '/panel/launchpad/plans';
 
   return (
     <>
@@ -240,7 +242,7 @@ export default async function LaunchpadPage() {
           {plans.length > 0 ? (
             <>
               {!salesOpen && <p className={s.soon}><Icon name="rocket" size={16} stroke="var(--accent)" />Launching soon. Create your account now and we’ll email you the moment you can deploy.</p>}
-              <Reveal style={{ width: '100%' }}><PlanGrid plans={plans.map((p) => ({ ...toDisplay(p, 'month', { month: pricing.unit }), href: pricing.emptyCta.href, ...(!salesOpen && { cta: 'Get early access' }) }))} /></Reveal>
+              <Reveal style={{ width: '100%' }}><PlanGrid plans={plans.map((p) => ({ ...toDisplay(p, 'month', { month: pricing.unit }), href: `/panel/launchpad/plans?plan=${encodeURIComponent(p.slug)}&interval=month`, ...(!salesOpen && { cta: 'Get early access' }) }))} /></Reveal>
             </>
           ) : (
             <Reveal className={`card card--pad ${s.pricingEmpty}`}>

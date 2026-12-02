@@ -14,7 +14,9 @@ export type PlanCard = {
 
 const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 
-export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendingPlan, comingSoon = false }: {
+export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendingPlan, comingSoon = false, picked = null }: {
+  /** The plan chosen on the website before signing up: shown first, one click from payment. */
+  picked?: { slug: string; interval: 'month' | 'year' } | null;
   plans: PlanCard[];
   current: { slug: string; interval: 'month' | 'year'; perMonth: number } | null;
   canPay: boolean;
@@ -25,7 +27,8 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
   pendingPlan: string | null;
 }) {
   const router = useRouter();
-  const [interval, setInterval] = useState<'month' | 'year'>(current?.interval ?? 'month');
+  const [interval, setInterval] = useState<'month' | 'year'>(current?.interval ?? picked?.interval ?? 'month');
+  const pickedPlan = picked ? plans.find((x) => x.slug === picked.slug) ?? null : null;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,6 +58,12 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
       {notice && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />{notice}</div>}
       {comingSoon && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="rocket" size={16} />Launchpad plans open soon. Compare them here; we’ll email you as soon as you can subscribe and start deploying.</div>}
       {!billingOn && !comingSoon && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="briefcase" size={16} />Online payment for Launchpad isn’t switched on yet. Plans are shown so you can compare them.</div>}
+      {pickedPlan && canPay && billingOn && (
+        <div className={`card ${s.pickedPlan}`}>
+          <span><strong>You picked {pickedPlan.name}</strong><small>{usd(interval === 'year' && pickedPlan.yearly ? pickedPlan.yearly : pickedPlan.monthly)} {interval === 'year' && pickedPlan.yearly ? 'a year' : 'a month'} · {pickedPlan.lines[0]}</small></span>
+          <button type="button" className="btn btn--dark" disabled={pending} onClick={() => choose(pickedPlan)}>{pending ? <span className={p.spinner} /> : null} Continue to payment</button>
+        </div>
+      )}
       {hasYearly && (
         <div className={s.seg} role="group" aria-label="Billing period" style={{ alignSelf: 'flex-start' }}>
           <button type="button" aria-pressed={interval === 'month'} onClick={() => setInterval('month')}>Monthly</button>
@@ -67,15 +76,15 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
           const price = interval === 'year' && plan.yearly ? plan.yearly / 12 : plan.monthly;
           const isPending = pendingPlan === plan.slug;
           return (
-            <div key={plan.slug} className={`card ${s.planCard} ${plan.featured ? s.planFeatured : ''} ${isCurrent ? s.planCurrent : ''}`}>
-              <div className={s.planTop}><strong>{plan.name}</strong>{isCurrent ? <span className={`${s.status} ${s.s_live}`}><span className={s.statusDot} />Your plan</span> : plan.featured ? <span className={s.tagSoft}>Most popular</span> : null}</div>
+            <div key={plan.slug} className={`card ${s.planCard} ${(pickedPlan ? pickedPlan.slug === plan.slug : plan.featured) ? s.planFeatured : ''} ${isCurrent ? s.planCurrent : ''}`}>
+              <div className={s.planTop}><strong>{plan.name}</strong>{isCurrent ? <span className={`${s.status} ${s.s_live}`}><span className={s.statusDot} />Your plan</span> : pickedPlan?.slug === plan.slug ? <span className={s.tagSoft}>Your pick</span> : plan.featured ? <span className={s.tagSoft}>Most popular</span> : null}</div>
               <p className="muted" style={{ fontSize: 13.5 }}>{plan.blurb}</p>
               <div className={s.planPrice}>{usd(Math.round(price * 100) / 100)}<small>/mo{interval === 'year' && plan.yearly ? ', billed yearly' : ''}</small></div>
               <ul className={s.planLines}>{plan.lines.map((l) => <li key={l}><Icon name="check" size={14} stroke="var(--accent)" />{l}</li>)}</ul>
               {plan.overage && <p className={p.fieldHint}>{plan.overage}</p>}
               {canPay && billingOn && (isPending
                 ? <span className="muted" style={{ fontSize: 13 }}>Starts at the end of this period</span>
-                : !isCurrent && <button type="button" className={`btn btn--sm ${plan.featured ? 'btn--dark' : 'btn--light'}`} disabled={pending} onClick={() => choose(plan)}>{current ? (price > current.perMonth ? 'Upgrade' : 'Switch') : 'Choose'} {plan.name}</button>)}
+                : !isCurrent && <button type="button" className={`btn btn--sm ${(pickedPlan ? pickedPlan.slug === plan.slug : plan.featured) ? 'btn--dark' : 'btn--light'}`} disabled={pending} onClick={() => choose(plan)}>{current ? (price > current.perMonth ? 'Upgrade' : 'Switch') : 'Choose'} {plan.name}</button>)}
             </div>
           );
         })}

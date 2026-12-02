@@ -3,11 +3,12 @@
 import crypto from 'crypto';
 import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { redirect } from 'next/navigation';
-import { isSafeNext } from './next';
+import { isOwnOrigin, isSafeNext } from './next';
+import { currentOrigin } from './url';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
 import { verifyEmailHtml } from '@/cms/emails';
-import { clearResume, clearSessionCookie, getCustomer, getPayloadClient, requestMeta, requirePanel, setResume, setSessionCookie } from './session';
+import { clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof } from './session';
 
 /**
  * Customer account actions, called from the panel's forms.
@@ -53,13 +54,18 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
     return { errors: { email: 'An account with this email already exists. Try signing in or resetting your password.' }, values };
   }
 
-  let customerId: number | string | undefined;
+  const next = safeNext(str(fd, 'next'));
+  const origin = await currentOrigin();
+  const here = isOwnOrigin(origin) ? origin : undefined;
+  let customerId: number | undefined;
   try {
     // Creating the customer sends the verification email (auth.verify)
     const customer = await payload.create({
       collection: 'customers',
       overrideAccess: true,
       data: { name: values.name, email: values.email, password },
+      // The confirmation link returns to this address and carries on to where they were heading
+      context: { signupOrigin: here, signupNext: next !== '/panel' ? next : undefined },
     });
     customerId = customer.id;
     const org = await payload.create({
@@ -80,8 +86,8 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
     return { message: 'We couldn’t create your account. Please try again.', values };
   }
 
-  const next = safeNext(str(fd, 'next'));
   await setResume(next, values.email);
+  if (customerId) await setSignupProof(customerId);
   redirect(`/panel/check-email?email=${encodeURIComponent(values.email)}${next !== '/panel' ? `&next=${encodeURIComponent(next)}` : ''}`);
 }
 
@@ -140,21 +146,9 @@ export async function resendVerification(_: FormState, fd: FormData): Promise<Fo
 
   const token = crypto.randomBytes(20).toString('hex');
   await payload.update({ collection: 'customers', id: customer.id, data: { _verificationToken: token } as never, overrideAccess: true, context: { skipAudit: true } });
-  await payload.sendEmail({ to: email, subject: 'Confirm your RemoteGeeks email', html: verifyEmailHtml(token, customer.name) });
+  const origin = await currentOrigin();
+  await payload.sendEmail({ to: email, subject: 'Confirm your RemoteGeeks email', html: verifyEmailHtml(token, customer.name, { origin: isOwnOrigin(origin) ? origin : undefined, next: (await getResume()).next }) });
   return generic;
-}
-
-/** Returns true when the token was valid (or already used for a verified account). */
-export async function verifyEmail(token: string): Promise<boolean> {
-  if (!token) return false;
-  const payload = await getPayloadClient();
-  try {
-    await payload.verifyEmail({ collection: 'customers', token });
-    await audit(payload, { action: 'customer.email_verified', actorType: 'customer', entity: 'customers', ...(await requestMeta()) });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /* ---------------- Password reset ---------------- */

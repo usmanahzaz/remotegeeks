@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { PageHead } from '@/components/panel/ui';
 import { launchpadSalesOpen } from '@/lib/launchpad/visibility';
@@ -12,8 +13,8 @@ export const metadata = { title: 'Plans · Launchpad' };
 
 const mb = (n: number) => (n >= 1024 ? `${n / 1024} GB` : `${n} MB`);
 
-export default async function LaunchpadPlans({ searchParams }: { searchParams: Promise<{ session_id?: string; cancelled?: string }> }) {
-  const { session_id, cancelled } = await searchParams;
+export default async function LaunchpadPlans({ searchParams }: { searchParams: Promise<{ session_id?: string; cancelled?: string; plan?: string; interval?: string; need?: string }> }) {
+  const { session_id, cancelled, plan: picked, interval: pickedInterval, need } = await searchParams;
   const { organisation, role } = await requirePanel();
   const payload = await getPayloadClient();
   let welcome = false;
@@ -22,6 +23,8 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
     const svc = await fulfilCheckoutSession(payload, session_id).catch((err) => { console.error('[launchpad] checkout fulfil failed', err); return null; });
     const orgId = svc ? (typeof svc.organisation === 'object' ? svc.organisation.id : svc.organisation) : null;
     welcome = !!svc && orgId === organisation.id;
+    // Paid: straight to the board to deploy the first app
+    if (welcome) redirect('/panel/launchpad?welcome=1');
   }
   const [{ docs }, service, ent] = await Promise.all([
     payload.find({ collection: 'plans', where: { and: [{ product: { equals: 'launchpad' } }, { active: { equals: true } }] }, sort: 'sortOrder', limit: 20, depth: 0, overrideAccess: true }),
@@ -57,6 +60,7 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
       <PageHead title="Plans" lead={!launchpadSalesOpen() && !current ? 'Launchpad plans open soon. Here’s what each one includes.' : current ? `You’re on ${ent.plan}. Upgrades apply straight away; downgrades at the end of your billing period.` : ent.source === 'trial' ? 'You’re on the free trial allowance. Pick a plan for more apps, resources and custom domains.' : 'Pick a plan to start deploying.'} />
       {welcome && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />Thanks, your Launchpad plan is active. Your new allowance applies to all your apps now.</div>}
       {cancelled && <div className={`${p.notice} ${p.noticeInfo}`}>Checkout was cancelled. Nothing was charged.</div>}
+      {need && !current && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="rocket" size={16} />Choose a plan first. As soon as it’s paid you can connect GitHub and deploy.</div>}
       {over.toRemove.length > 0 && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />You’re using more than your plan includes: remove {over.toRemove.join(', ')}, or upgrade. Nothing has been deleted; you just can’t add more until you’re within the plan.</div>}
       {cards.length === 0 ? <div className={`${p.notice} ${p.noticeInfo}`}>Launchpad plans are being finalised. You can keep using the trial allowance until then.</div> : (
         <PlanPicker
@@ -67,6 +71,7 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
           comingSoon={!launchpadSalesOpen()}
           cancelAt={service?.cancelAtPeriodEnd && service.currentPeriodEnd ? new Date(service.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null}
           pendingPlan={pendingSlug}
+          picked={!current && picked && docs.some((d) => d.slug === picked) ? { slug: picked, interval: pickedInterval === 'year' ? 'year' : 'month' } : null}
         />
       )}
       {role !== 'owner' && role !== 'billing' && <p className="muted" style={{ fontSize: 13 }}>Only account owners and billing members can change the plan.</p>}

@@ -14,7 +14,11 @@ export const Customers: CollectionConfig = {
   auth: {
     verify: {
       generateEmailSubject: () => 'Confirm your RemoteGeeks email',
-      generateEmailHTML: ({ token, user }) => verifyEmailHtml(token, (user as { name?: string }).name),
+      // Sign-up passes where the customer was (address + destination) through the request context (lib/panel/actions.ts)
+      generateEmailHTML: ({ req, token, user }) => {
+        const c = (req?.context ?? {}) as { signupOrigin?: unknown; signupNext?: unknown };
+        return verifyEmailHtml(token, (user as { name?: string }).name, { origin: typeof c.signupOrigin === 'string' ? c.signupOrigin : undefined, next: typeof c.signupNext === 'string' ? c.signupNext : undefined });
+      },
     },
     forgotPassword: {
       expiration: 60 * 60 * 1000,

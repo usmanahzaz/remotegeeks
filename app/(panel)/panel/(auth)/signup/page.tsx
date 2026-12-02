@@ -4,6 +4,7 @@ import { Icon } from '@/components/Icon';
 import { SignupForm } from '@/components/panel/forms';
 import { getCustomer } from '@/lib/panel/session';
 import { getEmailPlanPrices } from '@/lib/pricing/catalog';
+import { plansFor } from '@/lib/billing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
 import s from '@/components/panel/panel.module.css';
 
@@ -19,6 +20,12 @@ async function pickedItem(next?: string): Promise<{ title: string; detail: strin
     if (!plan) return { title: 'Premium Email', detail: 'Pick your plan after signing up' };
     const yearly = url.searchParams.get('interval') === 'year' && plan.yearly != null;
     return { title: `Premium Email — ${plan.name}`, detail: yearly ? `${formatUsd(plan.yearly!)} per mailbox / year` : `${formatUsd(plan.monthly)} per mailbox / month` };
+  }
+  if (url.pathname === '/panel/launchpad/plans') {
+    const plan = (await plansFor('launchpad')).find((p) => p.slug === url.searchParams.get('plan'));
+    if (!plan) return { title: 'Launchpad', detail: 'Pick your plan after signing up' };
+    const yearly = url.searchParams.get('interval') === 'year' && plan.yearlyPrice;
+    return { title: `Launchpad — ${plan.name}`, detail: yearly ? `${formatUsd(plan.yearlyPrice!)} / year` : `${formatUsd(plan.monthlyPrice)} / month` };
   }
   if (url.pathname === '/panel/domains' && url.searchParams.get('q')) return { title: 'Domain search', detail: url.searchParams.get('q')!.slice(0, 80) };
   if (url.pathname.startsWith('/panel/checkout')) return { title: 'Your order', detail: 'Ready to finish' };

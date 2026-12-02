@@ -17,11 +17,15 @@ export function layout(title: string, body: string, cta?: { label: string; href:
 </div></body></html>`;
 }
 
-export const verifyEmailHtml = (token: string, name?: string) =>
+/**
+ * `origin`: the address the customer signed up on (their browser's cookies live there); `next`: where they were heading
+ * (e.g. the Launchpad plan they picked), so the link continues their order on any device.
+ */
+export const verifyEmailHtml = (token: string, name?: string, opts: { origin?: string; next?: string } = {}) =>
   layout(
     'Confirm your email',
-    `<p>Hi${name ? ` ${esc(name)}` : ''}, welcome to RemoteGeeks. Confirm your email address to finish setting up your account.</p>`,
-    { label: 'Confirm email', href: `${base()}/panel/verify?token=${encodeURIComponent(token)}` },
+    `<p>Hi${name ? ` ${esc(name)}` : ''}, welcome to RemoteGeeks. Confirm your email address to finish setting up your account${opts.next ? ' and carry on where you left off' : ''}.</p>`,
+    { label: opts.next ? 'Confirm email and continue' : 'Confirm email', href: `${opts.origin || base()}/panel/verify?token=${encodeURIComponent(token)}${opts.next ? `&next=${encodeURIComponent(opts.next)}` : ''}` },
   );
 
 export const resetPasswordHtml = (token: string) =>

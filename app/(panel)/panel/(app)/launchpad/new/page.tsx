@@ -2,12 +2,14 @@ import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { PageHead } from '@/components/panel/ui';
 import { requirePanel } from '@/lib/panel/session';
+import { requirePlan } from '@/lib/launchpad/gate';
 import s from '@/components/launchpad/portal.module.css';
 
 export const metadata = { title: 'New deployment · Launchpad' };
 
 export default async function NewDeployment() {
-  await requirePanel();
+  const { organisation } = await requirePanel();
+  await requirePlan(organisation.id);
   return (
     <>
       <PageHead title="New deployment" lead="Choose how you want to deploy. You can use all three later." />

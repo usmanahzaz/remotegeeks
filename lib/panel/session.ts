@@ -2,10 +2,12 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getPayload } from 'payload';
+import crypto from 'crypto';
+import { getFieldsToSign, getPayload, jwtSign, type Payload } from 'payload';
 import config from '@payload-config';
 import type { Customer, Organisation, Membership } from '@/cms/payload-types';
 import { ipFrom } from '@/lib/rate-limit';
+import { SIGNUP_PROOF_COOKIE, SIGNUP_PROOF_TTL_MS, makeSignupProof, readSignupProof } from './signup-proof';
 
 export const getPayloadClient = () => getPayload({ config });
 
@@ -25,6 +27,39 @@ export async function setSessionCookie(token: string) {
 
 export async function clearSessionCookie() {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+/** Marks this browser as the one that just created `customerId`'s account (see lib/panel/signup-proof.ts). */
+export async function setSignupProof(customerId: number) {
+  (await cookies()).set(SIGNUP_PROOF_COOKIE, makeSignupProof(process.env.PAYLOAD_SECRET ?? '', customerId), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: SIGNUP_PROOF_TTL_MS / 1000 });
+}
+export async function signupProofCustomer() {
+  return readSignupProof(process.env.PAYLOAD_SECRET ?? '', (await cookies()).get(SIGNUP_PROOF_COOKIE)?.value);
+}
+export async function clearSignupProof() {
+  (await cookies()).delete(SIGNUP_PROOF_COOKIE);
+}
+
+/**
+ * Signs a customer in without their password: only for the email-confirmation link opened in the browser that created
+ * the account. Does what Payload's own login does after checking the password: a session on the customer, a signed token.
+ */
+export async function startCustomerSession(payload: Payload, customerId: number) {
+  const collectionConfig = payload.collections.customers.config;
+  type Raw = { id: number; email: string; _verified?: boolean; lockUntil?: string | null; sessions?: { id: string; createdAt?: string | Date; expiresAt: string | Date }[] };
+  const user = (await payload.db.findOne({ collection: 'customers', where: { id: { equals: customerId } } })) as Raw | null;
+  if (!user || !user._verified || (user.lockUntil && new Date(user.lockUntil) > new Date())) return false;
+  let sid: string | undefined;
+  if (collectionConfig.auth.useSessions) {
+    sid = crypto.randomUUID();
+    const now = new Date();
+    const sessions = [...(user.sessions ?? []).filter((x) => new Date(x.expiresAt) > now), { id: sid, createdAt: now, expiresAt: new Date(now.getTime() + collectionConfig.auth.tokenExpiration * 1000) }];
+    await payload.db.updateOne({ id: user.id, collection: 'customers', data: { sessions }, returning: false });
+  }
+  const fieldsToSign = getFieldsToSign({ collectionConfig, email: user.email, sid, user: { ...user, collection: 'customers' } as never });
+  const { token } = await jwtSign({ fieldsToSign, secret: payload.secret, tokenExpiration: collectionConfig.auth.tokenExpiration });
+  await setSessionCookie(token);
+  return true;
 }
 
 /**
@@ -47,7 +82,7 @@ export async function clearResume() {
   (await cookies()).delete(RESUME_COOKIE);
 }
 /** Pages a signed-out visitor reaches by clicking "Buy" — send them to sign-up rather than sign-in. */
-export const isBuyingPath = (path: string) => /^\/panel\/(email\/new|checkout)(\/|\?|$)|^\/panel\/domains\?(.*&)?q=/.test(path);
+export const isBuyingPath = (path: string) => /^\/panel\/(email\/new|checkout|launchpad\/plans)(\/|\?|$)|^\/panel\/domains\?(.*&)?q=/.test(path);
 
 /** The signed-in customer, or null (staff sessions don't count as customers). */
 export const getCustomer = cache(async (): Promise<Customer | null> => {

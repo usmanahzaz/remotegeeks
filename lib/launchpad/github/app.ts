@@ -177,17 +177,7 @@ export const installUrl = (slug: string, state: string) => `https://github.com/a
 /** GitHub sign-in for the app: tells us who the customer is on GitHub, so installs they already made can be linked. */
 export const authorizeUrl = (clientId: string, state: string) => `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId)}&state=${encodeURIComponent(state)}`;
 
-/**
- * Is `origin` one of our own addresses (the site, www., portal., or the staging/local address)? GitHub always returns to
- * the one callback address in the app settings; the customer's sign-in lives on the address they started from.
- */
-export function isOwnOrigin(origin: string, siteUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000') {
-  let o: URL; let site: URL;
-  try { o = new URL(origin); site = new URL(siteUrl); } catch { return false; }
-  if (o.origin !== origin || (o.protocol !== 'https:' && o.hostname !== 'localhost')) return false;
-  const base = site.hostname.replace(/^www\./, '');
-  return o.hostname === base || o.hostname.endsWith(`.${base}`) || (o.hostname === 'localhost' && site.hostname === 'localhost');
-}
+export { isOwnOrigin } from '../../panel/next';
 
 /** Key for signing install `state` (derived from PAYLOAD_SECRET, never sent anywhere). */
 export function stateSecret() {

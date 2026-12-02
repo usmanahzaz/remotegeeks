@@ -1,6 +1,7 @@
 import { PageHead } from '@/components/panel/ui';
 import { GithubWizard } from '@/components/launchpad/GithubWizard';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { requirePlan } from '@/lib/launchpad/gate';
 import { githubConfigured } from '@/lib/launchpad/github';
 import { appDomain } from '@/lib/launchpad/service';
 import p from '@/components/panel/panel.module.css';
@@ -17,6 +18,7 @@ const NOTICES: Record<string, string> = {
 
 export default async function GithubDeployPage({ searchParams }: { searchParams: Promise<{ installation?: string; github?: string }> }) {
   const { customer, organisation, role } = await requirePanel();
+  await requirePlan(organisation.id);
   const sp = await searchParams;
   const real = githubConfigured();
   const payload = await getPayloadClient();
