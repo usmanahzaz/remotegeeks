@@ -77,6 +77,7 @@ export interface Config {
     orders: Order;
     'order-items': OrderItem;
     plans: Plan;
+    coupons: Coupon;
     invoices: Invoice;
     'stripe-events': StripeEvent;
     tickets: Ticket;
@@ -134,6 +135,7 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     'order-items': OrderItemsSelect<false> | OrderItemsSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
+    coupons: CouponsSelect<false> | CouponsSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     'stripe-events': StripeEventsSelect<false> | StripeEventsSelect<true>;
     tickets: TicketsSelect<false> | TicketsSelect<true>;
@@ -989,6 +991,56 @@ export interface TicketFile {
   focalY?: number | null;
 }
 /**
+ * Discount codes. Customers enter them on the payment page under “Add promotion code”.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coupons".
+ */
+export interface Coupon {
+  id: number;
+  /**
+   * What customers type at checkout. Not case-sensitive.
+   */
+  code: string;
+  /**
+   * Untick to stop new customers using it. Anyone already discounted keeps their discount.
+   */
+  active?: boolean | null;
+  discountType: 'percent' | 'amount';
+  percentOff?: number | null;
+  amountOff?: number | null;
+  duration: 'once' | 'repeating' | 'forever';
+  durationMonths?: number | null;
+  /**
+   * Leave empty to allow it on every plan.
+   */
+  plans?: (number | Plan)[] | null;
+  /**
+   * Leave empty for no limit
+   */
+  maxRedemptions?: number | null;
+  /**
+   * Leave empty to never expire
+   */
+  expiresAt?: string | null;
+  /**
+   * Only customers who have never paid us before
+   */
+  firstTimeOnly?: boolean | null;
+  /**
+   * Internal: who it’s for, why it exists
+   */
+  note?: string | null;
+  timesRedeemed?: number | null;
+  stripeCouponId?: string | null;
+  stripePromotionCodeId?: string | null;
+  stripeTerms?: string | null;
+  stripeSyncedAt?: string | null;
+  stripeSyncError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invoices".
  */
@@ -1652,6 +1704,10 @@ export interface PayloadLockedDocument {
         value: number | Plan;
       } | null)
     | ({
+        relationTo: 'coupons';
+        value: number | Coupon;
+      } | null)
+    | ({
         relationTo: 'invoices';
         value: number | Invoice;
       } | null)
@@ -2085,6 +2141,32 @@ export interface PlansSelect<T extends boolean = true> {
   stripeProductId?: T;
   stripeMonthlyPriceId?: T;
   stripeYearlyPriceId?: T;
+  stripeSyncedAt?: T;
+  stripeSyncError?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coupons_select".
+ */
+export interface CouponsSelect<T extends boolean = true> {
+  code?: T;
+  active?: T;
+  discountType?: T;
+  percentOff?: T;
+  amountOff?: T;
+  duration?: T;
+  durationMonths?: T;
+  plans?: T;
+  maxRedemptions?: T;
+  expiresAt?: T;
+  firstTimeOnly?: T;
+  note?: T;
+  timesRedeemed?: T;
+  stripeCouponId?: T;
+  stripePromotionCodeId?: T;
+  stripeTerms?: T;
   stripeSyncedAt?: T;
   stripeSyncError?: T;
   updatedAt?: T;

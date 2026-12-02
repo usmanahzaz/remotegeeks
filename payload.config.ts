@@ -13,6 +13,7 @@ import { ContactSubmissions } from './cms/collections/ContactSubmissions';
 import { EarlyAccess } from './cms/collections/EarlyAccess';
 import { AuditLog } from './cms/collections/AuditLog';
 import { Plans } from './cms/collections/Plans';
+import { Coupons } from './cms/collections/Coupons';
 import { Services } from './cms/collections/Services';
 import { Invoices } from './cms/collections/Invoices';
 import { StripeEvents } from './cms/collections/StripeEvents';
@@ -76,7 +77,7 @@ export default buildConfig({
     importMap: { baseDir: dirname },
     components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'], afterNavLinks: ['@/components/admin/PlanLinks#PlanLinks'] },
   },
-  collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, ...launchpadCollections, Media, Users, AuditLog],
+  collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, ...launchpadCollections, Media, Users, AuditLog],
   globals: [PricingSettings, SupplierSettings, LaunchpadSettings, ...pageGlobals],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },
