@@ -3,6 +3,7 @@
 #   - formats the attached disk (Google device name "lp-data") as XFS, mounts it at /lpdata with project quotas
 #   - points Docker at it (classic overlay2 storage; containers must be recreated afterwards, see below)
 #   - caps every container's writable layer at 1 GB and every container's logs at 3 x 10 MB
+#   - limits unwritten file data (32 MB background / 128 MB per writer) so big writes can't exhaust an app's memory
 # Safe to re-run: steps already done are skipped.
 set -euo pipefail
 DEV=/dev/disk/by-id/google-lp-data
@@ -39,6 +40,15 @@ PY
 if [ "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" != "$MNT/docker" ]; then
   systemctl restart docker
 fi
+
+# Write data out early and slow down heavy writers, instead of letting unwritten data pile up in an app's memory
+# (with a small memory limit, a fast large write could otherwise get the app killed).
+cat > /etc/sysctl.d/90-launchpad-writeback.conf <<'SYSCTL'
+vm.dirty_background_bytes = 33554432
+vm.dirty_bytes = 134217728
+SYSCTL
+sysctl -q --system
+
 docker info --format 'Docker root: {{.DockerRootDir}}  driver: {{.Driver}}'
 echo "Check the 1 GB cap (should fail with 'No space left on device'):"
 docker run --rm alpine sh -c 'dd if=/dev/zero of=/big bs=1M count=1100 2>&1 | tail -1' || true
