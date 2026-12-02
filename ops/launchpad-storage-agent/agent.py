@@ -8,13 +8,14 @@ Enforces each account's disk limit with XFS project quotas on the Docker data di
   - each project has a hard limit = the account's plan (Starter 5 GB, Pro 50 GB, ...);
   - usage per account is reported back to Launchpad every minute.
 
-It only makes outgoing HTTPS calls (no open ports). Settings come from /etc/launchpad-storage-agent.env:
+It only makes outgoing HTTPS calls (no open ports) and proves which server it is with a Google-signed identity
+token from the Compute Engine metadata server (no stored secret). Settings in /etc/launchpad-storage-agent.env:
   LP_TARGETS   space-separated "name=url" pairs, e.g. "live=https://portal.remotegeeks.com staging=https://..."
-  LP_SECRET_<NAME>  the LAUNCHPAD_STORAGE_AGENT_SECRET of that environment (e.g. LP_SECRET_LIVE)
+  LP_SECRET_<NAME>  optional: a shared secret instead (only for servers outside Google Cloud)
   LP_MOUNT     XFS mount with prjquota (default /lpdata)
 If Launchpad can't be reached, nothing is loosened: existing limits stay as they are.
 """
-import json, os, re, subprocess, sys, threading, time, urllib.request
+import json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 MOUNT = os.environ.get('LP_MOUNT', '/lpdata')
 API = '/api/launchpad/agent/storage'
@@ -45,9 +46,26 @@ def xfs(command):
     return r.stdout
 
 
+METADATA = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity'
+_tokens = {}   # audience -> (token, fetched at)
+
+
+def identity_token(audience):
+    """Google-signed token saying which server this is, for one Launchpad site (valid 1 h; refreshed after 50 min)."""
+    tok, at = _tokens.get(audience, (None, 0))
+    if tok and time.time() - at < 50 * 60:
+        return tok
+    url = f'{METADATA}?audience={urllib.parse.quote(audience, safe="")}&format=full'
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'Metadata-Flavor': 'Google'}), timeout=10) as r:
+        tok = r.read().decode().strip()
+    _tokens[audience] = (tok, time.time())
+    return tok
+
+
 def http(target, method, body=None):
+    auth = target['secret'] or identity_token(target['url'])
     req = urllib.request.Request(target['url'] + API, method=method, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={'Authorization': f"Bearer {target['secret']}", 'Content-Type': 'application/json', 'User-Agent': 'launchpad-storage-agent'})
+                                 headers={'Authorization': f"Bearer {auth}", 'Content-Type': 'application/json', 'User-Agent': 'launchpad-storage-agent'})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.loads(r.read() or b'{}')
 
@@ -190,8 +208,8 @@ def main():
     for pair in os.environ.get('LP_TARGETS', '').split():
         name, _, url = pair.partition('=')
         secret = os.environ.get(f'LP_SECRET_{name.upper()}', '')
-        if not url.startswith('https://') or len(secret) < 32:
-            sys.exit(f'target {name}: needs an https URL and LP_SECRET_{name.upper()} (32+ characters)')
+        if not url.startswith('https://') or (secret and len(secret) < 32):
+            sys.exit(f'target {name}: needs an https URL (and LP_SECRET_{name.upper()}, if set, of 32+ characters)')
         targets[name] = {'url': url.rstrip('/'), 'secret': secret, 'accounts': {}, 'ok': False}
     if not targets:
         sys.exit('LP_TARGETS is empty')

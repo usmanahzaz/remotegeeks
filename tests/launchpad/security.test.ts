@@ -17,16 +17,39 @@ test('assistant proposals that change commands or set model-written values need 
   assert.equal(toProposal('set_port', { port: 3000, reason: 'x' })?.destructive, false);
 });
 
-test('storage agent: only the exact 32+ character secret is accepted', async () => {
-  const { agentAuthorised } = await import('../../lib/launchpad/storage');
+test('storage agent: Google-signed server identity, right site, project and server only', async () => {
+  const crypto = await import('node:crypto');
+  const { verifyServerIdentity, agentAuthorised } = await import('../../lib/launchpad/storage');
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...(publicKey.export({ format: 'jwk' }) as { n: string; e: string; kty: string }), kid: 'k1' };
+  const keys = async () => [jwk];
+  const now = 1_800_000_000_000;
+  const sign = (claims: object, kid = 'k1') => {
+    const h = Buffer.from(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' })).toString('base64url');
+    const b = Buffer.from(JSON.stringify(claims)).toString('base64url');
+    return `${h}.${b}.${crypto.createSign('RSA-SHA256').update(`${h}.${b}`).sign(privateKey).toString('base64url')}`;
+  };
+  const good = { iss: 'https://accounts.google.com', aud: 'https://portal.remotegeeks.com', iat: now / 1000 - 10, exp: now / 1000 + 3000, google: { compute_engine: { project_id: 'remotegeeks-launchpad', instance_name: 'lp-app-1', zone: 'us-central1-a' } } };
+  const v = (t: string, aud = 'https://portal.remotegeeks.com') => verifyServerIdentity(t, aud, { now, keys });
+  assert.equal(await v(sign(good)), 'lp-app-1');
+  assert.equal(await v(sign(good), 'https://remotegeeks-staging.up.railway.app'), null, 'token for another site');
+  assert.equal(await v(sign({ ...good, google: { compute_engine: { ...good.google.compute_engine, project_id: 'someone-else' } } })), null, 'another project');
+  assert.equal(await v(sign({ ...good, google: { compute_engine: { ...good.google.compute_engine, instance_name: 'lp-control' } } })), null, 'not an app server');
+  assert.equal(await v(sign({ ...good, exp: now / 1000 - 600 })), null, 'expired');
+  assert.equal(await v(sign({ ...good, iss: 'https://evil.example' })), null, 'not issued by Google');
+  assert.equal(await v(sign(good, 'other-kid')), null, 'unknown signing key');
+  const t = sign(good); assert.equal(await v(`${t.slice(0, -4)}AAAA`), null, 'tampered signature');
+  const forged = sign(good).split('.'); forged[1] = Buffer.from(JSON.stringify({ ...good, google: { compute_engine: { ...good.google.compute_engine, instance_name: 'lp-app-9' } } })).toString('base64url');
+  assert.equal(await v(forged.join('.')), null, 'edited claims');
+  // Optional shared secret for servers outside Google Cloud
   const before = process.env.LAUNCHPAD_STORAGE_AGENT_SECRET;
-  process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = 'k'.repeat(40);
   try {
-    assert.equal(agentAuthorised(`Bearer ${'k'.repeat(40)}`), true);
-    assert.equal(agentAuthorised(`Bearer ${'k'.repeat(39)}x`), false);
-    assert.equal(agentAuthorised(null), false);
+    process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = 'k'.repeat(40);
+    assert.equal(await agentAuthorised(`Bearer ${'k'.repeat(40)}`, 'x'), true);
+    assert.equal(await agentAuthorised(`Bearer ${'k'.repeat(39)}x`, 'x'), false);
+    assert.equal(await agentAuthorised(null, 'x'), false);
     process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = 'short';
-    assert.equal(agentAuthorised('Bearer short'), false, 'weak secrets are refused');
+    assert.equal(await agentAuthorised('Bearer short', 'x'), false, 'weak secrets are refused');
   } finally {
     process.env.LAUNCHPAD_STORAGE_AGENT_SECRET = before;
   }

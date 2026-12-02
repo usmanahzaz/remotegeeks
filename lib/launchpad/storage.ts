@@ -14,12 +14,71 @@ import { getEntitlements } from './entitlements';
 
 const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
 
-/** Bearer token check for the agent (LAUNCHPAD_STORAGE_AGENT_SECRET, 32+ characters). */
-export function agentAuthorised(header: string | null): boolean {
-  const expected = process.env.LAUNCHPAD_STORAGE_AGENT_SECRET ?? '';
+/* ---------------- Agent authentication ----------------
+ * The agent proves which server it runs on with a Google-signed identity token from the Compute Engine metadata
+ * server (no shared secret to create, copy or leak). We check Google's signature, that the token was issued for
+ * this site, and that it comes from an allowed server in our Google Cloud project. A shared secret
+ * (LAUNCHPAD_STORAGE_AGENT_SECRET) is still accepted for app servers outside Google Cloud.
+ */
+
+type Jwk = { kid: string; n: string; e: string; kty: string; alg?: string };
+type GceClaims = { iss?: string; aud?: string; exp?: number; iat?: number; google?: { compute_engine?: { project_id?: string; instance_name?: string; zone?: string } } };
+
+let jwks: { at: number; keys: Jwk[] } | null = null;
+async function googleKeys(): Promise<Jwk[]> {
+  if (jwks && Date.now() - jwks.at < 60 * 60_000) return jwks.keys;
+  const r = await fetch('https://www.googleapis.com/oauth2/v3/certs', { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+  if (!r.ok) throw new Error(`Google certs ${r.status}`);
+  jwks = { at: Date.now(), keys: ((await r.json()) as { keys: Jwk[] }).keys };
+  return jwks.keys;
+}
+
+export const agentProject = () => process.env.LAUNCHPAD_AGENT_GCP_PROJECT || 'remotegeeks-launchpad';
+export const agentInstances = () => (process.env.LAUNCHPAD_AGENT_INSTANCES || 'lp-app-1').split(',').map((x) => x.trim()).filter(Boolean);
+
+/** Verifies a Compute Engine identity token (format=full). Returns the server name, or null. */
+export async function verifyServerIdentity(token: string, audience: string, opts: { now?: number; keys?: () => Promise<Jwk[]> } = {}): Promise<string | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  let header: { alg?: string; kid?: string }, claims: GceClaims;
+  try {
+    header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+    claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+  } catch { return null; }
+  if (header.alg !== 'RS256' || !header.kid) return null;
+  const jwk = (await (opts.keys ?? googleKeys)()).find((k) => k.kid === header.kid);
+  if (!jwk) return null;
+  const key = crypto.createPublicKey({ key: { kty: 'RSA', n: jwk.n, e: jwk.e }, format: 'jwk' });
+  if (!crypto.createVerify('RSA-SHA256').update(`${parts[0]}.${parts[1]}`).verify(key, Buffer.from(parts[2], 'base64url'))) return null;
+  const now = Math.floor((opts.now ?? Date.now()) / 1000);
+  if (!['https://accounts.google.com', 'accounts.google.com'].includes(claims.iss ?? '')) return null;
+  if (claims.aud !== audience) return null;
+  if (!claims.exp || claims.exp < now - 30 || (claims.iat ?? 0) > now + 300) return null;
+  const ce = claims.google?.compute_engine;
+  if (!ce || ce.project_id !== agentProject() || !ce.instance_name || !agentInstances().includes(ce.instance_name)) return null;
+  return ce.instance_name;
+}
+
+/** The agent's Authorization header: a Google identity token for this site, or the optional shared secret. */
+export async function agentAuthorised(header: string | null, audience: string): Promise<boolean> {
   const got = (header ?? '').replace(/^Bearer\s+/i, '');
-  if (expected.length < 32 || got.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));
+  if (!got) return false;
+  const expected = process.env.LAUNCHPAD_STORAGE_AGENT_SECRET ?? '';
+  if (expected.length >= 32 && got.length === expected.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected))) return true;
+  if (got.split('.').length !== 3) return false;
+  try {
+    return !!(await verifyServerIdentity(got, audience));
+  } catch (err) {
+    console.error('[launchpad] agent identity check failed:', err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/** Origin of this request as the agent addressed it (the token's audience must match it). */
+export function requestOrigin(req: Request): string {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? new URL(req.url).host;
+  const proto = req.headers.get('x-forwarded-proto') ?? new URL(req.url).protocol.replace(':', '');
+  return `${proto}://${host}`;
 }
 
 export type StorageAccount = { org: number; quotaGb: number; resources: string[] };

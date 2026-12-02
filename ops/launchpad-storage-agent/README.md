@@ -20,12 +20,12 @@ account claims go into a 100 MB quarantine project. Usage is reported to Launchp
 
 1. Attach a balanced persistent disk with device name `lp-data` (Compute Engine).
 2. `bash setup-disk.sh` (formats it as XFS, moves Docker onto it, sets the 1 GB and log caps).
-3. Create `/etc/launchpad-storage-agent.env` (the secrets are the `LAUNCHPAD_STORAGE_AGENT_SECRET` values in Railway):
+3. Create `/etc/launchpad-storage-agent.env` (no secrets: the agent proves which server it is with a Google-signed
+   identity token; Launchpad accepts servers listed in `LAUNCHPAD_AGENT_INSTANCES`, default `lp-app-1`, in project
+   `LAUNCHPAD_AGENT_GCP_PROJECT`, default `remotegeeks-launchpad`):
 
    ```
    LP_TARGETS=live=https://portal.remotegeeks.com staging=https://remotegeeks-staging.up.railway.app
-   LP_SECRET_LIVE=...
-   LP_SECRET_STAGING=...
    ```
 4. `bash install-agent.sh`, then check: `journalctl -u launchpad-storage-agent -f` and `xfs_quota -x -c 'report -p -h' /lpdata`.
 
