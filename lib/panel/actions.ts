@@ -3,6 +3,7 @@
 import crypto from 'crypto';
 import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { redirect } from 'next/navigation';
+import { isSafeNext } from './next';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
 import { verifyEmailHtml } from '@/cms/emails';
@@ -23,7 +24,7 @@ export type FormState = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 10;
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
-const safeNext = (v: string) => (v.startsWith('/panel') && !v.startsWith('//') ? v : '/panel');
+const safeNext = (v: string) => (isSafeNext(v) ? v : '/panel');
 
 function passwordProblem(pw: string) {
   if (pw.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;

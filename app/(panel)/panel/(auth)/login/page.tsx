@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { isSafeNext } from '@/lib/panel/next';
 import { LoginForm } from '@/components/panel/forms';
 import { getCustomer, getResume } from '@/lib/panel/session';
 import s from '@/components/panel/panel.module.css';
@@ -11,7 +12,7 @@ type Props = { searchParams: Promise<Record<string, string | undefined>> };
 export default async function LoginPage({ searchParams }: Props) {
   const sp = await searchParams;
   const resume = await getResume();
-  const next = sp.next?.startsWith('/panel') && !sp.next.startsWith('//') ? sp.next : resume.next;
+  const next = isSafeNext(sp.next) ? sp.next : resume.next;
   if (await getCustomer()) redirect(next ?? '/panel');
   const notice =
     sp['signed-out'] ? { tone: 'info' as const, text: 'You’ve been signed out.' }

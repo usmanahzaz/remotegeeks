@@ -151,17 +151,42 @@ export async function exchangeOAuthCode(cfg: GithubAppConfig, code: string, fetc
   return data?.access_token ?? null;
 }
 
-/** True when the GitHub user behind `userToken` can access installation `installationId` of this app. */
-export async function userCanAccessInstallation(userToken: string, installationId: string, fetchFn: Fetch = fetch): Promise<boolean> {
+/** Installations of this app that the GitHub user behind `userToken` can access (null if GitHub couldn't be asked). */
+export async function userInstallationIds(userToken: string, fetchFn: Fetch = fetch): Promise<string[] | null> {
+  const ids: string[] = [];
   for (let page = 1; page <= 5; page++) {
     const res = await fetchFn(`${API}/user/installations?per_page=100&page=${page}`, { headers: { Authorization: `token ${userToken}`, Accept: 'application/vnd.github+json', 'User-Agent': UA }, signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     const data = (await res.json()) as { installations?: { id: number }[] };
     const list = data.installations ?? [];
-    if (list.some((i) => String(i.id) === String(installationId))) return true;
-    if (list.length < 100) return false;
+    ids.push(...list.map((i) => String(i.id)));
+    if (list.length < 100) break;
   }
-  return false;
+  return ids;
+}
+
+/** True when the GitHub user behind `userToken` can access installation `installationId` of this app. */
+export async function userCanAccessInstallation(userToken: string, installationId: string, fetchFn: Fetch = fetch): Promise<boolean> {
+  const ids = await userInstallationIds(userToken, fetchFn);
+  return !!ids?.includes(String(installationId));
+}
+
+/** GitHub's page for installing the app on an account (or changing which repositories it can see). */
+export const installUrl = (slug: string, state: string) => `https://github.com/apps/${encodeURIComponent(slug)}/installations/new?state=${encodeURIComponent(state)}`;
+
+/** GitHub sign-in for the app: tells us who the customer is on GitHub, so installs they already made can be linked. */
+export const authorizeUrl = (clientId: string, state: string) => `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId)}&state=${encodeURIComponent(state)}`;
+
+/**
+ * Is `origin` one of our own addresses (the site, www., portal., or the staging/local address)? GitHub always returns to
+ * the one callback address in the app settings; the customer's sign-in lives on the address they started from.
+ */
+export function isOwnOrigin(origin: string, siteUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000') {
+  let o: URL; let site: URL;
+  try { o = new URL(origin); site = new URL(siteUrl); } catch { return false; }
+  if (o.origin !== origin || (o.protocol !== 'https:' && o.hostname !== 'localhost')) return false;
+  const base = site.hostname.replace(/^www\./, '');
+  return o.hostname === base || o.hostname.endsWith(`.${base}`) || (o.hostname === 'localhost' && site.hostname === 'localhost');
 }
 
 /** Key for signing install `state` (derived from PAYLOAD_SECRET, never sent anywhere). */
@@ -171,20 +196,24 @@ export function stateSecret() {
   return crypto.createHash('sha256').update(`launchpad-github-state:${base}`).digest('hex');
 }
 
-/** Signed `state` for the install redirect: ties the GitHub round trip to one organisation and customer. */
-export function signState(secret: string, organisationId: number, customerId: number, now = Date.now()) {
-  const body = `${organisationId}.${customerId}.${now + 30 * 60_000}`;
+/**
+ * Signed `state` for the GitHub round trip: ties it to one organisation and customer, and remembers the address the
+ * customer started from (their sign-in cookie belongs to that address).
+ */
+export function signState(secret: string, organisationId: number, customerId: number, now = Date.now(), origin?: string) {
+  const body = `${organisationId}.${customerId}.${now + 30 * 60_000}${origin ? `.${Buffer.from(origin).toString('base64url')}` : ''}`;
   return `${body}.${crypto.createHmac('sha256', secret).update(`lp-gh:${body}`).digest('base64url')}`;
 }
 
-export function verifyState(secret: string, state: string, now = Date.now()): { organisationId: number; customerId: number } | null {
+export function verifyState(secret: string, state: string, now = Date.now()): { organisationId: number; customerId: number; origin?: string } | null {
   const parts = state.split('.');
-  if (parts.length !== 4) return null;
-  const [org, cust, exp, sig] = parts;
-  const expected = crypto.createHmac('sha256', secret).update(`lp-gh:${org}.${cust}.${exp}`).digest('base64url');
+  if (parts.length !== 4 && parts.length !== 5) return null;
+  const sig = parts.pop()!;
+  const [org, cust, exp, host] = parts;
+  const expected = crypto.createHmac('sha256', secret).update(`lp-gh:${parts.join('.')}`).digest('base64url');
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   if (!(Number(exp) > now)) return null;
-  return { organisationId: Number(org), customerId: Number(cust) };
+  return { organisationId: Number(org), customerId: Number(cust), ...(host ? { origin: Buffer.from(host, 'base64url').toString() } : {}) };
 }
 
 /** Checks GitHub's X-Hub-Signature-256 header against the raw body. */

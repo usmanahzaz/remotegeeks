@@ -7,7 +7,8 @@ import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { detectFramework, type Detection } from './detect';
 import { getGithub, githubConfigured, repoFiles, type Commit, type Repo } from './github';
-import { githubAppConfig, signState, stateSecret } from './github/app';
+import { authorizeUrl, githubAppConfig, installUrl, isOwnOrigin, signState, stateSecret } from './github/app';
+import { currentOrigin } from '@/lib/panel/url';
 import { ProviderError } from './provider';
 import { cancelDeployment, createApp, deleteApp, setAppRunning, startDeployment, type Actor } from './service';
 import { getEntitlements } from './entitlements';
@@ -52,17 +53,20 @@ async function ownInstallation(id: number, organisationId: number) {
 /* ---------------- GitHub ---------------- */
 
 /**
- * With a GitHub App: returns the GitHub install page (the customer picks an account and repositories, then
- * GitHub sends them back to /api/launchpad/github/callback). Without one: connects the demo repositories.
+ * With a GitHub App: returns where to send the customer on GitHub. First connection: GitHub sign-in, so an install the
+ * customer already made on GitHub is linked straight away (otherwise the callback continues to the install page).
+ * `add` (another account or more repositories): GitHub's install page. Either way GitHub returns to
+ * /api/launchpad/github/callback. Without a GitHub App: connects the demo repositories.
  */
-export async function connectGithub(): Promise<Result<{ installationId?: number; redirect?: string }>> {
+export async function connectGithub(intent: 'connect' | 'add' = 'connect'): Promise<Result<{ installationId?: number; redirect?: string }>> {
   try {
     const { organisation, actor } = await ctx();
     const cfg = githubAppConfig();
     if (cfg) {
       if (!cfg.slug || !cfg.clientId || !cfg.clientSecret) throw new ProviderError('GitHub sign-in isn’t fully set up yet. Please contact support.', 'GITHUB_APP_SLUG / CLIENT_ID / CLIENT_SECRET missing');
-      const state = signState(stateSecret(), organisation.id, actor.customerId!);
-      return { ok: true, redirect: `https://github.com/apps/${encodeURIComponent(cfg.slug)}/installations/new?state=${encodeURIComponent(state)}` };
+      const origin = await currentOrigin();
+      const state = signState(stateSecret(), organisation.id, actor.customerId!, Date.now(), isOwnOrigin(origin) ? origin : undefined);
+      return { ok: true, redirect: intent === 'add' ? installUrl(cfg.slug, state) : authorizeUrl(cfg.clientId, state) };
     }
     const payload = await getPayloadClient();
     const existing = await payload.find({ collection: 'launchpad-github-installations', where: { and: [{ organisation: { equals: organisation.id } }, { mock: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true });

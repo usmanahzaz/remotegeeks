@@ -50,11 +50,11 @@ export function GithubWizard({ installations, projects, demo, appDomain, initial
 
   const filtered = useMemo(() => (repos ?? []).filter((r) => r.fullName.toLowerCase().includes(query.toLowerCase().trim())), [repos, query]);
 
-  const connect = () => start(async () => {
+  const connect = (intent: 'connect' | 'add' = 'connect') => start(async () => {
     setError(null);
-    const r = await connectGithub();
+    const r = await connectGithub(intent);
     if (!r.ok) return setError(r.error);
-    // Real GitHub: install the app on an account, then GitHub sends the customer back here
+    // Real GitHub: sign in / install on GitHub, then GitHub sends the customer back here
     if (r.redirect) { window.location.href = r.redirect; return; }
     if (r.installationId) setInstall({ id: r.installationId, login: 'kitefield', mock: true });
     router.refresh();
@@ -150,7 +150,7 @@ export function GithubWizard({ installations, projects, demo, appDomain, initial
                   ? 'Launchpad is in preview, so this connects a set of demo repositories (Next.js, Express, Flask, Laravel, a static site and a Dockerfile app). Real GitHub sign-in opens with the GitHub App setup.'
                   : 'You’ll choose which repositories Launchpad can read. We only ask for read access to code and the ability to receive push notifications.'}
               </p>
-              <div><button type="button" className="btn btn--dark" onClick={connect} disabled={pending}>{pending ? <span className={p.spinner} /> : <Icon name="branch" size={16} />} {demo ? 'Connect demo repositories' : 'Connect GitHub'}</button></div>
+              <div><button type="button" className="btn btn--dark" onClick={() => connect()} disabled={pending}>{pending ? <span className={p.spinner} /> : <Icon name="branch" size={16} />} {demo ? 'Connect demo repositories' : 'Connect GitHub'}</button></div>
             </>
           )}
 
@@ -166,7 +166,7 @@ export function GithubWizard({ installations, projects, demo, appDomain, initial
                     </select>
                   ) : <strong>{install.login}</strong>}
                   {install.mock ? ' (demo)' : ''}
-                  {!demo && !repo && <button type="button" className="link-inline" onClick={connect} disabled={pending}>Add account or repositories</button>}
+                  {!demo && !repo && <button type="button" className="link-inline" onClick={() => connect('add')} disabled={pending}>Add account or repositories</button>}
                 </span>
               </div>
               {!repo ? (
