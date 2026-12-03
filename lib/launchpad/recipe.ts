@@ -104,7 +104,7 @@ export function dockerfileFor(input: RecipeInput, bundleUrl: string): { dockerfi
 
 /** Can uploaded files of this kind be deployed? A plain-language reason when not. */
 export function uploadSupport(d: { framework: string; frameworkLabel: string; buildPack: string; runtimeVersion: string | null; startCommand: string | null }): string | null {
-  if (d.framework === 'docker') return 'Projects with their own Dockerfile can’t be uploaded yet. Deploy this one from GitHub instead.';
+  if (d.framework === 'docker') return 'This project only has a Dockerfile, and uploads can’t be built from one yet. Uploads work for static sites (index.html), Node apps (package.json) and Python apps (requirements.txt); for a Dockerfile-only project, deploy from GitHub.';
   if (d.buildPack === 'static' || /^node/i.test(d.runtimeVersion ?? '')) return null;
   if (/^python/i.test(d.runtimeVersion ?? '')) return d.startCommand ? null : 'We couldn’t tell how to start this Python app. Add a file called Procfile with one line, for example: web: python app.py';
   if (d.framework === 'unknown') return 'We couldn’t recognise this project. Uploads work for static sites (an index.html at the top), Node apps (package.json) and Python apps (requirements.txt). Check the files are at the top level of the zip.';

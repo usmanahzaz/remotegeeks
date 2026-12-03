@@ -156,7 +156,7 @@ async function zipFrom(fd: FormData) {
 }
 
 /** "+ New → Upload files": a zip of the project becomes an app, built with the settings we detect. */
-export async function uploadDeploy(fd: FormData): Promise<Result<{ ref: string; missingEnv: string[]; secrets: string[] }>> {
+export async function uploadDeploy(fd: FormData): Promise<Result<{ ref: string; missingEnv: string[]; secrets: string[]; builtAs: string | null }>> {
   try {
     const { organisation, actor, customer } = await ctx();
     if (!customer._verified) return { ok: false, error: 'Please confirm your email address before your first deployment (check your inbox for the link).' };
@@ -165,12 +165,12 @@ export async function uploadDeploy(fd: FormData): Promise<Result<{ ref: string; 
     const { createUploadApp } = await import('./uploads');
     const r = await createUploadApp({ organisationId: organisation.id, name: String(fd.get('name') ?? '').trim() || name, files, via: 'upload' }, actor);
     revalidatePath('/panel/launchpad');
-    return { ok: true, ref: r.ref, missingEnv: r.missingEnv, secrets: r.left.secrets };
+    return { ok: true, ref: r.ref, missingEnv: r.missingEnv, secrets: r.left.secrets, builtAs: r.left.dockerfile ? r.framework : null };
   } catch (err) { return fail(err); }
 }
 
 /** A new zip for an app that was deployed from files: replaces its code and redeploys. */
-export async function uploadNewVersion(ref: string, fd: FormData): Promise<Result<{ version: number; secrets: string[] }>> {
+export async function uploadNewVersion(ref: string, fd: FormData): Promise<Result<{ version: number; secrets: string[]; builtAs: string | null }>> {
   try {
     const { organisation, actor } = await ctx();
     if (!(await allowed('order', `lpcreate:${organisation.id}`))) return { ok: false, error: TOO_MANY };
@@ -179,7 +179,7 @@ export async function uploadNewVersion(ref: string, fd: FormData): Promise<Resul
     const { deployNewVersion } = await import('./uploads');
     const r = await deployNewVersion(app, files, 'upload', actor);
     revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
-    return { ok: true, version: r.version, secrets: r.left.secrets };
+    return { ok: true, version: r.version, secrets: r.left.secrets, builtAs: r.left.dockerfile ? r.framework : null };
   } catch (err) { return fail(err); }
 }
 

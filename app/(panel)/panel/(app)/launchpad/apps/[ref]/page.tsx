@@ -12,7 +12,7 @@ import { UploadVersion } from '@/components/launchpad/UploadVersion';
 import s from '@/components/launchpad/portal.module.css';
 import p from '@/components/panel/panel.module.css';
 
-export default async function AppOverview({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ needs?: string; left?: string }> }) {
+export default async function AppOverview({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ needs?: string; left?: string; as?: string }> }) {
   const { ref } = await params;
   const needs = ((await searchParams).needs ?? '').split(',').map((k) => k.trim()).filter((k) => /^[A-Za-z_][A-Za-z0-9_]{0,80}$/.test(k)).slice(0, 12);
   const { app, customer, canManage } = await loadApp(ref);
@@ -20,6 +20,7 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
   const uploaded = app.source?.kind === 'upload';
   const bundleId = uploaded && app.source?.bundle ? (typeof app.source.bundle === 'object' ? app.source.bundle.id : app.source.bundle) : null;
   const bundle = bundleId ? await payload.findByID({ collection: 'launchpad-bundles', id: bundleId, depth: 0, overrideAccess: true }).catch(() => null) : null;
+  const builtAs = /^[\w .()+-]{2,30}$/.test((await searchParams).as ?? '') ? (await searchParams).as! : null;
   const left = ((await searchParams).left ?? '').split(',').map((k) => k.trim()).filter((k) => /^[\w./-]{1,80}$/.test(k)).slice(0, 5);
   const { docs } = await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, user: customer, overrideAccess: false });
   const latest = docs[0] ? await syncDeployment(docs[0]) : null;
@@ -33,6 +34,9 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
       )}
       {left.length > 0 && (
         <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="lock" size={16} /><span>We didn’t upload <strong>{left.join(', ')}</strong>: secrets don’t belong in the build. <Link href={`${base}/variables`} className="link-inline">Add those values under Variables</Link> and redeploy.</span></div>
+      )}
+      {builtAs && (
+        <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="box" size={16} /><span>Your zip has its own Dockerfile, which uploads can’t use, so we built it as a <strong>{builtAs}</strong> app with the settings we detected. If it needs that Dockerfile, deploy it from GitHub; otherwise check the commands under <Link href={`${base}/settings`} className="link-inline">Settings</Link>.</span></div>
       )}
       {uploaded && canManage && <UploadVersion appRef={ref} version={bundle?.version ?? null} />}
       {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}

@@ -23,7 +23,7 @@ export function UploadVersion({ appRef, version }: { appRef: string; version: nu
       const r = await uploadNewVersion(appRef, fd).catch(() => ({ ok: false as const, error: 'The upload didn’t go through. Check your connection and try again.' }));
       if (input.current) input.current.value = '';
       if (!r.ok) return setMsg({ ok: false, text: r.error });
-      setMsg({ ok: true, text: `Version ${r.version} is deploying.${r.secrets.length ? ` Not uploaded: ${r.secrets.join(', ')} (add those values under Variables).` : ''}` });
+      setMsg({ ok: true, text: `Version ${r.version} is deploying.${r.secrets.length ? ` Not uploaded: ${r.secrets.join(', ')} (add those values under Variables).` : ''}${r.builtAs ? ` Your Dockerfile wasn’t used; we built it as a ${r.builtAs} app.` : ''}` });
       router.refresh();
     });
   };

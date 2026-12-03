@@ -17,7 +17,7 @@ import { discardBundle, pruneBundles, saveBundle } from './upload-source';
 
 const getPayloadClient = () => getPayload({ config });
 const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
-export type UploadResult = { ref: string; missingEnv: string[]; left: { secrets: string[] }; framework: string; version: number };
+export type UploadResult = { ref: string; missingEnv: string[]; left: { secrets: string[]; dockerfile: boolean }; framework: string; version: number };
 
 function prepare(raw: BundleFile[], via: 'upload' | 'ai') {
   let cleaned;
@@ -28,10 +28,23 @@ function prepare(raw: BundleFile[], via: 'upload' | 'ai') {
     throw err;
   }
   const view = filesView(cleaned.files);
-  const d = detectFramework(view);
+  let d = detectFramework(view);
+  let ownDockerfile = false;
+  if (d.framework === 'docker') {
+    // The project brings its own Dockerfile, which an upload can't be built with. If we recognise the project without
+    // it (a Node or Python app, a static site), build it our way and say so; only refuse when there is nothing else to go on.
+    const isDf = (p: string) => p.replace(/^\//, '') === 'Dockerfile';
+    const alt = detectFramework({ has: (p) => !isDf(p) && view.has(p), read: (p) => (isDf(p) ? null : view.read(p)) });
+    if (!uploadSupport(alt)) {
+      // The Dockerfile still tells us the port when the code doesn't
+      if (alt.origin.port !== 'detected' && d.origin.port === 'detected' && alt.buildPack !== 'static') { alt.port = d.port; alt.origin.port = 'detected'; }
+      d = alt;
+      ownDockerfile = true;
+    }
+  }
   const no = uploadSupport(d);
   if (no) throw new ProviderError(no);
-  return { cleaned, view, d };
+  return { cleaned, view, d, ownDockerfile };
 }
 
 const appName = (name: string) => {
@@ -42,7 +55,7 @@ const appName = (name: string) => {
 /** New app from files: detected like a repository, then built and deployed. */
 export async function createUploadApp(a: { organisationId: number; name: string; files: BundleFile[]; via: 'upload' | 'ai' }, actor: Actor): Promise<UploadResult> {
   const payload = await getPayloadClient();
-  const { cleaned, view, d } = prepare(a.files, a.via);
+  const { cleaned, view, d, ownDockerfile } = prepare(a.files, a.via);
   const name = appName(a.name);
   const abuse = await checkAbuse({ organisationId: a.organisationId, repo: `upload:${name}`, where: 'create', texts: [view.read('package.json'), view.read('Procfile'), d.installCommand, d.buildCommand, d.startCommand] });
   if (abuse) throw new ProviderError(abuse);
@@ -61,7 +74,7 @@ export async function createUploadApp(a: { organisationId: number; name: string;
       port: d.port,
       env: d.env.filter((e) => !e.required && e.example).map((e) => ({ key: e.key, value: e.example })),
     }, actor);
-    return { ref: app.ref, missingEnv: d.env.filter((e) => e.required).map((e) => e.key), left: { secrets: cleaned.skipped.secrets }, framework: d.frameworkLabel, version: 1 };
+    return { ref: app.ref, missingEnv: d.env.filter((e) => e.required).map((e) => e.key), left: { secrets: cleaned.skipped.secrets, dockerfile: ownDockerfile }, framework: d.frameworkLabel, version: 1 };
   } catch (err) {
     // No app came of it (plan limit, server refused): don't keep the files. A created-but-failed app keeps them for Redeploy.
     const made = await payload.count({ collection: 'launchpad-apps', where: { 'source.bundle': { equals: bundle.id } }, overrideAccess: true });
@@ -74,7 +87,7 @@ export async function createUploadApp(a: { organisationId: number; name: string;
 export async function deployNewVersion(app: LaunchpadApp, files: BundleFile[], via: 'upload' | 'ai', actor: Actor): Promise<UploadResult> {
   if (app.source?.kind !== 'upload') throw new ProviderError('This app deploys from GitHub. Push to its branch to update it.');
   const payload = await getPayloadClient();
-  const { cleaned, view, d } = prepare(files, via);
+  const { cleaned, view, d, ownDockerfile } = prepare(files, via);
   const abuse = await checkAbuse({ organisationId: idOf(app.organisation), repo: `upload:${app.name}`, where: 'create', texts: [view.read('package.json'), view.read('Procfile')] });
   if (abuse) throw new ProviderError(abuse);
   const bundle = await saveBundle(payload, { organisationId: idOf(app.organisation), appId: app.id, files: cleaned.files, via, label: app.name, customerId: actor.customerId });
@@ -85,5 +98,5 @@ export async function deployNewVersion(app: LaunchpadApp, files: BundleFile[], v
     await pruneBundles(payload, app.id).catch(() => undefined);
   }
   await audit(payload, { action: 'launchpad.files_uploaded', actorType: actor.customerId ? 'customer' : 'system', actorId: actor.customerId ? String(actor.customerId) : undefined, entity: 'launchpad-apps', entityId: String(app.id), meta: { app: app.ref, version: bundle.version, files: bundle.fileCount, via } });
-  return { ref: app.ref, missingEnv: [], left: { secrets: cleaned.skipped.secrets }, framework: d.frameworkLabel, version: bundle.version };
+  return { ref: app.ref, missingEnv: [], left: { secrets: cleaned.skipped.secrets, dockerfile: ownDockerfile }, framework: d.frameworkLabel, version: bundle.version };
 }

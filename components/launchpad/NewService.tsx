@@ -89,7 +89,7 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
       // A dropped connection or a server refusal must come back here as a message, not crash the page
       const r = await uploadDeploy(fd).catch(() => ({ ok: false as const, error: 'The upload didn’t go through. Check your connection and try again; if it keeps failing, the zip may be too large for your connection.' }));
       if (!r.ok) { setDeploying(null); return setError(r.error); }
-      const q = new URLSearchParams({ ...(r.missingEnv.length ? { needs: r.missingEnv.slice(0, 12).join(',') } : {}), ...(r.secrets.length ? { left: r.secrets.slice(0, 5).join(',') } : {}) });
+      const q = new URLSearchParams({ ...(r.missingEnv.length ? { needs: r.missingEnv.slice(0, 12).join(',') } : {}), ...(r.secrets.length ? { left: r.secrets.slice(0, 5).join(',') } : {}), ...(r.builtAs ? { as: r.builtAs.slice(0, 30) } : {}) });
       router.push(`/panel/launchpad/apps/${r.ref}${q.size ? `?${q}` : ''}`);
     });
   };

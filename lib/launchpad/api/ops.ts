@@ -257,6 +257,7 @@ export async function deployFiles(auth: ApiAuth, input: { app?: string; name?: s
     status: dep?.status ?? 'queued',
     next: 'Poll get_deployment_status with deployment_id until it is live or failed.',
     ...(r.missingEnv.length ? { variables_needed: r.missingEnv, note: 'The code expects these variables. Ask the user for the values and set them with set_env_var, then call deploy.' } : {}),
+    ...(r.left.dockerfile ? { dockerfile_not_used: `The project's own Dockerfile can't be used for uploads; it was built as a ${r.framework} app with detected settings. Tell the user.` } : {}),
     ...(r.left.secrets.length ? { not_uploaded: r.left.secrets, why: 'Files holding secrets are never uploaded. Set their values with set_env_var instead.' } : {}),
   };
 }

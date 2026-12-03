@@ -109,7 +109,7 @@ test('recipes: a command can never add instructions of its own; unsupported kind
   assert.match(startLine('npm run migrate && node server.js'), /done; npm run migrate && node server\.js"\]$/);
   assert.throws(() => dockerfileFor({ runtimeVersion: 'Node 20', port: 3000 }, 'not a url'), RecipeError);
   assert.throws(() => dockerfileFor({ buildPack: 'static', publishDirectory: 'dist"] \nRUN x', port: 80 }, URL_), /publish folder/);
-  assert.match(uploadSupport({ framework: 'docker', frameworkLabel: 'Docker', buildPack: 'dockerfile', runtimeVersion: null, startCommand: null })!, /own Dockerfile/);
+  assert.match(uploadSupport({ framework: 'docker', frameworkLabel: 'Docker', buildPack: 'dockerfile', runtimeVersion: null, startCommand: null })!, /only has a Dockerfile/);
   assert.match(uploadSupport({ framework: 'unknown', frameworkLabel: 'Unknown', buildPack: 'nixpacks', runtimeVersion: null, startCommand: null })!, /couldn’t recognise/);
   assert.match(uploadSupport({ framework: 'laravel', frameworkLabel: 'Laravel', buildPack: 'nixpacks', runtimeVersion: 'PHP 8.3', startCommand: null })!, /Laravel apps can’t be uploaded yet/);
   assert.match(uploadSupport({ framework: 'python', frameworkLabel: 'Python', buildPack: 'nixpacks', runtimeVersion: 'Python 3.12', startCommand: null })!, /Procfile/);
