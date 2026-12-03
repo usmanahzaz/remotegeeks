@@ -11,9 +11,9 @@ type Status = 'idle' | 'pending' | 'sent';
 
 const empty = (topic: string): ContactPayload => ({ topic, name: '', email: '', company: '', website: '', message: '' });
 
-export function ContactForm({ content: contact }: { content: typeof ContactContent }) {
+export function ContactForm({ content: contact, initialTopic, initialMessage }: { content: typeof ContactContent; /** From a plan's "Contact us" button */ initialTopic?: string; initialMessage?: string }) {
   const f = contact.form;
-  const [values, setValues] = useState<ContactPayload>(() => empty(f.defaultTopic));
+  const [values, setValues] = useState<ContactPayload>(() => ({ ...empty(initialTopic ?? f.defaultTopic), message: initialMessage ?? '' }));
   const [errors, setErrors] = useState<ContactErrors>({});
   const [submitted, setSubmitted] = useState(false);
   const [status, setStatus] = useState<Status>('idle');

@@ -43,6 +43,9 @@ export const getCatalog = cache(async (): Promise<CatalogPlan[]> => {
 
 export const plansFor = async (product: CatalogPlan['product']) => (await getCatalog()).filter((p) => p.product === product);
 
+/** Contact form opened on the right topic with the plan named in the message. */
+export const contactHref = (plan: Pick<CatalogPlan, 'slug' | 'product'>) => `/contact?topic=${plan.product === 'cloud' ? 'cloud' : 'web'}&plan=${encodeURIComponent(plan.slug)}`;
+
 export const checkoutHref = (slug: string, interval: 'month' | 'year') => `/panel/checkout?plan=${encodeURIComponent(slug)}&interval=${interval}`;
 
 /**
@@ -52,14 +55,18 @@ export const checkoutHref = (slug: string, interval: 'month' | 'year') => `/pane
 export function toDisplay(plan: CatalogPlan, interval: 'month' | 'year', units?: { month?: string; year?: string }): DisplayPlan {
   const yearly = interval === 'year' && plan.yearlyPrice ? plan.yearlyPrice : null;
   const cents = yearly ? Math.round(toCents(yearly) / 12) : toCents(plan.monthlyPrice);
+  // Web and Cloud Hosting can be ordered online only once the plan has a price in Stripe (saving the plan in the admin
+  // with Stripe connected creates it). Until then the button leads to the contact form, with the plan already filled
+  // in, not to a checkout that can only say "not ready". Launchpad plans have their own buying page.
+  const askUs = plan.product !== 'launchpad' && !(yearly ? plan.stripeYearlyPriceId : plan.stripeMonthlyPriceId);
   const baseUnit = yearly ? units?.year ?? '/mo, billed yearly' : units?.month ?? '/mo';
   return {
     name: plan.name,
     blurb: plan.blurb,
     price: formatMoney(cents),
     unit: plan.usageBased && !baseUnit.includes('usage') ? `${baseUnit} + usage` : baseUnit,
-    cta: plan.cta,
-    href: checkoutHref(plan.slug, yearly ? 'year' : 'month'),
+    cta: askUs ? 'Contact us' : plan.cta,
+    href: askUs ? contactHref(plan) : checkoutHref(plan.slug, yearly ? 'year' : 'month'),
     featured: !!plan.featured,
     features: plan.features,
   };

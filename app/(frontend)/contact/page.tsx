@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getContent } from '@/lib/cms/get-content';
+import { getCatalog } from '@/lib/billing/catalog';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { ContactForm } from '@/components/contact/ContactForm';
@@ -7,8 +8,15 @@ import s from '@/components/contact/contact.module.css';
 
 export const metadata = { title: 'Contact' };
 
-export default async function ContactPage() {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ topic?: string; plan?: string }> }) {
   const contact = await getContent('contact');
+  // Arriving from a plan's "Contact us" button: the topic is picked and the message names the plan (from our own
+  // catalogue, never text from the link)
+  const sp = await searchParams;
+  const topic = contact.form.topics.some((t) => t.value === sp.topic) ? sp.topic : undefined;
+  const plan = sp.plan ? (await getCatalog()).find((p) => p.slug === sp.plan) : undefined;
+  const product = plan ? (plan.product === 'cloud' ? 'Cloud Hosting' : plan.product === 'web' ? 'Web Hosting' : 'Launchpad') : null;
+  const message = plan ? `I’d like to order ${product} (${plan.name}). Please get in touch to set it up.` : undefined;
   const { hero, image, channels, office } = contact;
 
   return (
@@ -30,7 +38,7 @@ export default async function ContactPage() {
       <section className={s.body}>
         <div className={`wrap ${s.layout}`}>
           <div className={`enter ${s.formCard}`} style={{ ['--delay' as string]: '220ms' }}>
-            <ContactForm content={contact} />
+            <ContactForm content={contact} initialTopic={topic ?? (plan ? (plan.product === 'cloud' ? 'cloud' : 'web') : undefined)} initialMessage={message} />
           </div>
 
           <Reveal as="aside" stagger className={s.aside}>
