@@ -15,7 +15,7 @@ export function UploadVersion({ appRef, version }: { appRef: string; version: nu
 
   const pick = (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) return setMsg({ ok: false, text: 'The zip is larger than 25 MB. Leave out node_modules and build output.' });
+    if (file.size > 50 * 1024 * 1024) return setMsg({ ok: false, text: 'The zip is larger than 50 MB. Leave out node_modules and build output.' });
     setMsg(null);
     start(async () => {
       const fd = new FormData();

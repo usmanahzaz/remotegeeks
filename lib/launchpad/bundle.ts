@@ -13,8 +13,8 @@ export type BundleFile = { path: string; data: Buffer };
 export class BundleError extends Error {}
 
 export const LIMITS = {
-  zipBytes: 25 * 1024 * 1024,
-  totalBytes: 120 * 1024 * 1024,
+  zipBytes: 50 * 1024 * 1024,
+  totalBytes: 150 * 1024 * 1024,
   fileBytes: 30 * 1024 * 1024,
   files: 5000,
   /** Through an AI tool: text in a chat, so much smaller */

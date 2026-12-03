@@ -3,8 +3,9 @@ import { withPayload } from '@payloadcms/next/withPayload';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  // Ticket attachments go through server actions: up to 5 files of 10 MB each (checked again on the server)
-  experimental: { serverActions: { bodySizeLimit: '26mb' } },
+  // Through server actions: ticket attachments (5 files of 10 MB) and Launchpad zip uploads (50 MB); each is checked
+  // again on the server
+  experimental: { serverActions: { bodySizeLimit: '52mb' } },
   poweredByHeader: false,
   // OAuth discovery for AI apps connecting to Launchpad's MCP server (lib/launchpad/oauth/core.ts)
   async rewrites() {

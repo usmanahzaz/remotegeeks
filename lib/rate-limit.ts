@@ -32,6 +32,8 @@ export const LIMITS = {
   lpoauthreg: { max: 300, windowMs: 60 * 60_000 },
   lpoauth: { max: 600, windowMs: 10 * 60_000 },
   lpstream: { max: 120, windowMs: 60_000 },
+  // Browser crash reports (anyone can post one): a few per visitor is all that's useful
+  clienterr: { max: 10, windowMs: 10 * 60_000 },
   lplogs: { max: 60, windowMs: 60_000 },
 } as const;
 

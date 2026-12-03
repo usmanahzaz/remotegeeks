@@ -38,7 +38,7 @@ test('zip: read through our rules; not-a-zip and oversize refused before unpacki
   const files = readZip(zip({ 'app/index.html': '<h1>hi</h1>', 'app/node_modules/big.js': 'x'.repeat(1000), '../escape.txt': 'no', 'app/sub/': '' }));
   assert.deepEqual(files.map((x) => x.path).sort(), ['app/index.html']);
   assert.throws(() => readZip(Buffer.from('not a zip at all, really not')), /isn’t a zip/);
-  assert.throws(() => readZip(Buffer.alloc(LIMITS.zipBytes + 1)), /larger than 25 MB/);
+  assert.throws(() => readZip(Buffer.alloc(LIMITS.zipBytes + 1)), /larger than 50 MB/);
   assert.ok(new BundleError('x') instanceof Error);
 });
 

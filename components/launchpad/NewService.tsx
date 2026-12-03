@@ -79,7 +79,7 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
   const [zipName, setZipName] = useState('');
   const upload = () => {
     if (!zip) return setError('Choose a .zip file of your project.');
-    if (zip.size > 25 * 1024 * 1024) return setError('The zip is larger than 25 MB. Leave out node_modules and build output.');
+    if (zip.size > 50 * 1024 * 1024) return setError('The zip is larger than 50 MB. Leave out node_modules and build output.');
     setError(null);
     setDeploying(zip.name);
     start(async () => {
@@ -159,7 +159,7 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
                   <label className={b.drop}>
                     <input type="file" accept=".zip,application/zip,application/x-zip-compressed" onChange={(e) => { const f = e.target.files?.[0] ?? null; setZip(f); setError(null); if (f && !zipName) setZipName(f.name.replace(/\.zip$/i, '').slice(0, 60)); }} />
                     <Icon name="file" size={20} />
-                    <span>{zip ? <><strong>{zip.name}</strong> · {zip.size < 1048576 ? `${Math.max(1, Math.round(zip.size / 1024))} KB` : `${(zip.size / 1048576).toFixed(1)} MB`}</> : <><strong>Choose a .zip file</strong> · up to 25 MB</>}</span>
+                    <span>{zip ? <><strong>{zip.name}</strong> · {zip.size < 1048576 ? `${Math.max(1, Math.round(zip.size / 1024))} KB` : `${(zip.size / 1048576).toFixed(1)} MB`}</> : <><strong>Choose a .zip file</strong> · up to 50 MB</>}</span>
                   </label>
                   <label className="field">App name<input className="input" value={zipName} onChange={(e) => setZipName(e.target.value)} placeholder="my-site" maxLength={60} /></label>
                   <div><button type="button" className="btn btn--dark" onClick={upload} disabled={pending || !zip}><Icon name="rocket" size={16} /> Upload and deploy</button></div>
