@@ -64,7 +64,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
             </p>
           </div>
           <ul className="check-list" style={{ borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-            {plan.features.map((f) => <li key={f} style={{ fontSize: 14 }}><Icon name="check" stroke="var(--accent)" strokeWidth={2.2} />{f}</li>)}
+            {plan.features.map((f) => <li key={f} style={{ fontSize: 14 }}>{!f.trim().endsWith(':') && <Icon name="check" stroke="var(--accent)" strokeWidth={2.2} />}{f}</li>)}
           </ul>
         </section>
 

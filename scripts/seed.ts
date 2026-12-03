@@ -200,20 +200,21 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
-// 2h. Launchpad launch: two paid packages (Starter $9: 1 app, 5 GB; Pro $29: 5 apps, 50 GB), trial off, open in the portal.
+// 2h. Launchpad launch: two paid packages (Starter $9.99: 1 app, 5 GB; Pro $29.99: 5 apps, 50 GB), trial off, open in the portal.
 // Runs once, while the plans don't exist yet; after that the admin owns all of it.
 {
   const lpPlans = await payload.count({ collection: 'plans', where: { product: { equals: 'launchpad' } }, overrideAccess: true });
   if (lpPlans.totalDocs < 2) {
     const LP = [
       {
-        slug: 'launchpad-starter', name: 'Starter', monthlyPrice: 9, yearlyPrice: 90, cta: 'Choose Starter', blurb: 'For side projects and small business sites.',
-        features: ['1 app', '5 GB disk space', '1 vCPU · 1 GB RAM', 'Custom domains + free HTTPS', '50 GB bandwidth', '500 build minutes', 'AI assistant (100 requests)'],
+        slug: 'launchpad-starter', name: 'Starter', monthlyPrice: 9.99, yearlyPrice: 99.9, cta: 'Choose Starter', blurb: 'For side projects and small business sites.',
+        // What you can do, not RAM and bandwidth figures (those are on the buying page). A line ending in a colon is a heading.
+        features: ['1 app, live in minutes', 'Deploy from GitHub, a zip file or Claude', 'Automatic deploys on every push', 'Your own domain with free HTTPS', '1 managed database', 'AI assistant to build and fix (100 requests)', 'Logs and one-click rollbacks', '5 GB disk space'],
         launchpad: { maxApps: 1, storageGb: 5, cpus: 1, memoryMb: 1024, bandwidthGb: 50, buildMinutes: 500, aiRequestsPerMonth: 100, maxDatabases: 1, customDomains: true, previewDeploys: false, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.1, overageBuildMinute: 0.01, overageAiRequest: 0.05 },
       },
       {
-        slug: 'launchpad-pro', name: 'Pro', monthlyPrice: 29, yearlyPrice: 290, cta: 'Choose Pro', featured: true, blurb: 'For production apps and growing teams.',
-        features: ['5 apps', '50 GB disk space', '2 vCPU · 2 GB RAM per app', '5 managed databases', '200 GB bandwidth', '2,000 build minutes', 'AI assistant (500 requests)'],
+        slug: 'launchpad-pro', name: 'Pro', monthlyPrice: 29.99, yearlyPrice: 299.9, cta: 'Choose Pro', featured: true, blurb: 'For production apps and growing teams.',
+        features: ['Everything in Starter, plus:', '5 apps', '5 managed databases', '50 GB disk space', 'More power for every app', 'AI assistant with 500 requests'],
         launchpad: { maxApps: 5, storageGb: 50, cpus: 2, memoryMb: 2048, bandwidthGb: 200, buildMinutes: 2000, aiRequestsPerMonth: 500, maxDatabases: 5, customDomains: true, previewDeploys: false, sleepWhenIdle: false, allowOverage: true, overageBandwidthPerGb: 0.08, overageBuildMinute: 0.008, overageAiRequest: 0.04 },
       },
     ];

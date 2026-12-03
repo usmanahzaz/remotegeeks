@@ -88,28 +88,31 @@ export type Plan = {
   features: string[];
 };
 
+/** A feature line ending in a colon ("Everything in Starter, plus:") is a small heading, not a tick. */
+export const isFeatureHeading = (f: string) => f.trim().endsWith(':');
+
 export function PlanCard({ plan }: { plan: Plan }) {
   return (
     <div className={`card card--hover plan ${plan.featured ? 'plan--featured' : ''}`}>
       <div className="plan__head">
         <span className="plan__name">{plan.name}</span>
-        {plan.featured && <span className="badge">Most popular</span>}
+        {plan.featured && <span className="badge">Popular</span>}
       </div>
-      <span className="plan__blurb">{plan.blurb}</span>
       <div className="plan__price">
         <span>{plan.price}</span>
         <small>{plan.unit}</small>
       </div>
-      <Link href={plan.href ?? '#'} className={`btn ${plan.featured ? 'btn--accent' : 'btn--light'} btn--block`}>{plan.cta}</Link>
+      <span className="plan__blurb">{plan.blurb}</span>
       <ul className="plan__features">
-        {plan.features.map((f) => (
-          <li key={f}><Icon name="check" stroke="var(--accent)" strokeWidth={2.2} />{f}</li>
+        {plan.features.map((f) => (isFeatureHeading(f)
+          ? <li key={f} className="plan__plus">{f}</li>
+          : <li key={f}><Icon name="check" stroke="var(--accent)" strokeWidth={2.2} />{f}</li>
         ))}
       </ul>
+      <Link href={plan.href ?? '#'} className={`btn ${plan.featured ? 'btn--accent' : 'btn--light'} plan__cta`}>{plan.cta}</Link>
     </div>
   );
 }
-
 export function PlanGrid({ plans, animateKey }: { plans: Plan[]; animateKey?: string }) {
   return (
     <div key={animateKey} className="plan-grid">
