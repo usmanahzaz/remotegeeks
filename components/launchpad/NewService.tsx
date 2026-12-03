@@ -69,7 +69,7 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
     setError(null);
     setDeploying(repo.fullName);
     start(async () => {
-      const r = await quickDeploy(install!.id, repo.fullName);
+      const r = await quickDeploy(install!.id, repo.fullName).catch(() => ({ ok: false as const, error: 'We couldn’t start the deployment. Please try again in a moment.' }));
       if (!r.ok) { setDeploying(null); return setError(r.error); }
       router.push(`/panel/launchpad/apps/${r.ref}${r.missingEnv.length ? `?needs=${encodeURIComponent(r.missingEnv.slice(0, 12).join(','))}` : ''}`);
     });
@@ -86,7 +86,8 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
       const fd = new FormData();
       fd.set('file', zip);
       fd.set('name', zipName);
-      const r = await uploadDeploy(fd);
+      // A dropped connection or a server refusal must come back here as a message, not crash the page
+      const r = await uploadDeploy(fd).catch(() => ({ ok: false as const, error: 'The upload didn’t go through. Check your connection and try again; if it keeps failing, the zip may be too large for your connection.' }));
       if (!r.ok) { setDeploying(null); return setError(r.error); }
       const q = new URLSearchParams({ ...(r.missingEnv.length ? { needs: r.missingEnv.slice(0, 12).join(',') } : {}), ...(r.secrets.length ? { left: r.secrets.slice(0, 5).join(',') } : {}) });
       router.push(`/panel/launchpad/apps/${r.ref}${q.size ? `?${q}` : ''}`);

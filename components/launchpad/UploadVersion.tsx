@@ -20,7 +20,7 @@ export function UploadVersion({ appRef, version }: { appRef: string; version: nu
     start(async () => {
       const fd = new FormData();
       fd.set('file', file);
-      const r = await uploadNewVersion(appRef, fd);
+      const r = await uploadNewVersion(appRef, fd).catch(() => ({ ok: false as const, error: 'The upload didn’t go through. Check your connection and try again.' }));
       if (input.current) input.current.value = '';
       if (!r.ok) return setMsg({ ok: false, text: r.error });
       setMsg({ ok: true, text: `Version ${r.version} is deploying.${r.secrets.length ? ` Not uploaded: ${r.secrets.join(', ')} (add those values under Variables).` : ''}` });

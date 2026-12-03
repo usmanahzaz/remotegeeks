@@ -5,7 +5,9 @@ const nextConfig = {
   reactStrictMode: true,
   // Through server actions: ticket attachments (5 files of 10 MB) and Launchpad zip uploads (50 MB); each is checked
   // again on the server
-  experimental: { serverActions: { bodySizeLimit: '52mb' } },
+  // The middleware reads every request first and, by default, keeps only the first 10 MB of the body: a larger upload
+  // reached the server action cut off ("Unexpected end of form") and the page crashed. Both limits must cover uploads.
+  experimental: { serverActions: { bodySizeLimit: '52mb' }, middlewareClientMaxBodySize: '52mb' },
   poweredByHeader: false,
   // OAuth discovery for AI apps connecting to Launchpad's MCP server (lib/launchpad/oauth/core.ts)
   async rewrites() {
