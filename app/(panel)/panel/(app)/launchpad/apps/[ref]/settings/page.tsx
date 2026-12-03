@@ -27,7 +27,11 @@ export default async function AppSettings({ params }: { params: Promise<{ ref: s
   return (
     <>
       {pending && canManage && <RedeployBanner appRef={ref} />}
-      {app.source?.kind === 'upload' ? (
+      {app.source?.kind === 'template' ? (
+        <Section title="Source">
+          <p className="muted" style={{ fontSize: 14, padding: '0 20px 18px', lineHeight: 1.55 }}>This is a ready-made app from a RemoteGeeks template. Its content and everything you install in it are kept in the app’s saved folder and its database. <strong>Redeploy</strong> rebuilds it on the current version of the template; your content stays.</p>
+        </Section>
+      ) : app.source?.kind === 'upload' ? (
         <Section title="Source">
           <p className="muted" style={{ fontSize: 14, padding: '0 20px 18px', lineHeight: 1.55 }}>This app runs files you uploaded, so there is no branch and nothing deploys automatically. To update it, use <strong>Upload new version</strong> on the Overview tab.</p>
         </Section>
@@ -45,6 +49,7 @@ export default async function AppSettings({ params }: { params: Promise<{ ref: s
         />
       </Section>
       )}
+      {app.source?.kind !== 'template' && (
       <Section title="Build and run" delay={60}>
         <SettingsForm
           appRef={ref}
@@ -62,10 +67,11 @@ export default async function AppSettings({ params }: { params: Promise<{ ref: s
           note={`${b?.framework ?? 'App'}${b?.runtimeVersion ? ` · ${b.runtimeVersion}` : ''}${b?.packageManager ? ` · ${b.packageManager}` : ''}`}
         />
       </Section>
+      )}
       {canManage && (
         <Section title="Danger zone" className={s.danger} delay={120}>
           <div style={{ padding: '4px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p className="muted" style={{ fontSize: 14 }}>Deleting removes the app, its address, deployments, variables and custom domains. Databases in the project are kept.</p>
+            <p className="muted" style={{ fontSize: 14 }}>Deleting removes the app, its address, deployments, variables and custom domains. {app.source?.kind === 'template' ? 'Its own database, with all the content in it, is deleted too.' : 'Databases in the project are kept.'}</p>
             <DeleteApp appRef={ref} name={app.name} />
           </div>
         </Section>

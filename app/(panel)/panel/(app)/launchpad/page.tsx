@@ -11,6 +11,7 @@ import { githubConfigured } from '@/lib/launchpad/github';
 import { storageFor } from '@/lib/launchpad/storage';
 import { providerName } from '@/lib/launchpad/provider';
 import { syncOrgDeployments } from '@/lib/launchpad/service';
+import { templateCards } from '@/lib/launchpad/template-deploy';
 import b from '@/components/launchpad/board.module.css';
 import p from '@/components/panel/panel.module.css';
 
@@ -41,12 +42,14 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
     : board.total >= ent.maxApps
       ? `Your ${ent.plan} plan includes ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'} and you’re using ${ent.maxApps === 1 ? 'it' : 'them all'}. Upgrade to deploy more, or delete an app you no longer need.`
       : null;
+  const templates = canManage && !full ? await templateCards(organisation.id) : [];
   const fresh = {
+    templates,
     installations: installs.docs.map((i) => ({ id: i.id, login: i.accountLogin })),
     demo: !real, canManage, full,
     initialInstall: Number(sp.installation) || null,
   };
-  const openNew = sp.new === 'github' ? ('github' as const) : sp.new === 'upload' ? ('upload' as const) : null;
+  const openNew = sp.new === 'github' ? ('github' as const) : sp.new === 'upload' ? ('upload' as const) : sp.new === 'templates' ? ('templates' as const) : null;
   const githubNotice = sp.github ? GITHUB_NOTICES[sp.github] ?? null : null;
 
   return (
@@ -55,7 +58,7 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
       <div className={`enter ${b.head}`}>
         <div>
           <h1>Launchpad</h1>
-          <p>{board.total ? 'Your apps. Open one to see its deployments, variables and domains.' : 'Pick a GitHub repository or upload your files, and it’s live on its own address.'}</p>
+          <p>{board.total ? 'Your apps. Open one to see its deployments, variables and domains.' : 'Pick a GitHub repository, upload your files or start from a template, and it’s live on its own address.'}</p>
         </div>
         <div className={b.headRight}>
           <span className={b.chip}>Apps <b>{board.total}</b> of {ent.maxApps}</span>

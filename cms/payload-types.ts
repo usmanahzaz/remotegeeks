@@ -1322,7 +1322,7 @@ export interface LaunchpadApp {
   ref: string;
   status: 'created' | 'building' | 'deploying' | 'live' | 'failed' | 'stopped' | 'suspended';
   source?: {
-    kind?: ('github' | 'image' | 'upload') | null;
+    kind?: ('github' | 'image' | 'upload' | 'template') | null;
     /**
      * owner/name
      */
@@ -1330,6 +1330,10 @@ export interface LaunchpadApp {
     branch?: string | null;
     installation?: (number | null) | LaunchpadGithubInstallation;
     image?: string | null;
+    /**
+     * Ready-made app: which one (lib/launchpad/templates.ts)
+     */
+    template?: string | null;
     /**
      * Uploaded files: the version that is deployed next
      */
@@ -2529,6 +2533,7 @@ export interface LaunchpadAppsSelect<T extends boolean = true> {
         branch?: T;
         installation?: T;
         image?: T;
+        template?: T;
         bundle?: T;
       };
   build?:

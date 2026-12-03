@@ -169,6 +169,19 @@ export async function uploadDeploy(fd: FormData): Promise<Result<{ ref: string; 
   } catch (err) { return fail(err); }
 }
 
+/** "+ New → Start from a template": one click, no form. The app is named after the template. */
+export async function templateDeploy(slug: string): Promise<Result<{ ref: string }>> {
+  try {
+    const { organisation, actor, customer } = await ctx();
+    if (!customer._verified) return { ok: false, error: 'Please confirm your email address before your first deployment (check your inbox for the link).' };
+    if (!(await allowed('order', `lpcreate:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const { deployTemplate } = await import('./template-deploy');
+    const r = await deployTemplate({ organisationId: organisation.id, slug: String(slug).slice(0, 60) }, actor);
+    revalidatePath('/panel/launchpad');
+    return { ok: true, ref: r.ref };
+  } catch (err) { return fail(err); }
+}
+
 /** A new zip for an app that was deployed from files: replaces its code and redeploys. */
 export async function uploadNewVersion(ref: string, fd: FormData): Promise<Result<{ version: number; secrets: string[]; builtAs: string | null }>> {
   try {

@@ -27,6 +27,7 @@ import * as migration_20261202_001100_launchpad_storage from './20261202_001100_
 import * as migration_20261202_130015_coupons from './20261202_130015_coupons';
 import * as migration_20261202_150518_launchpad_oauth from './20261202_150518_launchpad_oauth';
 import * as migration_20261203_101915_launchpad_uploads from './20261203_101915_launchpad_uploads';
+import * as migration_20261203_162018_launchpad_templates from './20261203_162018_launchpad_templates';
 
 export const migrations = [
   {
@@ -172,6 +173,11 @@ export const migrations = [
   {
     up: migration_20261203_101915_launchpad_uploads.up,
     down: migration_20261203_101915_launchpad_uploads.down,
-    name: '20261203_101915_launchpad_uploads'
+    name: '20261203_101915_launchpad_uploads',
+  },
+  {
+    up: migration_20261203_162018_launchpad_templates.up,
+    down: migration_20261203_162018_launchpad_templates.down,
+    name: '20261203_162018_launchpad_templates'
   },
 ];

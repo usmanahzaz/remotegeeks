@@ -15,6 +15,7 @@ import type { Proposal } from '@/lib/launchpad/ai/tools';
 import { Board } from '@/components/launchpad/Board';
 import { PanelKeys } from '@/components/launchpad/PanelKeys';
 import { loadBoard } from '@/lib/launchpad/board';
+import { templateAdminLink } from '@/lib/launchpad/template-deploy';
 import s from '@/components/launchpad/portal.module.css';
 import b from '@/components/launchpad/board.module.css';
 
@@ -40,6 +41,8 @@ export default async function AppLayout({ children, params }: { children: ReactN
   const live = (app.status === 'live' || !!app.currentDeployment) && providerName() !== 'mock';
 
   const host = app.network?.defaultHost;
+  // Ready-made apps (WordPress, …): the owner's way into the app's own admin, which also unlocks its first-time setup
+  const admin = canManage && live ? await templateAdminLink(app) : null;
   return (
     <>
       {/* The board stays where it was; this app's panel opens beside it */}
@@ -60,6 +63,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
                   <LpStatus status={app.status} />
                   {app.source?.repo && <span className={b.src}><Icon name="branch" size={12} />{app.source.repo} · {app.source.branch}</span>}
                   {app.source?.kind === 'upload' && <span className={b.src}><Icon name="file" size={12} />Uploaded files</span>}
+                  {app.source?.kind === 'template' && <span className={b.src}><Icon name="layout" size={12} />RemoteGeeks template</span>}
                 </div>
               </div>
             </div>
@@ -73,6 +77,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
               {live ? <a className={b.url} href={`https://${host}`} target="_blank" rel="noreferrer noopener">{host}</a> : <span className={b.url}>{host}</span>}
             </span>
             {live && <a className="btn btn--light btn--sm" href={`https://${host}`} target="_blank" rel="noreferrer noopener">Open <Icon name="arrow" size={13} /></a>}
+            {admin && <a className="btn btn--dark btn--sm" href={admin.href} target="_blank" rel="noreferrer noopener">{admin.label} <Icon name="arrow" size={13} /></a>}
             <Link href={`${base}/domains`} className="btn btn--light btn--sm"><Icon name="globe" size={14} /> {ent.customDomains ? 'Use your own domain' : 'Custom domains'}</Link>
           </div>
         )}

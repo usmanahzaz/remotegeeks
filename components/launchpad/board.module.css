@@ -121,3 +121,12 @@ a.url:hover { color: var(--accent); }
   .backdrop, .dialog, .panel { animation: none; }
   .card:hover { transform: none; }
 }
+
+/* Template gallery (inside the "+ New" dialog) */
+.tplGroup { display: flex; flex-direction: column; gap: 8px; }
+.tplGroup h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); }
+.tplLogo { flex: none !important; width: 34px; height: 34px; border-radius: 10px; background: var(--bg-2); display: grid !important; place-items: center; }
+.tplText { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tplText small { white-space: normal !important; line-height: 1.4; }
+.tplBlocked:disabled { opacity: 1; }
+.tplBlocked .tplLogo, .tplBlocked strong { opacity: 0.5; }

@@ -7,6 +7,7 @@ import { getPayload } from 'payload';
 import config from '@payload-config';
 import { getProvider, ProviderError, type AppSpec, type BuildPack, type DeployStatus } from './provider';
 import { getEntitlements } from './entitlements';
+import { findTemplate } from './templates';
 
 /**
  * Launchpad business logic. Every infrastructure action goes through the DeploymentProvider; our
@@ -16,6 +17,9 @@ import { getEntitlements } from './entitlements';
 export const appDomain = () => (process.env.LAUNCHPAD_APP_DOMAIN || 'remotegeeks.online').toLowerCase();
 const TERMINAL: DeployStatus[] = ['live', 'failed', 'cancelled'];
 export const isTerminal = (s: string) => TERMINAL.includes(s as DeployStatus) || s === 'superseded';
+
+/** The database a ready-made app gets is named after the app, so it can be found again when the app is deleted. */
+export const templateDbName = (appRef: string) => `${appRef}-db`.slice(0, 40);
 
 export const slugify = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'app';
@@ -35,7 +39,8 @@ export function specOf(app: LaunchpadApp, installationId = '', dockerfile = ''):
   return {
     name: app.ref,
     source: app.source?.kind === 'image' ? { kind: 'image', image: app.source.image ?? '' }
-      : app.source?.kind === 'upload' ? { kind: 'upload', dockerfile } // empty: the recipe stays as it is (it is refreshed at every deployment)
+      // Built from a recipe of ours (uploaded files, or a ready-made app). Empty: the recipe stays as it is.
+      : app.source?.kind === 'upload' || app.source?.kind === 'template' ? { kind: 'upload', dockerfile }
         : { kind: 'github', repo: app.source?.repo ?? '', branch: app.source?.branch ?? 'main', installationId },
     buildPack: (app.build?.buildPack ?? 'nixpacks') as BuildPack,
     installCommand: app.build?.installCommand,
@@ -58,12 +63,14 @@ export type CreateAppInput = {
   projectId?: number | null;
   projectName?: string | null;
   name: string;
-  source: { kind: 'github'; repo: string; branch: string; installationId: number } | { kind: 'upload'; bundleId: number };
+  source: { kind: 'github'; repo: string; branch: string; installationId: number } | { kind: 'upload'; bundleId: number; template?: string } | { kind: 'template'; template: string };
   build: { framework: string; buildPack: BuildPack; packageManager?: string | null; runtimeVersion?: string | null; installCommand?: string | null; buildCommand?: string | null; startCommand?: string | null; rootDirectory?: string | null; dockerfilePath?: string | null; publishDirectory?: string | null; detected?: Record<string, string> };
   port: number;
   healthCheckPath?: string | null;
   env: { key: string; value: string }[];
   commit?: { sha: string; message: string; author: string } | null;
+  /** Runs once the app exists on the server and before its first deployment starts. */
+  beforeFirstDeploy?: (app: LaunchpadApp) => Promise<void>;
 };
 
 /** Creates the project (if new) and the app, saves variables, then starts the first deployment. */
@@ -99,7 +106,8 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
       ref,
       status: 'created',
       source: input.source.kind === 'upload'
-        ? { kind: 'upload', bundle: input.source.bundleId }
+        ? { kind: 'upload', bundle: input.source.bundleId, template: input.source.template }
+        : input.source.kind === 'template' ? { kind: 'template', template: input.source.template }
         : { kind: 'github', repo: input.source.repo, branch: input.source.branch, installation: input.source.installationId },
       build: { ...input.build, detected: input.build.detected ?? {} },
       network: { port: input.port, healthCheckPath: input.healthCheckPath || '/', defaultHost: `${ref}.${appDomain()}` },
@@ -119,7 +127,17 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
     throw err;
   }
   if (input.source.kind === 'upload') await payload.update({ collection: 'launchpad-bundles', id: input.source.bundleId, overrideAccess: true, data: { app: app.id } });
-  await log(payload, actor, 'app_created', 'launchpad-apps', app.id, input.source.kind === 'upload' ? { ref, source: 'uploaded files' } : { ref, repo: input.source.repo, branch: input.source.branch });
+  await log(payload, actor, 'app_created', 'launchpad-apps', app.id, input.source.kind === 'upload' ? { ref, source: 'uploaded files' } : input.source.kind === 'template' ? { ref, source: `template ${input.source.template}` } : { ref, repo: input.source.repo, branch: input.source.branch });
+  // A ready-made app first gets what it needs to start (its database, its variables); see template-deploy.ts
+  if (input.beforeFirstDeploy) {
+    try {
+      await input.beforeFirstDeploy(app);
+    } catch (err) {
+      // Half a ready-made app is no use and would hold the plan's app slot: take it away again, so the next try starts clean
+      await deleteApp(app.id, { via: 'system' }).catch((e) => console.error('[launchpad] cleanup after a failed template setup', e));
+      throw err;
+    }
+  }
   const deployment = await startDeployment(app.id, actor, { commit: input.commit ?? null });
   return { app, deployment };
 }
@@ -132,12 +150,19 @@ async function provisionApp(payload: Payload, app: LaunchpadApp) {
   // The engine needs GitHub's own installation number (not our record id) to pull the repository
   const instId = app.source?.installation ? idOf(app.source.installation) : null;
   const inst = instId ? await payload.findByID({ collection: 'launchpad-github-installations', id: instId, depth: 0, overrideAccess: true }).catch(() => null) : null;
-  const recipe = app.source?.kind === 'upload' ? (await (await import('./upload-source')).uploadRecipe(payload, app)).dockerfile : '';
+  const recipe = app.source?.kind === 'upload' ? (await (await import('./upload-source')).uploadRecipe(payload, app)).dockerfile : app.source?.kind === 'template' ? templateRecipe(app) : '';
   const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, inst?.installationId ?? '', recipe), serverRef: settings?.defaultServerRef || null });
   await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
   app.providerRef = providerRef;
   const vars = await payload.find({ collection: 'launchpad-env-vars', where: { app: { equals: app.id } }, limit: 500, depth: 0, overrideAccess: true });
   if (vars.docs.length) await provider.setEnvironmentVariables(providerRef, vars.docs.filter((v) => v.valueEncrypted).map((v) => ({ key: v.key, value: decrypt(v.valueEncrypted as string), isBuildTime: !!v.isBuildTime })));
+}
+
+/** The build recipe of a ready-made app. */
+function templateRecipe(app: LaunchpadApp): string {
+  const t = findTemplate(app.source?.template ?? '');
+  if (t?.kind !== 'app') throw new ProviderError('This app’s template is no longer available. Contact support and we’ll sort it out.', `unknown template ${app.source?.template} on ${app.ref}`);
+  return t.recipe();
 }
 
 async function upsertEnv(payload: Payload, app: LaunchpadApp, key: string, value: string, actor: Actor, push = true) {
@@ -183,6 +208,11 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
     await provider.updateApplication(appRef, { source: { kind: 'upload', dockerfile: r.dockerfile }, port: app.network?.port ?? r.port });
     upload = r.bundle;
     opts = { ...opts, commit: opts.commit ?? { sha: r.bundle.sha256.slice(0, 12), message: `Uploaded files, version ${r.bundle.version}`, author: '' } };
+  }
+  // Ready-made apps: the recipe is ours, so a deployment always uses the current one (that is how updates reach them)
+  if (app.source?.kind === 'template' && !rollback) {
+    await provider.updateApplication(appRef, { source: { kind: 'upload', dockerfile: templateRecipe(app) }, port: app.network?.port ?? 80 });
+    opts = { ...opts, commit: opts.commit ?? { sha: '', message: `${app.build?.framework ?? 'App'} from the RemoteGeeks template`, author: '' } };
   }
   // Build settings (commands, root directory, …) changed since the last attempt: build from scratch, because the
   // engine otherwise reuses the previous image for the same commit
@@ -287,6 +317,14 @@ export async function deleteApp(appId: number, actor: Actor) {
   }
   // Before the app row goes: the files' records point at it, and lose that link when it is deleted
   if (app.source?.kind === 'upload') await (await import('./upload-source')).deleteBundles(payload, appId).catch((err) => console.error('[launchpad] bundle cleanup failed', err));
+  // A ready-made app's own database (made with it, named after it) goes with it; other databases are never touched
+  if (app.source?.kind === 'template') {
+    const own = await payload.find({ collection: 'launchpad-databases', where: { and: [{ organisation: { equals: idOf(app.organisation) } }, { name: { equals: templateDbName(app.ref) } }] }, limit: 5, depth: 0, overrideAccess: true });
+    for (const db of own.docs) {
+      if (db.providerRef) await getProvider().deleteDatabase(db.providerRef).catch((err) => console.error('[launchpad] template database cleanup failed', err));
+      await payload.delete({ collection: 'launchpad-databases', id: db.id, overrideAccess: true });
+    }
+  }
   await payload.delete({ collection: 'launchpad-apps', id: appId, overrideAccess: true });
   await log(payload, actor, 'app_deleted', 'launchpad-apps', appId, { app: app.ref, repo: app.source?.repo });
 }

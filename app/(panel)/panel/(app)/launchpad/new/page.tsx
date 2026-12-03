@@ -26,6 +26,12 @@ export default async function NewDeployment() {
           <p>No GitHub needed. Upload a zip of a static site, a Node app or a Python app and we build it.</p>
           <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>Upload a zip <Icon name="arrow" size={14} /></span>
         </Link>
+        <Link href="/panel/launchpad?new=templates" className={s.option}>
+          <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="layout" stroke="var(--accent)" /></span>
+          <h3>Start from a template</h3>
+          <p>WordPress, or a starter project you can build on. One click and it’s online.</p>
+          <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>See the templates <Icon name="arrow" size={14} /></span>
+        </Link>
         <Link href="/panel/launchpad/ai-tools" className={s.option}>
           <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="sparkle" stroke="var(--accent)" /></span>
           <h3>Deploy with AI</h3>

@@ -78,10 +78,11 @@ export const LaunchpadApps: CollectionConfig = {
       name: 'source',
       type: 'group',
       fields: [
-        { name: 'kind', type: 'select', defaultValue: 'github', options: [{ label: 'GitHub repository', value: 'github' }, { label: 'Docker image', value: 'image' }, { label: 'Uploaded files', value: 'upload' }] },
+        { name: 'kind', type: 'select', defaultValue: 'github', options: [{ label: 'GitHub repository', value: 'github' }, { label: 'Docker image', value: 'image' }, { label: 'Uploaded files', value: 'upload' }, { label: 'Template', value: 'template' }] },
         { type: 'row', fields: [{ name: 'repo', type: 'text', admin: { description: 'owner/name' } }, { name: 'branch', type: 'text' }] },
         { name: 'installation', type: 'relationship', relationTo: 'launchpad-github-installations' },
         { name: 'image', type: 'text' },
+        { name: 'template', type: 'text', admin: { description: 'Ready-made app: which one (lib/launchpad/templates.ts)' } },
         { name: 'bundle', type: 'relationship', relationTo: 'launchpad-bundles', admin: { description: 'Uploaded files: the version that is deployed next' } },
       ],
     },

@@ -7,7 +7,7 @@ import { uploadNewVersion } from '@/lib/launchpad/actions';
 import p from '@/components/panel/panel.module.css';
 
 /** For apps deployed from uploaded files: choose a new zip and it replaces the code and redeploys. */
-export function UploadVersion({ appRef, version }: { appRef: string; version: number | null }) {
+export function UploadVersion({ appRef, version, starter = null }: { appRef: string; version: number | null; starter?: { name: string; href: string } | null }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
@@ -32,7 +32,7 @@ export function UploadVersion({ appRef, version }: { appRef: string; version: nu
     <div className={`${p.notice} ${msg && !msg.ok ? p.noticeError : p.noticeInfo}`} style={{ alignItems: 'center', flexWrap: 'wrap' }}>
       <Icon name="file" size={16} />
       <span style={{ flex: 1, minWidth: 200 }} role={msg ? 'status' : undefined}>
-        {msg ? msg.text : <>This app runs the files you uploaded{version ? <> (version {version})</> : null}. To update it, upload a new zip.</>}
+        {msg ? msg.text : <>This app runs the files you uploaded{version ? <> (version {version})</> : null}. To update it, upload a new zip.{starter && version === 1 ? <> It started from the {starter.name} template: <a className="link-inline" href={starter.href} download>download the files</a>, change them and upload them again.</> : null}</>}
       </span>
       <input ref={input} type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden onChange={(e) => pick(e.target.files?.[0])} />
       <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => input.current?.click()}>{pending ? <span className={p.spinner} /> : <Icon name="plus" size={14} />} {pending ? 'Uploading…' : 'Upload new version'}</button>

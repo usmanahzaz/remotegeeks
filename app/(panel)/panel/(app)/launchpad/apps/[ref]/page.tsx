@@ -1,3 +1,4 @@
+import { findTemplate } from '@/lib/launchpad/templates';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { Section } from '@/components/panel/ui';
@@ -18,6 +19,10 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
   const { app, customer, canManage } = await loadApp(ref);
   const payload = await getPayloadClient();
   const uploaded = app.source?.kind === 'upload';
+  const template = app.source?.kind === 'template';
+  const starter = uploaded && app.source?.template ? findTemplate(app.source.template) : null;
+  // A ready-made app still needs its owner to create a login in the app itself: say so while it is new
+  const fresh = template && Date.now() - new Date(app.createdAt).getTime() < 3 * 24 * 3600_000;
   const bundleId = uploaded && app.source?.bundle ? (typeof app.source.bundle === 'object' ? app.source.bundle.id : app.source.bundle) : null;
   const bundle = bundleId ? await payload.findByID({ collection: 'launchpad-bundles', id: bundleId, depth: 0, overrideAccess: true }).catch(() => null) : null;
   const builtAs = /^[\w .()+-]{2,30}$/.test((await searchParams).as ?? '') ? (await searchParams).as! : null;
@@ -38,13 +43,16 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
       {builtAs && (
         <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="box" size={16} /><span>Your zip has its own Dockerfile, which uploads can’t use, so we built it as a <strong>{builtAs}</strong> app with the settings we detected. If it needs that Dockerfile, deploy it from GitHub; otherwise check the commands under <Link href={`${base}/settings`} className="link-inline">Settings</Link>.</span></div>
       )}
-      {uploaded && canManage && <UploadVersion appRef={ref} version={bundle?.version ?? null} />}
+      {fresh && canManage && (
+        <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="rocket" size={16} /><span><strong>One step left.</strong> When the deployment is live, use the <strong>{app.build?.framework ?? 'app'} admin</strong> button above to name your site and create your login. Until you do, nobody else can: the setup only opens from that button.</span></div>
+      )}
+      {uploaded && canManage && <UploadVersion appRef={ref} version={bundle?.version ?? null} starter={starter ? { name: starter.name, href: `/api/launchpad/templates/${starter.slug}` } : null} />}
       {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}
       <Section title="App">
         <div className={s.facts}>
           <div className={s.fact}><span>Framework</span><strong>{app.build?.framework ?? '—'}</strong></div>
-          <div className={s.fact}><span>Source</span><strong title={app.source?.repo ?? ''}>{uploaded ? `Uploaded files${bundle ? ` · ${bundle.fileCount ?? 0} files` : ''}` : app.source?.repo ?? app.source?.image ?? '—'}</strong></div>
-          <div className={s.fact}><span>{uploaded ? 'Version' : 'Branch'}</span><strong>{uploaded ? (bundle ? `Version ${bundle.version}` : '—') : <>{app.source?.branch ?? '—'}{app.autoDeploy ? ' · auto-deploy' : ''}</>}</strong></div>
+          <div className={s.fact}><span>Source</span><strong title={app.source?.repo ?? ''}>{uploaded ? `Uploaded files${bundle ? ` · ${bundle.fileCount ?? 0} files` : ''}` : template ? 'RemoteGeeks template' : app.source?.repo ?? app.source?.image ?? '—'}</strong></div>
+          <div className={s.fact}><span>{uploaded ? 'Version' : template ? 'Updates' : 'Branch'}</span><strong>{uploaded ? (bundle ? `Version ${bundle.version}` : '—') : template ? 'When you redeploy' : <>{app.source?.branch ?? '—'}{app.autoDeploy ? ' · auto-deploy' : ''}</>}</strong></div>
           <div className={s.fact}><span>Port</span><strong>{app.network?.port ?? '—'}</strong></div>
           <div className={s.fact}><span>Resources</span><strong>{app.limits?.cpus ?? 0.5} vCPU · {app.limits?.memoryMb ?? 512} MB</strong></div>
           <div className={s.fact}><span>Last deployed</span><strong>{ago(app.lastDeployedAt)}</strong></div>

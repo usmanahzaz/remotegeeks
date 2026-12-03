@@ -53,7 +53,7 @@ const appName = (name: string) => {
 };
 
 /** New app from files: detected like a repository, then built and deployed. */
-export async function createUploadApp(a: { organisationId: number; name: string; files: BundleFile[]; via: 'upload' | 'ai' }, actor: Actor): Promise<UploadResult> {
+export async function createUploadApp(a: { organisationId: number; name: string; files: BundleFile[]; via: 'upload' | 'ai'; template?: string }, actor: Actor): Promise<UploadResult> {
   const payload = await getPayloadClient();
   const { cleaned, view, d, ownDockerfile } = prepare(a.files, a.via);
   const name = appName(a.name);
@@ -65,7 +65,7 @@ export async function createUploadApp(a: { organisationId: number; name: string;
     const same = await payload.find({ collection: 'launchpad-projects', where: { and: [{ organisation: { equals: a.organisationId } }, { name: { equals: name } }] }, limit: 1, depth: 0, overrideAccess: true });
     const { app } = await createApp({
       organisationId: a.organisationId, projectId: same.docs[0]?.id ?? null, projectName: same.docs[0] ? undefined : name, name,
-      source: { kind: 'upload', bundleId: bundle.id },
+      source: { kind: 'upload', bundleId: bundle.id, template: a.template },
       build: {
         framework: d.frameworkLabel, buildPack: d.buildPack, packageManager: d.packageManager, runtimeVersion: d.runtimeVersion,
         installCommand: d.installCommand, buildCommand: d.buildCommand, startCommand: d.startCommand, rootDirectory: '/', publishDirectory: d.publishDirectory,

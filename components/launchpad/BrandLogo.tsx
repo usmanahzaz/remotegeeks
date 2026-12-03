@@ -1,7 +1,7 @@
 import {
   siNextdotjs, siReact, siNodedotjs, siExpress, siVuedotjs, siNuxt, siPhp, siLaravel, siPython, siDjango, siFlask,
   siDocker, siHtml5, siVite, siSvelte, siAstro, siFastapi, siGo, siRubyonrails, siBun, siPostgresql, siMysql, siRedis,
-  siGithub, siClaude, siCursor, siGooglecloud,
+  siGithub, siClaude, siCursor, siGooglecloud, siWordpress,
   type SimpleIcon,
 } from 'simple-icons';
 
@@ -15,6 +15,7 @@ const BY_NAME: Record<string, SimpleIcon> = {
   php: siPhp, laravel: siLaravel, python: siPython, django: siDjango, flask: siFlask, docker: siDocker,
   'static sites': siHtml5, vite: siVite, svelte: siSvelte, sveltekit: siSvelte, astro: siAstro, fastapi: siFastapi, go: siGo,
   'ruby on rails': siRubyonrails, bun: siBun, postgresql: siPostgresql, mysql: siMysql, redis: siRedis,
+  wordpress: siWordpress, html5: siHtml5,
   github: siGithub, 'claude code': siClaude, claude: siClaude, cursor: siCursor, google_cloud: siGooglecloud, 'google cloud': siGooglecloud,
 };
 
