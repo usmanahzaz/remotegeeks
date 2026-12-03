@@ -21,6 +21,7 @@ export const AI_TOOL_REGISTRY: AiTool[] = [
       { text: 'Name it “Launchpad” and paste this address as the remote MCP server URL:', code: '{{MCP_URL}}' },
       { text: 'Choose Add, then Connect. Sign in to RemoteGeeks if asked, check what Claude may do, and choose Allow.' },
       { text: 'In any chat, ask things like “list my Launchpad apps”, “deploy my store app” or “why did my last deploy fail?”. Claude asks you before it stops or rolls back an app.' },
+      { text: 'No GitHub needed: ask Claude to build something and “put it online with Launchpad”. It sends the files and gives you the address. Works for small static sites, Node apps and Python apps.' },
     ],
     note: 'No token needed: Claude signs in with your RemoteGeeks account. On Claude Team and Enterprise plans an owner may need to add the connector first. Disconnect it any time under Connected apps below.',
   },

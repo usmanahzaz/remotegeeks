@@ -8,6 +8,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { BundleError, LIMITS, bundleLinkValid, bundlePath, cleanFiles, filesView, readZip, safePath, tarGz } from '../../lib/launchpad/bundle';
 import { RecipeError, dockerfileFor, startLine, uploadSupport } from '../../lib/launchpad/recipe';
 import { detectFramework } from '../../lib/launchpad/detect';
+import { brandLogLine } from '../../lib/launchpad/provider/coolify';
 
 const f = (p: string, text = 'x') => ({ path: p, data: Buffer.from(text) });
 const zip = (files: Record<string, string>) => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))));
@@ -112,4 +113,12 @@ test('recipes: a command can never add instructions of its own; unsupported kind
   assert.match(uploadSupport({ framework: 'unknown', frameworkLabel: 'Unknown', buildPack: 'nixpacks', runtimeVersion: null, startCommand: null })!, /couldn’t recognise/);
   assert.match(uploadSupport({ framework: 'laravel', frameworkLabel: 'Laravel', buildPack: 'nixpacks', runtimeVersion: 'PHP 8.3', startCommand: null })!, /Laravel apps can’t be uploaded yet/);
   assert.match(uploadSupport({ framework: 'python', frameworkLabel: 'Python', buildPack: 'nixpacks', runtimeVersion: 'Python 3.12', startCommand: null })!, /Procfile/);
+});
+
+test('build logs: the signed download link and the engine name never reach the customer', () => {
+  const line = brandLogLine('#5 [2/6] ADD ["https://portal.remotegeeks.com/api/launchpad/bundles/42?exp=1796300000000&sig=AbC-_123","/tmp/src.tgz"]');
+  assert.ok(!/sig=|exp=|bundles\/42/.test(line), line);
+  assert.match(line, /your uploaded files/);
+  const cmd = brandLogLine('CMD ["sh","-c","export LAUNCHPAD_URL=\\"$COOLIFY_URL\\" LAUNCHPAD_HOST=\\"$COOLIFY_FQDN\\"; for v in $(env | cut -d= -f1 | grep \\"^COOLIFY_\\"); do unset \\"$v\\"; done; exec node server.js"]');
+  assert.ok(!/coolify/i.test(cmd), cmd);
 });
