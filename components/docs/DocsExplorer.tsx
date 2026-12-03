@@ -1,6 +1,8 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { ArrowLink } from '@/components/ui';
 import type { docs as DocsContent, DocBlock, CodeLine } from '@/content/docs';
@@ -8,11 +10,15 @@ import s from './docs.module.css';
 
 type Content = typeof DocsContent;
 
-/** Renders `**bold**` segments from content strings. */
+/** Renders `**bold**`, `` `code` `` and `[label](/path)` from content strings. Links only go to our own pages. */
 function rich(text: string): ReactNode {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>,
-  );
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(\/[^)\s]*\))/g).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) return <code key={i} className={s.inlineCode}>{part.slice(1, -1)}</code>;
+    const link = /^\[([^\]]+)\]\((\/[^)\s]*)\)$/.exec(part);
+    if (link) return <Link key={i} href={link[2]} className="link-inline">{link[1]}</Link>;
+    return <Fragment key={i}>{part}</Fragment>;
+  });
 }
 
 /** Wraps the matched part of a nav label in <mark>. */
@@ -48,6 +54,8 @@ function Block({ block }: { block: DocBlock }) {
       return <h3 id={block.id} className={s.heading}>{block.text}</h3>;
     case 'text':
       return <p className={s.text}>{rich(block.text)}</p>;
+    case 'steps':
+      return <ol className={s.steps}>{block.items.map((item, i) => <li key={i}>{rich(item)}</li>)}</ol>;
     case 'code':
       return <Code lines={block.lines} />;
     case 'tip':
@@ -59,17 +67,20 @@ function Block({ block }: { block: DocBlock }) {
  * Docs browser: hero search filters the sidebar, the sidebar picks the article,
  * and "On this page" follows the reader's scroll position.
  */
-export function DocsExplorer({ content }: { content: Content }) {
+export function DocsExplorer({ content, initial }: { content: Content; initial?: string }) {
   const { hero, nav, pages, search, feedback } = content;
-  const [item, setItem] = useState(content.defaultItem);
+  // The address decides the guide (/docs/<slug>), so every guide can be linked to and the back button works
+  const pathname = usePathname();
+  const fromPath = /^\/docs\/([^/]+)/.exec(pathname ?? '')?.[1];
+  const item = pages.some((pg) => pg.slug === fromPath) ? fromPath! : pages.some((pg) => pg.slug === initial) ? initial! : content.defaultPage;
   const [query, setQuery] = useState('');
   const [voted, setVoted] = useState<Record<string, boolean>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const articleRef = useRef<HTMLElement>(null);
 
-  const current = nav.flatMap((g) => g.items).find((it) => it.key === item) ?? nav[0].items[0];
-  const page = pages[current.page];
+  const page = pages.find((pg) => pg.slug === item) ?? pages[0];
+  const current = { page: page.slug };
   const q = query.trim().toLowerCase();
 
   const groups = useMemo(() => {
@@ -109,8 +120,9 @@ export function DocsExplorer({ content }: { content: Content }) {
     return () => io.disconnect();
   }, [page]);
 
-  const pick = (key: string) => {
-    setItem(key);
+  const pick = (slug: string) => {
+    // No page load: the address changes and the guide swaps in place
+    window.history.pushState(null, '', `/docs/${slug}`);
     // On narrow screens the article sits below the sidebar; bring it into view.
     if (window.matchMedia('(max-width: 760px)').matches) {
       requestAnimationFrame(() => articleRef.current?.scrollIntoView({ block: 'start' }));
@@ -125,9 +137,9 @@ export function DocsExplorer({ content }: { content: Content }) {
         <div className={`wrap ${s.heroInner}`}>
           <div className={s.heroText}>
             <span className="eyebrow">{hero.eyebrow}</span>
-            <h1 className={`enter ${s.heroTitle}`}>
+            <p className={`enter ${s.heroTitle}`}>
               {hero.title} <span className="serif-accent">{hero.titleAccent}</span>
-            </h1>
+            </p>
           </div>
           <label className={`enter ${s.search}`} style={{ ['--delay' as string]: '80ms' }}>
             <Icon name="search" stroke="var(--muted)" strokeWidth={2} />
@@ -140,7 +152,7 @@ export function DocsExplorer({ content }: { content: Content }) {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setQuery('');
-                if (e.key === 'Enter' && firstMatch) pick(firstMatch.key);
+                if (e.key === 'Enter' && firstMatch) pick(firstMatch.page);
               }}
               aria-controls="docs-nav"
             />
@@ -169,15 +181,15 @@ export function DocsExplorer({ content }: { content: Content }) {
                 <div key={`${g.name}-${q}`} className={`${q ? 'fade-in' : ''} ${s.group}`}>
                   <span className={s.groupName}>{g.name}</span>
                   {g.items.map((it) => (
-                    <button
-                      key={it.key}
-                      type="button"
+                    <a
+                      key={it.page}
+                      href={`/docs/${it.page}`}
                       className={s.navItem}
-                      aria-current={it.key === item ? 'page' : undefined}
-                      onClick={() => pick(it.key)}
+                      aria-current={it.page === item ? 'page' : undefined}
+                      onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); pick(it.page); }}
                     >
                       {highlight(it.label, q)}
-                    </button>
+                    </a>
                   ))}
                 </div>
               ))
@@ -187,7 +199,7 @@ export function DocsExplorer({ content }: { content: Content }) {
           <article ref={articleRef} className={s.article}>
             <span className={s.crumb}>{content.breadcrumbRoot} / {page.section}</span>
             <div key={current.page} className={`fade-in ${s.content}`}>
-              <h2 className={s.title}>{page.title}</h2>
+              <h1 className={s.title}>{page.title}</h1>
               <p className={s.lede}>{page.lede}</p>
               {page.blocks.map((b, i) => <Block key={i} block={b} />)}
             </div>

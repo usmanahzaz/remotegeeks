@@ -13,7 +13,8 @@ export type ContactField = keyof ContactPayload;
 export type ContactErrorCode = 'required' | 'invalid';
 export type ContactErrors = Partial<Record<ContactField, ContactErrorCode>>;
 
-export const CONTACT_TOPICS = ['web', 'cloud', 'sales', 'support', 'billing'] as const;
+/** 'web' is no longer offered on the form; kept so old links and saved submissions stay valid. */
+export const CONTACT_TOPICS = ['launchpad', 'domains', 'cloud', 'sales', 'support', 'billing', 'web'] as const;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LEN = 5000;
 

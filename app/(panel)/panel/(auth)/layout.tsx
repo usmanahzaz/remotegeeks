@@ -22,7 +22,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className={`enter ${s.authArtCard}`} style={{ ['--delay' as string]: '200ms' }}>
           <p>Websites and applications, one account.</p>
           <ul>
-            {['cPanel hosting with one-click sign-in', 'Deploy apps straight from GitHub', 'One bill, one support team'].map((t) => (
+            {['Deploy apps straight from GitHub', 'Domains and professional email', 'One bill, one support team'].map((t) => (
               <li key={t}><Icon name="check" size={16} stroke="var(--peach)" strokeWidth={2.2} />{t}</li>
             ))}
           </ul>

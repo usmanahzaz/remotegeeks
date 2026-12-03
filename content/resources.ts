@@ -39,11 +39,11 @@ export const resources = {
     emptyText: 'New articles in this category are on the way.',
     items: [
       {
-        slug: 'web-hosting-or-cloud-hosting',
-        title: 'Web Hosting or Cloud Hosting: which do you need?',
+        slug: 'which-launchpad-plan',
+        title: 'Starter or Pro: which Launchpad plan do you need?',
         category: 'Guides',
         readTime: '6 min read',
-        excerpt: 'A plain-English guide to choosing the right product for your website or app.',
+        excerpt: 'A plain-English guide to choosing the right plan for your website or app.',
         image: '/images/hero-bg.jpg',
         href: '#',
       },
@@ -88,7 +88,7 @@ export const resources = {
         title: 'Set up business email on your domain',
         category: 'Guides',
         readTime: '3 min read',
-        excerpt: 'Create mailboxes in cPanel and connect them to any mail app.',
+        excerpt: 'Add Premium Email or Google Workspace and connect it to any mail app.',
         image: '/images/hero-bg.jpg',
         href: '#',
       },
@@ -99,14 +99,14 @@ export const resources = {
     {
       icon: 'file',
       title: 'Documentation',
-      text: 'Step-by-step setup for Web Hosting and Cloud Hosting.',
+      text: 'Step-by-step guides for deploying apps, domains and email.',
       link: { label: 'Open docs', href: '/docs' },
     },
     {
-      icon: 'migrate',
-      title: 'Migration help',
-      text: 'Moving from another host? We can move your site for you.',
-      link: { label: 'Request a migration', href: '/web-hosting#migration' },
+      icon: 'trend',
+      title: 'System status',
+      text: 'See whether the platform is running normally right now.',
+      link: { label: 'Check status', href: '/status' },
     },
     {
       icon: 'headset',

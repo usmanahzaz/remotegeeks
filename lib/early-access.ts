@@ -1,6 +1,6 @@
 /** Early-access sign-up shape and validation, shared by the coming soon form and its API route. */
 export const INTERESTS = [
-  { value: 'web', label: 'Web hosting (cPanel, WordPress, email)' },
+  { value: 'web', label: 'Websites, domains and email' },
   { value: 'cloud', label: 'Cloud hosting (apps, containers, databases)' },
   { value: 'both', label: 'Both' },
   { value: 'agency', label: 'Agency or reseller hosting' },

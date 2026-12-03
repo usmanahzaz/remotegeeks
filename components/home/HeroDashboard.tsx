@@ -85,7 +85,7 @@ export function HeroDashboard({ dashboard: d }: { dashboard: typeof HomeContent.
             </span>
             <span style={{ display: 'flex', gap: 8 }}>
               <span className={s.tag} style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>Online</span>
-              <span className={s.tag} style={{ background: 'var(--ink)', color: '#fff' }}>Open cPanel</span>
+              <span className={s.tag} style={{ background: 'var(--ink)', color: '#fff' }}>Open admin</span>
             </span>
           </div>
           <div className={s.stats}>

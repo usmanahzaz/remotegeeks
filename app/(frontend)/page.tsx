@@ -11,10 +11,10 @@ import s from '@/components/home/home.module.css';
 
 export default async function HomePage() {
   const home = await getContent('home');
-  const { hero, stack, products, compare, customers, ai, infrastructure, pricing, faq, cta } = home;
+  const { hero, stack, products, customers, ai, infrastructure, pricing, faq, cta } = home;
   const pricingTabs = await Promise.all(
-    pricing.tabs.map(async (t) => ({ ...t, plans: (await plansFor(t.value)).map((p) => toDisplay(p, 'month')) })),
-  );
+    pricing.tabs.map(async (t) => ({ ...t, plans: (await plansFor(t.value as 'launchpad' | 'cloud')).map((p) => toDisplay(p, 'month')) })),
+  ).then((tabs) => tabs.filter((t) => t.plans.length > 0)); // a product with nothing on sale gets no tab
 
   return (
     <>
@@ -101,40 +101,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ---------- Compare ---------- */}
-      <section id="compare" className="section section--flush-top">
-        <div className="wrap stack" style={{ gap: 40 }}>
-          <SectionHead eyebrow={compare.eyebrow} title={compare.title} lead={compare.lead} />
-          <Reveal className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col" style={{ width: '24%' }} />
-                  {[['globe', 'Web Hosting'], ['cloud', 'Cloud Hosting']].map(([icon, label]) => (
-                    <th key={label} scope="col">
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span className="icon-tile icon-tile--accent icon-tile--sm"><Icon name={icon as 'globe'} stroke="var(--accent)" /></span>
-                        {label}
-                      </span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {compare.rows.map((r) => (
-                  <tr key={r.label}><th scope="row">{r.label}</th><td>{r.web}</td><td>{r.cloud}</td></tr>
-                ))}
-                <tr>
-                  <td />
-                  <td><ArrowLink href="/web-hosting">Explore Web Hosting</ArrowLink></td>
-                  <td><ArrowLink href="/cloud-hosting">Explore Cloud Hosting</ArrowLink></td>
-                </tr>
-              </tbody>
-            </table>
-          </Reveal>
-        </div>
-      </section>
-
       {/* ---------- Customers ---------- */}
       <section className="section section--tint" style={{ padding: '96px 0' }}>
         <div className="wrap stack" style={{ gap: 44 }}>
@@ -197,7 +163,7 @@ db_url = os.environ[<span style={{ color: '#A8C686' }}>&quot;DATABASE_URL&quot;<
       <section id="pricing" className="section section--tint" style={{ borderBottom: 0 }}>
         <div className="wrap stack" style={{ gap: 36, alignItems: 'center' }}>
           <SectionHead center eyebrow={pricing.eyebrow} title={pricing.title} lead={pricing.lead} />
-          <TabbedPricing tabs={pricingTabs} />
+          {pricingTabs.length > 0 && <TabbedPricing tabs={pricingTabs} />}
         </div>
       </section>
 

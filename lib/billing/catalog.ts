@@ -44,7 +44,7 @@ export const getCatalog = cache(async (): Promise<CatalogPlan[]> => {
 export const plansFor = async (product: CatalogPlan['product']) => (await getCatalog()).filter((p) => p.product === product);
 
 /** Contact form opened on the right topic with the plan named in the message. */
-export const contactHref = (plan: Pick<CatalogPlan, 'slug' | 'product'>) => `/contact?topic=${plan.product === 'cloud' ? 'cloud' : 'web'}&plan=${encodeURIComponent(plan.slug)}`;
+export const contactHref = (plan: Pick<CatalogPlan, 'slug' | 'product'>) => `/contact?topic=${plan.product === 'cloud' ? 'cloud' : 'sales'}&plan=${encodeURIComponent(plan.slug)}`;
 
 export const checkoutHref = (slug: string, interval: 'month' | 'year') => `/panel/checkout?plan=${encodeURIComponent(slug)}&interval=${interval}`;
 
@@ -66,7 +66,8 @@ export function toDisplay(plan: CatalogPlan, interval: 'month' | 'year', units?:
     price: formatMoney(cents),
     unit: plan.usageBased && !baseUnit.includes('usage') ? `${baseUnit} + usage` : baseUnit,
     cta: askUs ? 'Contact us' : plan.cta,
-    href: askUs ? contactHref(plan) : checkoutHref(plan.slug, yearly ? 'year' : 'month'),
+    // Launchpad plans are bought on their own page in the portal (plan picker, then payment)
+    href: askUs ? contactHref(plan) : plan.product === 'launchpad' ? `/panel/launchpad/plans?plan=${encodeURIComponent(plan.slug)}&interval=${yearly ? 'year' : 'month'}` : checkoutHref(plan.slug, yearly ? 'year' : 'month'),
     featured: !!plan.featured,
     features: plan.features,
   };

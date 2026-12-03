@@ -220,7 +220,7 @@ export default async function GoogleWorkspacePage() {
           <Reveal className={`card ${x.panel}`}>
             <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="migrate" size={16} stroke="var(--accent)" /></span>
             <h3>Bring your email with you</h3>
-            <p>Google’s migration tools copy mail, contacts and calendars from Outlook, Microsoft 365, cPanel and most other providers. We’ll point you to the right tool and help plan the switch so nothing gets lost.</p>
+            <p>Google’s migration tools copy mail, contacts and calendars from Outlook, Microsoft 365 and most other providers. We’ll point you to the right tool and help plan the switch so nothing gets lost.</p>
             <ol className={x.steps}><li>Create your users</li><li>Import existing mail</li><li>Switch your MX records</li></ol>
           </Reveal>
           <Reveal className={`card ${x.panel}`}>

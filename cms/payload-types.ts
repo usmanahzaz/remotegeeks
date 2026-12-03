@@ -181,7 +181,6 @@ export interface Config {
     'launchpad-settings': LaunchpadSetting;
     'site-settings': SiteSetting;
     home: Home;
-    'web-hosting': WebHosting;
     'premium-email': PremiumEmail;
     'cloud-hosting': CloudHosting;
     launchpad: Launchpad;
@@ -197,7 +196,6 @@ export interface Config {
     'launchpad-settings': LaunchpadSettingsSelect<false> | LaunchpadSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
-    'web-hosting': WebHostingSelect<false> | WebHostingSelect<true>;
     'premium-email': PremiumEmailSelect<false> | PremiumEmailSelect<true>;
     'cloud-hosting': CloudHostingSelect<false> | CloudHostingSelect<true>;
     launchpad: LaunchpadSelect<false> | LaunchpadSelect<true>;
@@ -3270,19 +3268,6 @@ export interface Home {
       result?: string | null;
     };
   };
-  compare?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    lead?: string | null;
-    rows?:
-      | {
-          label?: string | null;
-          web?: string | null;
-          cloud?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
   customers?: {
     eyebrow?: string | null;
     title?: string | null;
@@ -3430,279 +3415,6 @@ export interface Home {
   faq?: {
     eyebrow?: string | null;
     title?: string | null;
-    items?:
-      | {
-          q?: string | null;
-          a?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  cta?: {
-    title?: string | null;
-    text?: string | null;
-    primary?: {
-      label?: string | null;
-      href?: string | null;
-    };
-    secondary?: {
-      label?: string | null;
-      href?: string | null;
-    };
-  };
-  updatedAt?: string | null;
-  createdAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "web-hosting".
- */
-export interface WebHosting {
-  id: number;
-  meta?: {
-    title?: string | null;
-  };
-  hero?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    titleAccent?: string | null;
-    lead?: string | null;
-    primary?: {
-      label?: string | null;
-      href?: string | null;
-    };
-    secondary?: {
-      label?: string | null;
-      href?: string | null;
-    };
-    panel?: {
-      domain?: string | null;
-      meta?: string | null;
-      status?: string | null;
-      stats?:
-        | {
-            label?: string | null;
-            value?: string | null;
-            sub?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      tools?:
-        | {
-            icon?:
-              | (
-                  | 'check'
-                  | 'arrow'
-                  | 'chevron'
-                  | 'menu'
-                  | 'close'
-                  | 'plus'
-                  | 'globe'
-                  | 'cloud'
-                  | 'code'
-                  | 'headset'
-                  | 'layout'
-                  | 'mail'
-                  | 'database'
-                  | 'file'
-                  | 'backup'
-                  | 'shield'
-                  | 'sliders'
-                  | 'briefcase'
-                  | 'bolt'
-                  | 'drive'
-                  | 'lock'
-                  | 'search'
-                  | 'rocket'
-                  | 'layers'
-                  | 'sparkle'
-                  | 'server'
-                  | 'pin'
-                  | 'migrate'
-                  | 'branch'
-                  | 'box'
-                  | 'trend'
-                )
-              | null;
-            label?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      cpanel?: {
-        label?: string | null;
-        tag?: string | null;
-      };
-    };
-  };
-  plans?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    lead?: string | null;
-    billingLabel?: string | null;
-    billing?:
-      | {
-          value?: string | null;
-          label?: string | null;
-          unit?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-    defaultBilling?: string | null;
-    note?: string | null;
-  };
-  performance?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    lead?: string | null;
-    items?:
-      | {
-          icon?:
-            | (
-                | 'check'
-                | 'arrow'
-                | 'chevron'
-                | 'menu'
-                | 'close'
-                | 'plus'
-                | 'globe'
-                | 'cloud'
-                | 'code'
-                | 'headset'
-                | 'layout'
-                | 'mail'
-                | 'database'
-                | 'file'
-                | 'backup'
-                | 'shield'
-                | 'sliders'
-                | 'briefcase'
-                | 'bolt'
-                | 'drive'
-                | 'lock'
-                | 'search'
-                | 'rocket'
-                | 'layers'
-                | 'sparkle'
-                | 'server'
-                | 'pin'
-                | 'migrate'
-                | 'branch'
-                | 'box'
-                | 'trend'
-              )
-            | null;
-          title?: string | null;
-          text?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  wordpress?: {
-    label?: string | null;
-    title?: string | null;
-    text?: string | null;
-    rows?:
-      | {
-          label?: string | null;
-          value?: string | null;
-          tone?: ('green' | 'muted') | null;
-          id?: string | null;
-        }[]
-      | null;
-    toggle?: {
-      label?: string | null;
-      on?: boolean | null;
-    };
-  };
-  email?: {
-    label?: string | null;
-    title?: string | null;
-    text?: string | null;
-    mailboxes?:
-      | {
-          initial?: string | null;
-          address?: string | null;
-          meta?: string | null;
-          accent?: boolean | null;
-          id?: string | null;
-        }[]
-      | null;
-    create?: string | null;
-  };
-  management?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    lead?: string | null;
-    items?:
-      | {
-          icon?:
-            | (
-                | 'check'
-                | 'arrow'
-                | 'chevron'
-                | 'menu'
-                | 'close'
-                | 'plus'
-                | 'globe'
-                | 'cloud'
-                | 'code'
-                | 'headset'
-                | 'layout'
-                | 'mail'
-                | 'database'
-                | 'file'
-                | 'backup'
-                | 'shield'
-                | 'sliders'
-                | 'briefcase'
-                | 'bolt'
-                | 'drive'
-                | 'lock'
-                | 'search'
-                | 'rocket'
-                | 'layers'
-                | 'sparkle'
-                | 'server'
-                | 'pin'
-                | 'migrate'
-                | 'branch'
-                | 'box'
-                | 'trend'
-              )
-            | null;
-          title?: string | null;
-          text?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  migration?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    text?: string | null;
-    cta?: {
-      label?: string | null;
-      href?: string | null;
-    };
-    steps?:
-      | {
-          title?: string | null;
-          text?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  faq?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    note?: {
-      before?: string | null;
-      link?: {
-        label?: string | null;
-        href?: string | null;
-      };
-      after?: string | null;
-    };
     items?:
       | {
           q?: string | null;
@@ -4565,15 +4277,57 @@ export interface Doc {
   breadcrumbRoot?: string | null;
   navLabel?: string | null;
   tocTitle?: string | null;
-  defaultItem?: string | null;
+  defaultPage?: string | null;
   nav?:
     | {
         name?: string | null;
         items?:
           | {
-              key?: string | null;
               label?: string | null;
               page?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  pages?:
+    | {
+        slug?: string | null;
+        section?: string | null;
+        title?: string | null;
+        lede?: string | null;
+        toc?:
+          | {
+              anchorId?: string | null;
+              label?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        blocks?:
+          | {
+              type?: ('heading' | 'text' | 'steps' | 'tip' | 'code') | null;
+              anchorId?: string | null;
+              text?: string | null;
+              items?:
+                | {
+                    value?: string | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              label?: string | null;
+              /**
+               * Advanced: structured data (JSON).
+               */
+              lines?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
               id?: string | null;
             }[]
           | null;
@@ -4587,76 +4341,6 @@ export interface Doc {
     searchLabel?: string | null;
     searchPlaceholder?: string | null;
     searchShortcut?: string | null;
-  };
-  pages?: {
-    cloudQuick?: {
-      slug?: string | null;
-      section?: string | null;
-      title?: string | null;
-      lede?: string | null;
-      toc?:
-        | {
-            anchorId?: string | null;
-            label?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      blocks?:
-        | {
-            type?: ('heading' | 'text' | 'code' | 'tip') | null;
-            anchorId?: string | null;
-            text?: string | null;
-            /**
-             * Advanced: structured data (JSON).
-             */
-            lines?:
-              | {
-                  [k: string]: unknown;
-                }
-              | unknown[]
-              | string
-              | number
-              | boolean
-              | null;
-            label?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-    };
-    webQuick?: {
-      slug?: string | null;
-      section?: string | null;
-      title?: string | null;
-      lede?: string | null;
-      toc?:
-        | {
-            anchorId?: string | null;
-            label?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      blocks?:
-        | {
-            type?: ('heading' | 'text' | 'code' | 'tip') | null;
-            anchorId?: string | null;
-            text?: string | null;
-            /**
-             * Advanced: structured data (JSON).
-             */
-            lines?:
-              | {
-                  [k: string]: unknown;
-                }
-              | unknown[]
-              | string
-              | number
-              | boolean
-              | null;
-            label?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-    };
   };
   search?: {
     emptyTitle?: string | null;
@@ -5361,21 +5045,6 @@ export interface HomeSelect<T extends boolean = true> {
               result?: T;
             };
       };
-  compare?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        lead?: T;
-        rows?:
-          | T
-          | {
-              label?: T;
-              web?: T;
-              cloud?: T;
-              id?: T;
-            };
-      };
   customers?:
     | T
     | {
@@ -5471,217 +5140,6 @@ export interface HomeSelect<T extends boolean = true> {
     | {
         eyebrow?: T;
         title?: T;
-        items?:
-          | T
-          | {
-              q?: T;
-              a?: T;
-              id?: T;
-            };
-      };
-  cta?:
-    | T
-    | {
-        title?: T;
-        text?: T;
-        primary?:
-          | T
-          | {
-              label?: T;
-              href?: T;
-            };
-        secondary?:
-          | T
-          | {
-              label?: T;
-              href?: T;
-            };
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  globalType?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "web-hosting_select".
- */
-export interface WebHostingSelect<T extends boolean = true> {
-  meta?:
-    | T
-    | {
-        title?: T;
-      };
-  hero?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        titleAccent?: T;
-        lead?: T;
-        primary?:
-          | T
-          | {
-              label?: T;
-              href?: T;
-            };
-        secondary?:
-          | T
-          | {
-              label?: T;
-              href?: T;
-            };
-        panel?:
-          | T
-          | {
-              domain?: T;
-              meta?: T;
-              status?: T;
-              stats?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    sub?: T;
-                    id?: T;
-                  };
-              tools?:
-                | T
-                | {
-                    icon?: T;
-                    label?: T;
-                    id?: T;
-                  };
-              cpanel?:
-                | T
-                | {
-                    label?: T;
-                    tag?: T;
-                  };
-            };
-      };
-  plans?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        lead?: T;
-        billingLabel?: T;
-        billing?:
-          | T
-          | {
-              value?: T;
-              label?: T;
-              unit?: T;
-              id?: T;
-            };
-        defaultBilling?: T;
-        note?: T;
-      };
-  performance?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        lead?: T;
-        items?:
-          | T
-          | {
-              icon?: T;
-              title?: T;
-              text?: T;
-              id?: T;
-            };
-      };
-  wordpress?:
-    | T
-    | {
-        label?: T;
-        title?: T;
-        text?: T;
-        rows?:
-          | T
-          | {
-              label?: T;
-              value?: T;
-              tone?: T;
-              id?: T;
-            };
-        toggle?:
-          | T
-          | {
-              label?: T;
-              on?: T;
-            };
-      };
-  email?:
-    | T
-    | {
-        label?: T;
-        title?: T;
-        text?: T;
-        mailboxes?:
-          | T
-          | {
-              initial?: T;
-              address?: T;
-              meta?: T;
-              accent?: T;
-              id?: T;
-            };
-        create?: T;
-      };
-  management?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        lead?: T;
-        items?:
-          | T
-          | {
-              icon?: T;
-              title?: T;
-              text?: T;
-              id?: T;
-            };
-      };
-  migration?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        text?: T;
-        cta?:
-          | T
-          | {
-              label?: T;
-              href?: T;
-            };
-        steps?:
-          | T
-          | {
-              title?: T;
-              text?: T;
-              id?: T;
-            };
-      };
-  faq?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        note?:
-          | T
-          | {
-              before?: T;
-              link?:
-                | T
-                | {
-                    label?: T;
-                    href?: T;
-                  };
-              after?: T;
-            };
         items?:
           | T
           | {
@@ -6318,7 +5776,7 @@ export interface DocsSelect<T extends boolean = true> {
   breadcrumbRoot?: T;
   navLabel?: T;
   tocTitle?: T;
-  defaultItem?: T;
+  defaultPage?: T;
   nav?:
     | T
     | {
@@ -6326,9 +5784,40 @@ export interface DocsSelect<T extends boolean = true> {
         items?:
           | T
           | {
-              key?: T;
               label?: T;
               page?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  pages?:
+    | T
+    | {
+        slug?: T;
+        section?: T;
+        title?: T;
+        lede?: T;
+        toc?:
+          | T
+          | {
+              anchorId?: T;
+              label?: T;
+              id?: T;
+            };
+        blocks?:
+          | T
+          | {
+              type?: T;
+              anchorId?: T;
+              text?: T;
+              items?:
+                | T
+                | {
+                    value?: T;
+                    id?: T;
+                  };
+              label?: T;
+              lines?: T;
               id?: T;
             };
         id?: T;
@@ -6342,60 +5831,6 @@ export interface DocsSelect<T extends boolean = true> {
         searchLabel?: T;
         searchPlaceholder?: T;
         searchShortcut?: T;
-      };
-  pages?:
-    | T
-    | {
-        cloudQuick?:
-          | T
-          | {
-              slug?: T;
-              section?: T;
-              title?: T;
-              lede?: T;
-              toc?:
-                | T
-                | {
-                    anchorId?: T;
-                    label?: T;
-                    id?: T;
-                  };
-              blocks?:
-                | T
-                | {
-                    type?: T;
-                    anchorId?: T;
-                    text?: T;
-                    lines?: T;
-                    label?: T;
-                    id?: T;
-                  };
-            };
-        webQuick?:
-          | T
-          | {
-              slug?: T;
-              section?: T;
-              title?: T;
-              lede?: T;
-              toc?:
-                | T
-                | {
-                    anchorId?: T;
-                    label?: T;
-                    id?: T;
-                  };
-              blocks?:
-                | T
-                | {
-                    type?: T;
-                    anchorId?: T;
-                    text?: T;
-                    lines?: T;
-                    label?: T;
-                    id?: T;
-                  };
-            };
       };
   search?:
     | T

@@ -231,6 +231,24 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
+// 2i. Web Hosting and cPanel are gone and the docs were rewritten as separate guides (December 2026). Pages saved
+// before that still carry the old text; they are written again from the current defaults. Checked on live first:
+// nobody had edited any page in the admin, so nothing of anyone's is lost. Runs once per page: afterwards the old
+// wording is no longer there to match. (A page edited later to mention either again would be reset at the next start.)
+{
+  const STALE = /cpanel|\/web-hosting|web hosting/i;
+  for (const [slug, page] of Object.entries(PAGES)) {
+    const doc = (await payload.findGlobal({ slug: slug as keyof typeof PAGES, depth: 0 })) as unknown as Record<string, unknown>;
+    if (!doc?.updatedAt) continue;
+    const { id: _id, updatedAt: _u, createdAt: _c, globalType: _g, ...data } = doc;
+    const noGuides = slug === 'docs' && !(data.pages as unknown[] | undefined)?.length;
+    if (!noGuides && !STALE.test(JSON.stringify(data))) continue;
+    const defaults = page.defaults as Record<string, unknown>;
+    await payload.updateGlobal({ slug: slug as keyof typeof PAGES, data: toCms(defaults, defaults, (p) => mediaIds.get(p)) as never });
+    payload.logger.info(`Rewrote ${page.label} from the current content (Web Hosting and cPanel removed)`);
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

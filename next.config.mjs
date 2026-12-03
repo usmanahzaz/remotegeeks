@@ -10,6 +10,10 @@ const nextConfig = {
   experimental: { serverActions: { bodySizeLimit: '52mb' }, middlewareClientMaxBodySize: '52mb' },
   poweredByHeader: false,
   // OAuth discovery for AI apps connecting to Launchpad's MCP server (lib/launchpad/oauth/core.ts)
+  // The Web Hosting page is gone (WordPress is a Launchpad template now): old links land on Launchpad
+  async redirects() {
+    return [{ source: '/web-hosting', destination: '/launchpad', permanent: true }];
+  },
   async rewrites() {
     const resource = '/api/launchpad/oauth/metadata/resource';
     const server = '/api/launchpad/oauth/metadata/server';

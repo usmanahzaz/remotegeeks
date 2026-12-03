@@ -17,7 +17,7 @@ export const about = {
     title: 'Make the internet easier to build on.',
     paragraphs: [
       'Some customers need a reliable home for a business website and professional email. Others want to push code and see it live in minutes. Most need both at some point.',
-      'So we built two products on one platform: Web Hosting, powered by cPanel, and Cloud Hosting for applications, containers, databases and AI projects. One account, one support team, one bill.',
+      'So we built one platform for all of it: Launchpad to deploy websites and applications, with domains and professional email alongside. One account, one support team, one bill.',
     ],
   },
 
@@ -34,10 +34,10 @@ export const about = {
 
   story: {
     eyebrow: 'Our story',
-    title: 'From shared hosting to cloud apps.',
+    title: 'From domains and email to cloud apps.',
     milestones: [
-      { year: '[YEAR]', title: 'RemoteGeeks is founded', text: 'Web hosting, email and domains for small businesses.' },
-      { year: '[YEAR]', title: 'WordPress and business hosting', text: 'NVMe storage, one-click WordPress and free migrations.' },
+      { year: '[YEAR]', title: 'RemoteGeeks is founded', text: 'Domains and email for small businesses.' },
+      { year: '[YEAR]', title: 'Hosting for websites', text: 'Fast storage, free HTTPS and one-click WordPress.' },
       { year: '2026', title: 'Cloud Hosting launches', text: 'Deploy apps, containers, databases and AI projects from GitHub.', current: true },
     ] as Milestone[],
   },

@@ -18,21 +18,6 @@ export type PlanSeed = {
 
 export const PLAN_SEEDS: PlanSeed[] = [
   {
-    slug: 'web-starter', name: 'Starter', product: 'web', monthlyPrice: 5, yearlyPrice: 48, cta: 'Choose Starter',
-    blurb: 'For a personal site, portfolio or landing page.',
-    features: ['1 website', '[N] GB NVMe storage', 'Free SSL certificate', 'cPanel control panel', '[N] email accounts', 'Weekly backups'],
-  },
-  {
-    slug: 'web-business', name: 'Business', product: 'web', monthlyPrice: 12, yearlyPrice: 108, cta: 'Choose Business', featured: true,
-    blurb: 'For growing businesses and WordPress sites.',
-    features: ['[N] websites', '[N] GB NVMe storage', 'One-click WordPress + staging', '[N] business email accounts', 'Daily backups', 'Free website migration'],
-  },
-  {
-    slug: 'web-agency', name: 'Agency', product: 'web', monthlyPrice: 29, yearlyPrice: 276, cta: 'Choose Agency',
-    blurb: 'For agencies managing many client websites.',
-    features: ['[N] websites', '[N] GB NVMe storage', 'Unlimited SSL certificates', '[N] business email accounts', 'Daily backups', 'Priority technical support'],
-  },
-  {
     slug: 'cloud-hobby', name: 'Hobby', product: 'cloud', monthlyPrice: 5, usageBased: true, cta: 'Start building',
     blurb: 'For side projects, prototypes and experiments.',
     features: ['Deploy from GitHub', 'Node.js, Python, PHP, React', 'Custom domains + SSL', '[N] vCPU · [N] GB RAM per service', 'Community support'],

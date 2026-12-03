@@ -72,7 +72,7 @@ function inferObject(samples: Record<string, unknown>[]): ObjectShape {
 
 /* ---------------- Payload field generation ---------------- */
 
-const ACRONYMS: Record<string, string> = { ai: 'AI', faq: 'FAQ', cta: 'CTA', ssl: 'SSL', url: 'URL', href: 'Link', toc: 'Contents', seo: 'SEO', api: 'API', cpanel: 'cPanel', src: 'Image file', alt: 'Alt text' };
+const ACRONYMS: Record<string, string> = { ai: 'AI', faq: 'FAQ', cta: 'CTA', ssl: 'SSL', url: 'URL', href: 'Link', toc: 'Contents', seo: 'SEO', api: 'API', src: 'Image file', alt: 'Alt text' };
 const label = (key: string) =>
   key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')

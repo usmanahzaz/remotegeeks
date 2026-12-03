@@ -8,7 +8,7 @@ export const comingSoon = {
   eyebrow: 'Launching soon',
   title: 'Hosting for websites and apps,',
   titleAccent: 'almost here.',
-  lead: 'RemoteGeeks brings cPanel web hosting and cloud infrastructure together in one account, with real engineers behind it. We are now signing our first customers on founding contracts.',
+  lead: 'RemoteGeeks brings app hosting, domains and email together in one account, with real engineers behind it. We are now signing our first customers on founding contracts.',
   perks: [
     'Founding-customer pricing, locked in while you stay with us',
     'Free migration of your websites and apps, done by our team',
@@ -31,5 +31,5 @@ export const comingSoon = {
     successText: 'We’ll be in touch soon about founding contracts.',
     error: 'Something went wrong. Please try again in a moment.',
   },
-  footerNote: 'Web hosting and cloud infrastructure, built by engineers.',
+  footerNote: 'App hosting, domains and email, built by engineers.',
 };

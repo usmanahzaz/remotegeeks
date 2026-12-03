@@ -115,3 +115,11 @@
 .tocLink:hover { color: var(--ink); }
 .tocLink[aria-current='true'] { color: var(--accent); border-left-color: var(--accent); }
 @media (max-width: 1100px) { .toc { display: none; } }
+
+/* Numbered steps, inline code and links inside guides */
+.navItem { text-decoration: none; display: block; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.65; color: var(--ink-2); list-style: decimal; }
+.steps li { padding-left: 4px; }
+.steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps strong { font-weight: 600; color: var(--ink); }
+.inlineCode { padding: 2px 6px; border-radius: 6px; background: var(--bg-2); font: 0.9em var(--font-mono, ui-monospace, monospace); color: var(--ink); overflow-wrap: anywhere; }

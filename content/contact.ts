@@ -25,13 +25,14 @@ export const contact = {
     topicLabel: 'What can we help with?',
     topicAria: 'Topic',
     topics: [
-      { value: 'web', label: 'Web Hosting' },
+      { value: 'launchpad', label: 'Launchpad' },
+      { value: 'domains', label: 'Domains & Email' },
       { value: 'cloud', label: 'Cloud Hosting' },
       { value: 'sales', label: 'Sales' },
       { value: 'support', label: 'Support' },
       { value: 'billing', label: 'Billing' },
     ] as ContactTopic[],
-    defaultTopic: 'web',
+    defaultTopic: 'launchpad',
     optionalLabel: '(optional)',
     fields: [
       { name: 'name', label: 'Full name', autoComplete: 'name', placeholder: 'Jane Cooper' },

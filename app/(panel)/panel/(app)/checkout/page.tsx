@@ -36,7 +36,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
       <div className={`enter ${s.pageHead}`}>
         <div>
           <h1 className={s.pageTitle}>Order {productName}</h1>
-          <p className={s.pageLead}>For {organisation.name}. <Link href={plan.product === 'web' ? '/web-hosting#plans' : '/cloud-hosting#pricing'} className="link-inline">Compare plans</Link></p>
+          <p className={s.pageLead}>For {organisation.name}. <Link href={plan.product === 'web' ? '/#pricing' : '/cloud-hosting#pricing'} className="link-inline">Compare plans</Link></p>
         </div>
       </div>
       {sp.cancelled && <Notice tone="info">Payment cancelled — nothing was charged. You can try again whenever you’re ready.</Notice>}

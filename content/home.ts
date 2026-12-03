@@ -29,12 +29,12 @@ export const home = {
     ],
     website: {
       domain: 'brambleandrye.com',
-      meta: 'Business plan · WordPress 6 · PHP 8.3',
+      meta: 'WordPress · Launchpad',
       stats: [
         { label: 'SSL', value: 'Active', sub: 'Auto-renews' },
         { label: 'Storage', value: 'NVMe', sub: '34% used' },
         { label: 'Email', value: '3 mailboxes', sub: '@brambleandrye.com' },
-        { label: 'Last backup', value: '04:00', sub: 'Today' },
+        { label: 'Last deploy', value: '04:00', sub: 'Today' },
       ],
       tools: [
         { icon: 'layout', label: 'WordPress' },
@@ -42,27 +42,27 @@ export const home = {
         { icon: 'globe', label: 'Domains' },
         { icon: 'database', label: 'MySQL' },
         { icon: 'file', label: 'Files' },
-        { icon: 'backup', label: 'Backups' },
+        { icon: 'sliders', label: 'Variables' },
       ] as { icon: IconName; label: string }[],
     },
   },
 
   stack: {
     label: 'Works with the stack you already use',
-    items: ['GitHub', 'Docker', 'Node.js', 'Python', 'PHP', 'React', 'PostgreSQL', 'MySQL', 'WordPress', 'cPanel'],
+    items: ['GitHub', 'Docker', 'Node.js', 'Python', 'PHP', 'React', 'PostgreSQL', 'MySQL', 'WordPress', 'Next.js'],
   },
 
   products: {
     eyebrow: 'Products',
-    title: 'Two products. One platform.',
-    lead: 'Host a website on cPanel or ship an application from GitHub, with the same account, the same support and one bill.',
+    title: 'Apps, domains and email. One platform.',
+    lead: 'Ship an application from GitHub, then give it a name and a mailbox, with the same account, the same support and one bill.',
     web: {
-      label: 'Web Hosting',
-      title: 'Hosting Made Simple.',
-      text: 'Reliable hosting for websites, businesses and WordPress projects.',
-      features: ['Website Hosting', 'WordPress Hosting', 'Business Email', 'Domains and SSL', 'Easy cPanel Management'],
-      link: { label: 'Explore Web Hosting', href: '/web-hosting' },
-      chips: ['brambleandrye.com', 'SSL active', 'hello@ mailbox', 'WordPress 6', 'Daily backup'],
+      label: 'Domains & Email',
+      title: 'Your Name. Your Inbox.',
+      text: 'Register your domain and put professional email on it in a few clicks.',
+      features: ['Domain Registration', 'Domain Transfers', 'Free WHOIS Privacy', 'DNS Management', 'Premium Email', 'Google Workspace'],
+      link: { label: 'Search domains', href: '/domains' },
+      chips: ['brambleandrye.com', 'hello@ mailbox', 'WHOIS privacy on', 'Auto-renew on'],
     },
     cloud: {
       label: 'Cloud Hosting',
@@ -73,21 +73,6 @@ export const home = {
       command: 'git push origin main',
       result: 'api.kitefield.app',
     },
-  },
-
-  compare: {
-    eyebrow: 'Compare',
-    title: 'Which one is right for you?',
-    lead: 'Both run on the same platform and the same account. Many customers use both.',
-    rows: [
-      { label: 'Best for', web: 'Websites, WordPress, online stores and business email', cloud: 'Web apps, APIs, containers and AI projects' },
-      { label: 'You manage it with', web: 'cPanel', cloud: 'The RemoteGeeks dashboard' },
-      { label: 'How you publish', web: 'Upload files, FTP or one-click installers', cloud: 'Push to GitHub, or deploy a Docker image' },
-      { label: 'Languages', web: 'PHP and WordPress', cloud: 'Node.js, Python, PHP, React and any Dockerfile' },
-      { label: 'Databases', web: 'MySQL', cloud: 'Managed PostgreSQL and MySQL' },
-      { label: 'Email', web: 'Business mailboxes included', cloud: 'Bring your own provider' },
-      { label: 'Pricing', web: 'Fixed monthly plans', cloud: 'Base plan plus usage' },
-    ] as { label: string; web: string; cloud: string }[],
   },
 
   customers: {
@@ -139,7 +124,7 @@ export const home = {
       { icon: 'lock', title: 'SSL Certificates', text: 'Issued and renewed automatically for every domain.' },
       { icon: 'backup', title: 'Automated Backups', text: 'Scheduled backups with point-and-click restore.' },
       { icon: 'shield', title: 'Security Protection', text: 'Firewalls, malware scanning and isolated accounts.' },
-      { icon: 'sliders', title: 'Easy Management', text: 'cPanel for websites, a focused dashboard for apps.' },
+      { icon: 'sliders', title: 'Easy Management', text: 'One dashboard for your apps, domains and email.' },
       { icon: 'headset', title: 'Technical Support', text: 'Engineers who understand both hosting and code.' },
     ] as Feature[],
   },
@@ -150,10 +135,10 @@ export const home = {
     lead: 'Pick a product, then a plan. Upgrade or downgrade anytime.',
     tabs: [
       {
-        value: 'web' as 'web' | 'cloud', label: 'Web Hosting', link: { label: 'Compare every Web Hosting feature', href: '/web-hosting#plans' },
+        value: 'launchpad' as 'launchpad' | 'cloud', label: 'Launchpad', link: { label: 'See everything in Launchpad', href: '/launchpad#pricing' },
       },
       {
-        value: 'cloud' as 'web' | 'cloud', label: 'Cloud Hosting', link: { label: 'Compare every Cloud Hosting feature', href: '/cloud-hosting#pricing' },
+        value: 'cloud' as 'launchpad' | 'cloud', label: 'Cloud Hosting', link: { label: 'Compare every Cloud Hosting feature', href: '/cloud-hosting#pricing' },
       },
     ],
   },
@@ -162,11 +147,11 @@ export const home = {
     eyebrow: 'FAQ',
     title: 'Questions, answered.',
     items: [
-      { q: 'What is the difference between Web Hosting and Cloud Hosting?', a: 'Web Hosting is for websites, WordPress and business email, managed in cPanel. Cloud Hosting is for applications: you deploy from GitHub or Docker and we run, scale and secure them.' },
-      { q: 'Can I use both products on one account?', a: 'Yes. Websites and applications live side by side in the same RemoteGeeks account, with one support team and one bill.' },
-      { q: 'Do you migrate existing websites?', a: 'Yes. Request a migration and our team moves your files, databases and email from your current host.' },
+      { q: 'What can I do with RemoteGeeks?', a: 'Deploy websites and applications with Launchpad, register domains, and add professional email with Premium Email or Google Workspace. Everything lives in one account.' },
+      { q: 'Can I use everything on one account?', a: 'Yes. Apps, domains and email live side by side in the same RemoteGeeks account, with one support team and one bill.' },
+      { q: 'Can I run WordPress?', a: 'Yes. Launchpad has a WordPress template: one click creates the site with its own database on its own address, and you can add your domain afterwards.' },
       { q: 'Which languages does Cloud Hosting support?', a: 'Node.js, Python, PHP and React are detected automatically. Anything else can be deployed with a Dockerfile.' },
-      { q: 'Is SSL included?', a: 'Yes. Certificates are issued and renewed automatically for every domain on both products.' },
+      { q: 'Is SSL included?', a: 'Yes. Certificates are issued and renewed automatically for every app and every domain you connect.' },
     ] as FaqItem[],
   },
 
