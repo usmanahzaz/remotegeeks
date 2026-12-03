@@ -5,13 +5,13 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
-import { connectGithub, listRepos, quickDeploy } from '@/lib/launchpad/actions';
+import { connectGithub, listRepos, quickDeploy, uploadDeploy } from '@/lib/launchpad/actions';
 import type { Repo } from '@/lib/launchpad/github';
 import p from '@/components/panel/panel.module.css';
 import b from './board.module.css';
 
 type Install = { id: number; login: string };
-type View = 'menu' | 'github';
+type View = 'menu' | 'github' | 'upload';
 
 /**
  * "+ New" on the board. GitHub repository: connect GitHub once, pick a repository, and it deploys with the settings we
@@ -75,6 +75,24 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
     });
   };
 
+  const [zip, setZip] = useState<File | null>(null);
+  const [zipName, setZipName] = useState('');
+  const upload = () => {
+    if (!zip) return setError('Choose a .zip file of your project.');
+    if (zip.size > 25 * 1024 * 1024) return setError('The zip is larger than 25 MB. Leave out node_modules and build output.');
+    setError(null);
+    setDeploying(zip.name);
+    start(async () => {
+      const fd = new FormData();
+      fd.set('file', zip);
+      fd.set('name', zipName);
+      const r = await uploadDeploy(fd);
+      if (!r.ok) { setDeploying(null); return setError(r.error); }
+      const q = new URLSearchParams({ ...(r.missingEnv.length ? { needs: r.missingEnv.slice(0, 12).join(',') } : {}), ...(r.secrets.length ? { left: r.secrets.slice(0, 5).join(',') } : {}) });
+      router.push(`/panel/launchpad/apps/${r.ref}${q.size ? `?${q}` : ''}`);
+    });
+  };
+
   if (!canManage) return null;
   const trigger = variant === 'hero'
     ? <button type="button" className="btn btn--dark" onClick={() => setView('github')}><Icon name="branch" size={16} /> Deploy from GitHub</button>
@@ -86,10 +104,10 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
       {/* On <body>: an animated or transformed parent (the empty-board card) would otherwise trap the overlay inside it */}
       {view && mounted && createPortal(
         <div className={b.backdrop} onClick={(e) => { if (e.target === e.currentTarget && !deploying) setView(null); }}>
-          <div className={b.dialog} role="dialog" aria-modal="true" aria-label={view === 'menu' ? 'What do you want to deploy?' : 'Deploy a GitHub repository'}>
+          <div className={b.dialog} role="dialog" aria-modal="true" aria-label={view === 'menu' ? 'What do you want to deploy?' : view === 'upload' ? 'Upload your files' : 'Deploy a GitHub repository'}>
             <div className={b.dialogHead}>
-              {view === 'github' && !deploying && <button type="button" className={b.iconBtn} onClick={() => setView('menu')} aria-label="Back"><Icon name="arrow" size={16} style={{ transform: 'rotate(180deg)' }} /></button>}
-              <h2>{view === 'menu' ? 'What do you want to deploy?' : deploying ? 'Deploying' : 'Deploy a GitHub repository'}</h2>
+              {view !== 'menu' && !deploying && <button type="button" className={b.iconBtn} onClick={() => setView('menu')} aria-label="Back"><Icon name="arrow" size={16} style={{ transform: 'rotate(180deg)' }} /></button>}
+              <h2>{view === 'menu' ? 'What do you want to deploy?' : deploying ? 'Deploying' : view === 'upload' ? 'Upload your files' : 'Deploy a GitHub repository'}</h2>
               {!deploying && <button type="button" className={b.iconBtn} onClick={() => setView(null)} aria-label="Close"><Icon name="close" size={16} /></button>}
             </div>
             <div className={b.dialogBody}>
@@ -108,6 +126,11 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
                     <span><strong>GitHub repository</strong><small>Pick a repository and it’s live in about a minute. Redeploys on every push.</small></span>
                     <Icon name="chevron" size={15} />
                   </button>
+                  <button type="button" className={b.option} onClick={() => setView('upload')}>
+                    <span className={b.optionIcon}><Icon name="file" size={17} /></span>
+                    <span><strong>Upload files</strong><small>No GitHub needed: upload a .zip of your site or app.</small></span>
+                    <Icon name="chevron" size={15} />
+                  </button>
                   <Link href="/panel/launchpad/new/prompt" className={b.option}>
                     <span className={b.optionIcon}><Icon name="sparkle" size={17} /></span>
                     <span><strong>Describe it</strong><small>Tell the assistant what to deploy and review its plan.</small></span>
@@ -123,8 +146,20 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
                 <div className={b.deploying} role="status">
                   <span className={p.spinner} />
                   <strong>{deploying}</strong>
-                  <small>Reading the code, choosing the build settings and starting the first deployment…</small>
+                  <small>{view === 'upload' ? 'Uploading, reading the files, choosing the build settings and starting the first deployment…' : 'Reading the code, choosing the build settings and starting the first deployment…'}</small>
                 </div>
+              ) : view === 'upload' ? (
+                <>
+                  <p style={{ fontSize: 14, lineHeight: 1.55 }}>Zip your project folder and upload it. Works for static sites (an index.html), Node apps (package.json) and Python apps (requirements.txt).</p>
+                  <label className={b.drop}>
+                    <input type="file" accept=".zip,application/zip,application/x-zip-compressed" onChange={(e) => { const f = e.target.files?.[0] ?? null; setZip(f); setError(null); if (f && !zipName) setZipName(f.name.replace(/\.zip$/i, '').slice(0, 60)); }} />
+                    <Icon name="file" size={20} />
+                    <span>{zip ? <><strong>{zip.name}</strong> · {zip.size < 1048576 ? `${Math.max(1, Math.round(zip.size / 1024))} KB` : `${(zip.size / 1048576).toFixed(1)} MB`}</> : <><strong>Choose a .zip file</strong> · up to 25 MB</>}</span>
+                  </label>
+                  <label className="field">App name<input className="input" value={zipName} onChange={(e) => setZipName(e.target.value)} placeholder="my-site" maxLength={60} /></label>
+                  <div><button type="button" className="btn btn--dark" onClick={upload} disabled={pending || !zip}><Icon name="rocket" size={16} /> Upload and deploy</button></div>
+                  <p className={b.foot}>Leave out node_modules and build output; we install and build for you. Files named .env are not uploaded: add those values under Variables. To update the app later, upload a new zip from its page.</p>
+                </>
               ) : !install ? (
                 <>
                   <p style={{ fontSize: 14, lineHeight: 1.55 }}>{demo ? 'Launchpad is in preview mode: connect the demo repositories to try a deployment.' : 'Connect your GitHub account and choose which repositories Launchpad may deploy. You can change that on GitHub at any time; we only read the code.'}</p>

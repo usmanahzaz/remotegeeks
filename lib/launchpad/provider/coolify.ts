@@ -89,6 +89,7 @@ export function brandLogLine(text: string): string {
   if (/coollabsio\/coolify-helper|helper image/i.test(text)) return 'Preparing the Launchpad build environment.';
   if (/^\s*Generating nixpacks configuration with:/i.test(text)) return 'Generating the build plan.';
   return text
+    .replace(/https?:\/\/[^\s"']+\/api\/launchpad\/bundles\/\d+\?[^\s"']*/g, 'your uploaded files') // the signed download link stays private
     .replace(/coollabsio\/[\w.-]+(:[\w.-]+)?/gi, 'launchpad-builder')
     .replace(/\bCOOLIFY_/g, 'LAUNCHPAD_')
     .replace(/coolify/gi, (m) => (m[0] === 'C' ? 'Launchpad' : 'launchpad'));
@@ -193,6 +194,11 @@ export class CoolifyProvider implements DeploymentProvider {
     if (spec.limits) Object.assign(b, this.limitsBody(spec.limits));
     if (spec.domains) b.domains = spec.domains.map(httpsUrl).join(',');
     if (spec.source?.kind === 'github') b.git_branch = spec.source.branch;
+    if (spec.source?.kind === 'upload') {
+      // Built from our recipe: the engine's own build settings don't apply (and build_pack must stay "dockerfile")
+      for (const k of ['build_pack', 'install_command', 'build_command', 'start_command', 'base_directory', 'publish_directory', 'dockerfile_location', 'is_preview_deployments_enabled']) delete b[k];
+      if (spec.source.dockerfile) b.dockerfile = Buffer.from(spec.source.dockerfile).toString('base64');
+    }
     return b;
   }
 
@@ -215,6 +221,14 @@ export class CoolifyProvider implements DeploymentProvider {
         build_pack: spec.buildPack,
         ports_exposes: String(spec.port),
       });
+      await this.ensureDataVolume(r.uuid);
+      return { ref: r.uuid };
+    }
+    if (spec.source.kind === 'upload') {
+      if (!spec.source.dockerfile) throw new ProviderError('The uploaded files aren’t ready to build. Upload them again.', 'upload app without a recipe');
+      const body: Json = { ...common };
+      delete body.is_auto_deploy_enabled;
+      const r = await this.call<{ uuid: string }>('POST', '/applications/dockerfile', { ...body, ports_exposes: String(spec.port) });
       await this.ensureDataVolume(r.uuid);
       return { ref: r.uuid };
     }

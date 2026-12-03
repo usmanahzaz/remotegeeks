@@ -78,10 +78,11 @@ export const LaunchpadApps: CollectionConfig = {
       name: 'source',
       type: 'group',
       fields: [
-        { name: 'kind', type: 'select', defaultValue: 'github', options: [{ label: 'GitHub repository', value: 'github' }, { label: 'Docker image', value: 'image' }] },
+        { name: 'kind', type: 'select', defaultValue: 'github', options: [{ label: 'GitHub repository', value: 'github' }, { label: 'Docker image', value: 'image' }, { label: 'Uploaded files', value: 'upload' }] },
         { type: 'row', fields: [{ name: 'repo', type: 'text', admin: { description: 'owner/name' } }, { name: 'branch', type: 'text' }] },
         { name: 'installation', type: 'relationship', relationTo: 'launchpad-github-installations' },
         { name: 'image', type: 'text' },
+        { name: 'bundle', type: 'relationship', relationTo: 'launchpad-bundles', admin: { description: 'Uploaded files: the version that is deployed next' } },
       ],
     },
     {
@@ -279,6 +280,27 @@ export const LaunchpadStorage: CollectionConfig = {
   ],
 };
 
+/**
+ * Files uploaded to deploy without GitHub (a zip in the portal, or files sent by an AI tool). The files themselves are
+ * our own archive on the media volume (media/launchpad-bundles); this is the record of each version.
+ */
+export const LaunchpadBundles: CollectionConfig = {
+  slug: 'launchpad-bundles',
+  labels: { singular: 'Uploaded files', plural: 'Uploaded files' },
+  admin: { group: GROUP, useAsTitle: 'label', defaultColumns: ['label', 'organisation', 'app', 'version', 'sizeBytes', 'createdAt'] },
+  access: { ...orgAccess, create: () => false, update: () => false },
+  fields: [
+    organisation,
+    { type: 'row', fields: [{ name: 'app', type: 'relationship', relationTo: 'launchpad-apps', index: true }, { name: 'version', type: 'number', required: true, defaultValue: 1 }] },
+    { name: 'label', type: 'text', admin: { readOnly: true } },
+    { type: 'row', fields: [{ name: 'fileCount', type: 'number' }, { name: 'sizeBytes', type: 'number' }, { name: 'via', type: 'select', defaultValue: 'upload', options: [{ label: 'Portal upload', value: 'upload' }, { label: 'AI tool', value: 'ai' }] }] },
+    { name: 'sha256', type: 'text', admin: { readOnly: true } },
+    // Name of the archive on disk (random, never the customer's file name)
+    { name: 'file', type: 'text', required: true, access: { read: () => false }, admin: { hidden: true } },
+    { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
+  ],
+};
+
 /** Apps that registered themselves for "Sign in with RemoteGeeks" to Launchpad's MCP server (OAuth dynamic client registration, e.g. Claude). */
 export const LaunchpadOAuthClients: CollectionConfig = {
   slug: 'launchpad-oauth-clients',
@@ -322,4 +344,4 @@ export const LaunchpadOAuthGrants: CollectionConfig = {
   ],
 };
 
-export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadOAuthClients, LaunchpadOAuthGrants, LaunchpadStorage];
+export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadOAuthClients, LaunchpadOAuthGrants, LaunchpadBundles, LaunchpadStorage];

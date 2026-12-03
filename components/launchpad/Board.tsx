@@ -21,7 +21,7 @@ export function Board({ projects, activeRef = null, linkHosts = true, children }
               <Link key={a.ref} href={`/panel/launchpad/apps/${a.ref}`} className={`${b.card} ${activeRef === a.ref ? b.cardActive : ''}`} aria-current={activeRef === a.ref ? 'true' : undefined}>
                 <span className={b.cardTop}>
                   <span className={s.mark} aria-hidden="true">{appMark(a.name)}</span>
-                  <span className={b.cardName}><strong>{a.name}</strong><small>{a.repo ? <><Icon name="branch" size={12} />{a.repo}</> : a.framework ?? 'App'}</small></span>
+                  <span className={b.cardName}><strong>{a.name}</strong><small>{a.repo ? <><Icon name="branch" size={12} />{a.repo}</> : a.uploaded ? <><Icon name="file" size={12} />Uploaded files{a.framework ? ` · ${a.framework}` : ''}</> : a.framework ?? 'App'}</small></span>
                 </span>
                 {a.host && <span className={b.cardHost} title={linkHosts ? a.host : undefined}><Icon name="globe" size={12} />{a.host}</span>}
                 <span className={b.cardFoot}>

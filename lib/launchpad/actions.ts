@@ -140,6 +140,49 @@ export async function quickDeploy(installationId: number, repo: string): Promise
   } catch (err) { return fail(err); }
 }
 
+/* ---------------- Deploy from uploaded files (no GitHub) ---------------- */
+
+async function zipFrom(fd: FormData) {
+  const file = fd.get('file');
+  if (!(file instanceof File) || !file.size) throw new ProviderError('Choose a .zip file of your project.');
+  const { LIMITS, readZip, BundleError } = await import('./bundle');
+  if (file.size > LIMITS.zipBytes) throw new ProviderError(`The zip is larger than ${Math.round(LIMITS.zipBytes / 1048576)} MB. Leave out node_modules and build output.`);
+  try {
+    return { name: file.name, files: readZip(Buffer.from(await file.arrayBuffer())) };
+  } catch (err) {
+    if (err instanceof BundleError) throw new ProviderError(err.message);
+    throw err;
+  }
+}
+
+/** "+ New → Upload files": a zip of the project becomes an app, built with the settings we detect. */
+export async function uploadDeploy(fd: FormData): Promise<Result<{ ref: string; missingEnv: string[]; secrets: string[] }>> {
+  try {
+    const { organisation, actor, customer } = await ctx();
+    if (!customer._verified) return { ok: false, error: 'Please confirm your email address before your first deployment (check your inbox for the link).' };
+    if (!(await allowed('order', `lpcreate:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const { name, files } = await zipFrom(fd);
+    const { createUploadApp } = await import('./uploads');
+    const r = await createUploadApp({ organisationId: organisation.id, name: String(fd.get('name') ?? '').trim() || name, files, via: 'upload' }, actor);
+    revalidatePath('/panel/launchpad');
+    return { ok: true, ref: r.ref, missingEnv: r.missingEnv, secrets: r.left.secrets };
+  } catch (err) { return fail(err); }
+}
+
+/** A new zip for an app that was deployed from files: replaces its code and redeploys. */
+export async function uploadNewVersion(ref: string, fd: FormData): Promise<Result<{ version: number; secrets: string[] }>> {
+  try {
+    const { organisation, actor } = await ctx();
+    if (!(await allowed('order', `lpcreate:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    const { files } = await zipFrom(fd);
+    const { deployNewVersion } = await import('./uploads');
+    const r = await deployNewVersion(app, files, 'upload', actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
+    return { ok: true, version: r.version, secrets: r.left.secrets };
+  } catch (err) { return fail(err); }
+}
+
 /* ---------------- Create + deploy ---------------- */
 
 export type NewAppForm = {

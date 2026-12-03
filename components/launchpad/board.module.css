@@ -75,6 +75,12 @@ a.chip:hover { border-color: var(--line-2); }
 .deploying strong { font-size: 15px; }
 .deploying small { color: var(--muted); font-size: 13px; }
 .foot { font-size: 12.5px; color: var(--muted); }
+/* Upload a zip */
+.drop { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; border: 1.5px dashed var(--line-2); background: var(--bg); cursor: pointer; font-size: 14px; color: var(--ink-2); transition: border-color 160ms, background 160ms; }
+.drop:hover, .drop:focus-within { border-color: var(--ink); background: var(--surface); }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop svg { flex: none; color: var(--muted); }
+.drop span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes bd-fade { from { opacity: 0; } }
 @keyframes bd-rise { from { transform: translateY(10px); opacity: 0.6; } }
 

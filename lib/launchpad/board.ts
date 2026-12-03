@@ -3,7 +3,7 @@ import type { Customer } from '@/cms/payload-types';
 import { getPayloadClient } from '@/lib/panel/session';
 
 /** What the Launchpad board shows: projects, each with its apps as cards. */
-export type BoardApp = { ref: string; name: string; status: string; host: string | null; framework: string | null; repo: string | null; branch: string | null; deployedAt: string | null };
+export type BoardApp = { ref: string; name: string; status: string; host: string | null; framework: string | null; repo: string | null; branch: string | null; deployedAt: string | null; uploaded: boolean };
 export type BoardProject = { id: number; name: string; apps: BoardApp[] };
 export type BoardData = { projects: BoardProject[]; total: number; inProgress: boolean };
 
@@ -18,6 +18,7 @@ export async function loadBoard(organisationId: number, customer: Customer): Pro
   const card = (a: (typeof apps.docs)[number]): BoardApp => ({
     ref: a.ref, name: a.name, status: a.status, host: a.network?.defaultHost ?? null, framework: a.build?.framework ?? null,
     repo: a.source?.repo ?? null, branch: a.source?.branch ?? null, deployedAt: a.lastDeployedAt ?? null,
+    uploaded: a.source?.kind === 'upload',
   });
   return {
     projects: projects.docs.map((p) => ({ id: p.id, name: p.name, apps: apps.docs.filter((a) => idOf(a.project) === p.id).map(card) })).filter((p) => p.apps.length > 0),

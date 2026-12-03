@@ -27,6 +27,11 @@ export default async function AppSettings({ params }: { params: Promise<{ ref: s
   return (
     <>
       {pending && canManage && <RedeployBanner appRef={ref} />}
+      {app.source?.kind === 'upload' ? (
+        <Section title="Source">
+          <p className="muted" style={{ fontSize: 14, padding: '0 20px 18px', lineHeight: 1.55 }}>This app runs files you uploaded, so there is no branch and nothing deploys automatically. To update it, use <strong>Upload new version</strong> on the Overview tab.</p>
+        </Section>
+      ) : (
       <Section title="Source">
         <SettingsForm
           appRef={ref}
@@ -39,6 +44,7 @@ export default async function AppSettings({ params }: { params: Promise<{ ref: s
           ]}
         />
       </Section>
+      )}
       <Section title="Build and run" delay={60}>
         <SettingsForm
           appRef={ref}

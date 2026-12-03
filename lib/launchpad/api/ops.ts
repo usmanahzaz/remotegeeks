@@ -228,3 +228,35 @@ export async function removeDomain(auth: ApiAuth, ref: string, hostname: string)
   await removeAppDomain(docs[0], a, { customerId: auth.customerId ?? undefined });
   return { ok: true, hostname };
 }
+
+/* ---------------- Deploy files directly (no GitHub) ---------------- */
+
+export type FileInput = { path: string; content: string; encoding?: 'utf8' | 'base64' };
+
+/**
+ * Files sent by an AI tool become a new app, or a new version of an app that was deployed from files.
+ * Same rules as a portal upload (lib/launchpad/uploads.ts), with the smaller limits of a chat.
+ */
+export async function deployFiles(auth: ApiAuth, input: { app?: string; name?: string; files: FileInput[] }) {
+  requireScope(auth, 'deploy');
+  const files = input.files.map((f) => ({ path: f.path, data: Buffer.from(f.content, f.encoding === 'base64' ? 'base64' : 'utf8') }));
+  const { createUploadApp, deployNewVersion } = await import('../uploads');
+  const actor = actorOf(auth);
+  const r = input.app
+    ? await deployNewVersion(await appFor(auth, input.app), files, 'ai', actor)
+    : await createUploadApp({ organisationId: auth.organisationId, name: input.name ?? 'my-app', files, via: 'ai' }, actor);
+  const app = await appFor(auth, r.ref);
+  const payload = await getPayloadClient();
+  const dep = (await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, overrideAccess: true })).docs[0];
+  return {
+    app: r.ref,
+    url: app.network?.defaultHost ? `https://${app.network.defaultHost}` : null,
+    version: r.version,
+    detected: r.framework,
+    deployment_id: dep?.id ?? null,
+    status: dep?.status ?? 'queued',
+    next: 'Poll get_deployment_status with deployment_id until it is live or failed.',
+    ...(r.missingEnv.length ? { variables_needed: r.missingEnv, note: 'The code expects these variables. Ask the user for the values and set them with set_env_var, then call deploy.' } : {}),
+    ...(r.left.secrets.length ? { not_uploaded: r.left.secrets, why: 'Files holding secrets are never uploaded. Set their values with set_env_var instead.' } : {}),
+  };
+}

@@ -31,10 +31,12 @@ async function log(payload: Payload, actor: Actor, action: string, entity: strin
   await audit(payload, { action: `launchpad.${action}`, actorType: actor.customerId ? 'customer' : 'system', actorId: actor.customerId ? String(actor.customerId) : undefined, entity, entityId: String(entityId), meta: { via: actor.via, ...meta } });
 }
 
-export function specOf(app: LaunchpadApp, installationId = ''): AppSpec {
+export function specOf(app: LaunchpadApp, installationId = '', dockerfile = ''): AppSpec {
   return {
     name: app.ref,
-    source: app.source?.kind === 'image' ? { kind: 'image', image: app.source.image ?? '' } : { kind: 'github', repo: app.source?.repo ?? '', branch: app.source?.branch ?? 'main', installationId },
+    source: app.source?.kind === 'image' ? { kind: 'image', image: app.source.image ?? '' }
+      : app.source?.kind === 'upload' ? { kind: 'upload', dockerfile } // empty: the recipe stays as it is (it is refreshed at every deployment)
+        : { kind: 'github', repo: app.source?.repo ?? '', branch: app.source?.branch ?? 'main', installationId },
     buildPack: (app.build?.buildPack ?? 'nixpacks') as BuildPack,
     installCommand: app.build?.installCommand,
     buildCommand: app.build?.buildCommand,
@@ -56,7 +58,7 @@ export type CreateAppInput = {
   projectId?: number | null;
   projectName?: string | null;
   name: string;
-  source: { kind: 'github'; repo: string; branch: string; installationId: number };
+  source: { kind: 'github'; repo: string; branch: string; installationId: number } | { kind: 'upload'; bundleId: number };
   build: { framework: string; buildPack: BuildPack; packageManager?: string | null; runtimeVersion?: string | null; installCommand?: string | null; buildCommand?: string | null; startCommand?: string | null; rootDirectory?: string | null; dockerfilePath?: string | null; publishDirectory?: string | null; detected?: Record<string, string> };
   port: number;
   healthCheckPath?: string | null;
@@ -96,10 +98,12 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
       name: input.name.trim().slice(0, 60),
       ref,
       status: 'created',
-      source: { kind: 'github', repo: input.source.repo, branch: input.source.branch, installation: input.source.installationId },
+      source: input.source.kind === 'upload'
+        ? { kind: 'upload', bundle: input.source.bundleId }
+        : { kind: 'github', repo: input.source.repo, branch: input.source.branch, installation: input.source.installationId },
       build: { ...input.build, detected: input.build.detected ?? {} },
       network: { port: input.port, healthCheckPath: input.healthCheckPath || '/', defaultHost: `${ref}.${appDomain()}` },
-      autoDeploy: true,
+      autoDeploy: input.source.kind === 'github', // uploads have no "push": a new version is a new upload
       previews: false,
       limits: { cpus: ent.cpus, memoryMb: ent.memoryMb },
       createdBy: actor.customerId,
@@ -114,7 +118,8 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
     await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { status: 'failed' } });
     throw err;
   }
-  await log(payload, actor, 'app_created', 'launchpad-apps', app.id, { ref, repo: input.source.repo, branch: input.source.branch });
+  if (input.source.kind === 'upload') await payload.update({ collection: 'launchpad-bundles', id: input.source.bundleId, overrideAccess: true, data: { app: app.id } });
+  await log(payload, actor, 'app_created', 'launchpad-apps', app.id, input.source.kind === 'upload' ? { ref, source: 'uploaded files' } : { ref, repo: input.source.repo, branch: input.source.branch });
   const deployment = await startDeployment(app.id, actor, { commit: input.commit ?? null });
   return { app, deployment };
 }
@@ -127,7 +132,8 @@ async function provisionApp(payload: Payload, app: LaunchpadApp) {
   // The engine needs GitHub's own installation number (not our record id) to pull the repository
   const instId = app.source?.installation ? idOf(app.source.installation) : null;
   const inst = instId ? await payload.findByID({ collection: 'launchpad-github-installations', id: instId, depth: 0, overrideAccess: true }).catch(() => null) : null;
-  const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, inst?.installationId ?? ''), serverRef: settings?.defaultServerRef || null });
+  const recipe = app.source?.kind === 'upload' ? (await (await import('./upload-source')).uploadRecipe(payload, app)).dockerfile : '';
+  const { ref: providerRef } = await provider.createApplication(project.providerRef ?? '', { ...specOf(app, inst?.installationId ?? '', recipe), serverRef: settings?.defaultServerRef || null });
   await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { providerRef } });
   app.providerRef = providerRef;
   const vars = await payload.find({ collection: 'launchpad-env-vars', where: { app: { equals: app.id } }, limit: 500, depth: 0, overrideAccess: true });
@@ -169,10 +175,19 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
   }
 
   const rollback = opts.rollbackOf;
+  // Uploaded files: the build recipe gets a fresh download link for the current version (links are short-lived),
+  // and reflects the current settings (commands, port). Always a full build: the content is what changed.
+  let upload: { version: number; sha256: string } | null = null;
+  if (app.source?.kind === 'upload' && !rollback) {
+    const r = await (await import('./upload-source')).uploadRecipe(payload, app);
+    await provider.updateApplication(appRef, { source: { kind: 'upload', dockerfile: r.dockerfile }, port: app.network?.port ?? r.port });
+    upload = r.bundle;
+    opts = { ...opts, commit: opts.commit ?? { sha: r.bundle.sha256.slice(0, 12), message: `Uploaded files, version ${r.bundle.version}`, author: '' } };
+  }
   // Build settings (commands, root directory, …) changed since the last attempt: build from scratch, because the
   // engine otherwise reuses the previous image for the same commit
   const last = (await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, overrideAccess: true })).docs[0];
-  const force = !!app.settingsChangedAt && (!last?.startedAt || app.settingsChangedAt > last.startedAt);
+  const force = !!upload || (!!app.settingsChangedAt && (!last?.startedAt || app.settingsChangedAt > last.startedAt));
   const { deploymentRef } = rollback?.providerRef ? await provider.rollback(appRef, rollback.providerRef) : await provider.deploy(appRef, { commitSha: opts.commit?.sha, force });
   const trigger = rollback ? 'rollback' : actor.via === 'ai' ? 'ai' : actor.via === 'api' ? 'api' : actor.via === 'push' ? 'push' : 'user';
   const dep = await payload.create({
@@ -270,6 +285,8 @@ export async function deleteApp(appId: number, actor: Actor) {
   for (const c of ['launchpad-env-vars', 'launchpad-app-domains', 'launchpad-deployments'] as const) {
     await payload.delete({ collection: c, where: { app: { equals: appId } }, overrideAccess: true });
   }
+  // Before the app row goes: the files' records point at it, and lose that link when it is deleted
+  if (app.source?.kind === 'upload') await (await import('./upload-source')).deleteBundles(payload, appId).catch((err) => console.error('[launchpad] bundle cleanup failed', err));
   await payload.delete({ collection: 'launchpad-apps', id: appId, overrideAccess: true });
   await log(payload, actor, 'app_deleted', 'launchpad-apps', appId, { app: app.ref, repo: app.source?.repo });
 }

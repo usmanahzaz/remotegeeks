@@ -8,14 +8,19 @@ import { loadApp } from '@/lib/launchpad/load';
 import { syncDeployment } from '@/lib/launchpad/service';
 import { needsRedeploy } from '@/lib/launchpad/manage';
 import { RedeployBanner } from '@/components/launchpad/DomainsPanel';
+import { UploadVersion } from '@/components/launchpad/UploadVersion';
 import s from '@/components/launchpad/portal.module.css';
 import p from '@/components/panel/panel.module.css';
 
-export default async function AppOverview({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ needs?: string }> }) {
+export default async function AppOverview({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ needs?: string; left?: string }> }) {
   const { ref } = await params;
   const needs = ((await searchParams).needs ?? '').split(',').map((k) => k.trim()).filter((k) => /^[A-Za-z_][A-Za-z0-9_]{0,80}$/.test(k)).slice(0, 12);
   const { app, customer, canManage } = await loadApp(ref);
   const payload = await getPayloadClient();
+  const uploaded = app.source?.kind === 'upload';
+  const bundleId = uploaded && app.source?.bundle ? (typeof app.source.bundle === 'object' ? app.source.bundle.id : app.source.bundle) : null;
+  const bundle = bundleId ? await payload.findByID({ collection: 'launchpad-bundles', id: bundleId, depth: 0, overrideAccess: true }).catch(() => null) : null;
+  const left = ((await searchParams).left ?? '').split(',').map((k) => k.trim()).filter((k) => /^[\w./-]{1,80}$/.test(k)).slice(0, 5);
   const { docs } = await payload.find({ collection: 'launchpad-deployments', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 1, depth: 0, user: customer, overrideAccess: false });
   const latest = docs[0] ? await syncDeployment(docs[0]) : null;
   const running = latest && ['queued', 'building', 'deploying'].includes(latest.status);
@@ -26,12 +31,16 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
       {needs.length > 0 && (
         <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="sliders" size={16} /><span>Your code expects {needs.length === 1 ? 'a variable' : 'these variables'} we couldn’t fill in: <strong>{needs.join(', ')}</strong>. If the app doesn’t start, <Link href={`${base}/variables`} className="link-inline">add {needs.length === 1 ? 'it' : 'them'} under Variables</Link> and redeploy.</span></div>
       )}
+      {left.length > 0 && (
+        <div className={`${p.notice} ${p.noticeInfo}`} role="status"><Icon name="lock" size={16} /><span>We didn’t upload <strong>{left.join(', ')}</strong>: secrets don’t belong in the build. <Link href={`${base}/variables`} className="link-inline">Add those values under Variables</Link> and redeploy.</span></div>
+      )}
+      {uploaded && canManage && <UploadVersion appRef={ref} version={bundle?.version ?? null} />}
       {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}
       <Section title="App">
         <div className={s.facts}>
           <div className={s.fact}><span>Framework</span><strong>{app.build?.framework ?? '—'}</strong></div>
-          <div className={s.fact}><span>Source</span><strong title={app.source?.repo ?? ''}>{app.source?.repo ?? app.source?.image ?? '—'}</strong></div>
-          <div className={s.fact}><span>Branch</span><strong>{app.source?.branch ?? '—'}{app.autoDeploy ? ' · auto-deploy' : ''}</strong></div>
+          <div className={s.fact}><span>Source</span><strong title={app.source?.repo ?? ''}>{uploaded ? `Uploaded files${bundle ? ` · ${bundle.fileCount ?? 0} files` : ''}` : app.source?.repo ?? app.source?.image ?? '—'}</strong></div>
+          <div className={s.fact}><span>{uploaded ? 'Version' : 'Branch'}</span><strong>{uploaded ? (bundle ? `Version ${bundle.version}` : '—') : <>{app.source?.branch ?? '—'}{app.autoDeploy ? ' · auto-deploy' : ''}</>}</strong></div>
           <div className={s.fact}><span>Port</span><strong>{app.network?.port ?? '—'}</strong></div>
           <div className={s.fact}><span>Resources</span><strong>{app.limits?.cpus ?? 0.5} vCPU · {app.limits?.memoryMb ?? 512} MB</strong></div>
           <div className={s.fact}><span>Last deployed</span><strong>{ago(app.lastDeployedAt)}</strong></div>

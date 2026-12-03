@@ -30,7 +30,7 @@ async function handle(req: Request) {
     if (body.trimStart().startsWith('[')) return Response.json({ jsonrpc: '2.0', error: { code: -32600, message: 'Batched requests aren’t supported. Send one message per request.' }, id: null }, { status: 400 });
   }
   const server = launchpadMcpServer(auth);
-  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: 256_000 });
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: 2_500_000 /* deploy_files carries a small project (1 MB of files, more as JSON/base64) */ });
   await server.connect(transport);
   try {
     const res = await transport.handleRequest(req);

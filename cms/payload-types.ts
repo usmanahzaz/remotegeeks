@@ -100,6 +100,7 @@ export interface Config {
     'launchpad-api-tokens': LaunchpadApiToken;
     'launchpad-oauth-clients': LaunchpadOauthClient;
     'launchpad-oauth-grants': LaunchpadOauthGrant;
+    'launchpad-bundles': LaunchpadBundle;
     'launchpad-storage': LaunchpadStorage;
     media: Media;
     users: User;
@@ -160,6 +161,7 @@ export interface Config {
     'launchpad-api-tokens': LaunchpadApiTokensSelect<false> | LaunchpadApiTokensSelect<true>;
     'launchpad-oauth-clients': LaunchpadOauthClientsSelect<false> | LaunchpadOauthClientsSelect<true>;
     'launchpad-oauth-grants': LaunchpadOauthGrantsSelect<false> | LaunchpadOauthGrantsSelect<true>;
+    'launchpad-bundles': LaunchpadBundlesSelect<false> | LaunchpadBundlesSelect<true>;
     'launchpad-storage': LaunchpadStorageSelect<false> | LaunchpadStorageSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -1320,7 +1322,7 @@ export interface LaunchpadApp {
   ref: string;
   status: 'created' | 'building' | 'deploying' | 'live' | 'failed' | 'stopped' | 'suspended';
   source?: {
-    kind?: ('github' | 'image') | null;
+    kind?: ('github' | 'image' | 'upload') | null;
     /**
      * owner/name
      */
@@ -1328,6 +1330,10 @@ export interface LaunchpadApp {
     branch?: string | null;
     installation?: (number | null) | LaunchpadGithubInstallation;
     image?: string | null;
+    /**
+     * Uploaded files: the version that is deployed next
+     */
+    bundle?: (number | null) | LaunchpadBundle;
   };
   build?: {
     framework?: string | null;
@@ -1406,6 +1412,25 @@ export interface LaunchpadGithubInstallation {
    */
   mock?: boolean | null;
   suspendedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-bundles".
+ */
+export interface LaunchpadBundle {
+  id: number;
+  organisation: number | Organisation;
+  app?: (number | null) | LaunchpadApp;
+  version: number;
+  label?: string | null;
+  fileCount?: number | null;
+  sizeBytes?: number | null;
+  via?: ('upload' | 'ai') | null;
+  sha256?: string | null;
+  file: string;
+  createdBy?: (number | null) | Customer;
   updatedAt: string;
   createdAt: string;
 }
@@ -1854,6 +1879,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-oauth-grants';
         value: number | LaunchpadOauthGrant;
+      } | null)
+    | ({
+        relationTo: 'launchpad-bundles';
+        value: number | LaunchpadBundle;
       } | null)
     | ({
         relationTo: 'launchpad-storage';
@@ -2500,6 +2529,7 @@ export interface LaunchpadAppsSelect<T extends boolean = true> {
         branch?: T;
         installation?: T;
         image?: T;
+        bundle?: T;
       };
   build?:
     | T
@@ -2704,6 +2734,24 @@ export interface LaunchpadOauthGrantsSelect<T extends boolean = true> {
   approvedAt?: T;
   lastUsedAt?: T;
   revokedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-bundles_select".
+ */
+export interface LaunchpadBundlesSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  version?: T;
+  label?: T;
+  fileCount?: T;
+  sizeBytes?: T;
+  via?: T;
+  sha256?: T;
+  file?: T;
+  createdBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }

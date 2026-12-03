@@ -59,6 +59,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
                 <div className={s.appSub}>
                   <LpStatus status={app.status} />
                   {app.source?.repo && <span className={b.src}><Icon name="branch" size={12} />{app.source.repo} · {app.source.branch}</span>}
+                  {app.source?.kind === 'upload' && <span className={b.src}><Icon name="file" size={12} />Uploaded files</span>}
                 </div>
               </div>
             </div>

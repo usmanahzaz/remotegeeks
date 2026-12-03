@@ -12,7 +12,9 @@ export type DatabaseEngine = 'postgresql' | 'mysql' | 'redis';
 
 export type AppSource =
   | { kind: 'github'; repo: string; branch: string; installationId: string }
-  | { kind: 'image'; image: string };
+  | { kind: 'image'; image: string }
+  /** Uploaded files: built from a recipe (Dockerfile) that downloads them. Empty = leave the recipe as it is. */
+  | { kind: 'upload'; dockerfile: string };
 
 export type ResourceLimits = { cpus: number; memoryMb: number };
 
