@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "remotegeeks-launchpad": {
+      "type": "http",
+      "url": "https://portal.remotegeeks.com/api/launchpad/mcp"
+    }
+  }
+}

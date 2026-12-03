@@ -1,0 +1,17 @@
+{
+  "name": "remotegeeks",
+  "description": "RemoteGeeks plugins for Claude Code.",
+  "owner": { "name": "RemoteGeeks", "email": "support@remotegeeks.com", "url": "https://remotegeeks.com" },
+  "plugins": [
+    {
+      "name": "remotegeeks-launchpad",
+      "source": "./",
+      "description": "Deploy and manage your web apps on RemoteGeeks Launchpad from Claude.",
+      "version": "1.0.0",
+      "category": "deployment",
+      "tags": ["deploy", "hosting", "devops"],
+      "homepage": "https://remotegeeks.com/docs/use-claude-with-launchpad",
+      "license": "MIT"
+    }
+  ]
+}

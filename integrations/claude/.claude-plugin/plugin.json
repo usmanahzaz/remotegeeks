@@ -1,0 +1,11 @@
+{
+  "name": "remotegeeks-launchpad",
+  "displayName": "RemoteGeeks Launchpad",
+  "version": "1.0.0",
+  "description": "Deploy and manage your web apps on RemoteGeeks Launchpad from Claude: put a folder or repository online, follow the build, read logs, set variables, add domains and roll back.",
+  "author": { "name": "RemoteGeeks", "email": "support@remotegeeks.com", "url": "https://remotegeeks.com" },
+  "homepage": "https://remotegeeks.com/docs/use-claude-with-launchpad",
+  "repository": "https://github.com/Remote-Geeks/remotegeeks-claude-plugin",
+  "license": "MIT",
+  "keywords": ["deploy", "hosting", "launchpad", "remotegeeks", "mcp", "nextjs", "wordpress", "python", "node"]
+}
