@@ -29,7 +29,7 @@ DESIRED_S = 300             # how often the full list of accounts and apps is re
 SNAPSHOTS_TTL_S = 30 * 60   # cached snapshot list per account
 REPORT_ALL_S = 6 * 3600     # every app's list re-sent this often, in case a report was lost
 PRUNE_S = 7 * 86400         # unused data is cleaned out of a repository this often
-NOTHING_RETRY_S = 6 * 3600  # an app with nothing to back up is looked at again after this
+NOTHING_RETRY_S = 30 * 60   # an app with nothing to back up is looked at again after this (or at once if its databases change)
 SLACK_S = 10 * 60           # a backup counts as due this much before the schedule says
 HOST = 'launchpad'
 REF = re.compile(r'^[A-Za-z0-9_.-]{3,80}$')
@@ -302,7 +302,9 @@ def tend_account(name, env_name, acct):
     for app in apps:
         handle_jobs(name)   # restores go first: they may be waiting on a customer
         k = (name, org, app['ref'])
-        if time.time() - nothing.get(k, 0) < NOTHING_RETRY_S:
+        # A database connected since the last look makes the app worth backing up straight away
+        nk = (name, org, app['ref'], tuple(sorted(d.get('ref', '') for d in app.get('databases') or [])))
+        if time.time() - nothing.get(nk, 0) < NOTHING_RETRY_S:
             continue
         try:
             if lst is None:
@@ -311,7 +313,7 @@ def tend_account(name, env_name, acct):
             if due(lst, app['ref'], int(acct.get('everyHours') or 24)):
                 sid = backup(name, env_name, acct, app)
                 if sid is None:
-                    nothing[k] = time.time()
+                    nothing[nk] = time.time()
                     continue
                 apply_retention(name, env_name, acct, app['ref'])
                 lst = snapshots(name, env, org, refresh=True)
