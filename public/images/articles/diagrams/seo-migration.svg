@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="seo-t seo-d">
+<title id="seo-t">Moving a website without losing rankings</title>
+<desc id="seo-d">An old URL such as /blog/my-post returns a 301 permanent redirect to its closest new URL, such as /articles/my-post, which returns 200. A 308 is also permanent; a 302 is temporary and the wrong choice. Then: publish a sitemap listing only new, final URLs that return 200; in Google Search Console verify the new site, submit the sitemap and, for a domain change, use Change of Address; after launch, check every old URL returns 301 and watch 404s and the Pages report. Search engines recrawl the new URLs, and rankings may move while they do.</desc>
+<defs>
+<marker id="seo-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.l{font-size:16px}
+.s{font-size:14px;fill:#5e5d59}
+.k{font-size:14px;font-weight:600;fill:#5e5d59}
+.m{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace}
+.c{text-anchor:middle}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.acc{fill:#f5e8e0;stroke:#ebcfc2;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="48" y="60" class="h">Moving URLs without losing rankings</text>
+
+<rect x="48" y="96" width="340" height="116" rx="14" class="card"/>
+<text x="72" y="132" class="k">Old URL</text>
+<text x="72" y="172" class="m" style="font-size:17px;fill:#141413">/blog/my-post</text>
+
+<rect x="452" y="96" width="296" height="116" rx="14" class="acc"/>
+<text x="600" y="150" class="m c" style="font-size:30px;font-weight:600;fill:#a9502f">301</text>
+<text x="600" y="182" class="s c">Permanent redirect</text>
+
+<rect x="812" y="96" width="340" height="116" rx="14" class="card"/>
+<text x="836" y="132" class="k">New URL</text>
+<text x="836" y="172" class="m" style="font-size:17px;fill:#141413">/articles/my-post</text>
+<rect x="1068" y="150" width="60" height="30" rx="15" fill="#e9efe1" stroke="#c9d6bc" stroke-width="1"/>
+<text x="1098" y="170" class="m c" style="font-size:14px;font-weight:600;fill:#4f7a3a">200</text>
+
+<line x1="392" y1="154" x2="446" y2="154" class="ar" marker-end="url(#seo-a)"/>
+<line x1="752" y1="154" x2="806" y2="154" class="ar" marker-end="url(#seo-a)"/>
+<text x="600" y="246" class="s c">Map each old URL to its closest new URL. A 308 also works; a 302 is temporary.</text>
+
+<rect x="48" y="284" width="352" height="136" rx="14" class="card"/>
+<text x="72" y="322" class="b">Sitemap</text>
+<text x="72" y="354" class="s">List only the new, final URLs</text>
+<text x="72" y="378" class="s">that return 200.</text>
+<rect x="424" y="284" width="352" height="136" rx="14" class="card"/>
+<text x="448" y="322" class="b">Search Console</text>
+<text x="448" y="354" class="s">Verify the new site and submit the</text>
+<text x="448" y="378" class="s">sitemap. Changing domain? Use</text>
+<text x="448" y="402" class="s">Change of Address.</text>
+<rect x="800" y="284" width="352" height="136" rx="14" class="card"/>
+<text x="824" y="322" class="b">Monitor</text>
+<text x="824" y="354" class="s">Check every old URL returns 301,</text>
+<text x="824" y="378" class="s">then watch 404s and the Pages</text>
+<text x="824" y="402" class="s">report over the following weeks.</text>
+
+<line x1="224" y1="424" x2="224" y2="486" class="ar" marker-end="url(#seo-a)"/>
+<line x1="600" y1="424" x2="600" y2="486" class="ar" marker-end="url(#seo-a)"/>
+<rect x="48" y="492" width="1104" height="64" rx="14" fill="#f0eee6"/>
+<text x="600" y="530" class="l c">Search engines recrawl the new URLs. Expect some movement in rankings while they do.</text>
+</svg>

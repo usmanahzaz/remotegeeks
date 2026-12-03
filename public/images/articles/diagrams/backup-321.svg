@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="bk-t bk-d">
+<title id="bk-t">The 3-2-1 backup rule</title>
+<desc id="bk-d">Three copies of your data: the live copy in your app's database, a backup in the hosting provider's backup system, and a second backup in separate object storage. The two backups use two different types of storage, and one copy is kept off-site, with another provider or account.</desc>
+<defs>
+<marker id="bk-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.s{font-size:14px;fill:#5e5d59}
+.al{font-size:14px;fill:#a9502f;font-weight:600}
+.c{text-anchor:middle}
+.big{font-size:48px;font-weight:600;fill:#a9502f}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="48" y="60" class="h">The 3-2-1 backup rule</text>
+
+<rect x="48" y="88" width="652" height="292" rx="14" fill="none" stroke="#c9c6b9" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="72" y="118" class="s" style="font-weight:600">Your hosting provider</text>
+<rect x="740" y="88" width="412" height="292" rx="14" fill="#f5e8e0" stroke="#ebcfc2" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="764" y="118" class="al">Off-site: another provider or account</text>
+
+<rect x="80" y="170" width="240" height="110" rx="14" class="card"/>
+<text x="200" y="218" class="b c">Live copy</text>
+<text x="200" y="246" class="s c">Your app's database</text>
+<rect x="420" y="170" width="240" height="110" rx="14" class="card"/>
+<text x="540" y="218" class="b c">Backup 1</text>
+<text x="540" y="246" class="s c">Provider's backup system</text>
+<rect x="826" y="170" width="240" height="110" rx="14" class="card" style="stroke:#a9502f"/>
+<text x="946" y="218" class="b c">Backup 2</text>
+<text x="946" y="246" class="s c">Separate object storage</text>
+
+<line x1="324" y1="225" x2="414" y2="225" class="ar" marker-end="url(#bk-a)"/>
+<path d="M200 284V340H946V288" class="ar" marker-end="url(#bk-a)"/>
+<text x="540" y="364" class="al c">different type of storage, kept off-site</text>
+
+<rect x="48" y="432" width="352" height="124" rx="14" class="card"/>
+<text x="80" y="512" class="big">3</text>
+<text x="144" y="476" class="b">copies</text>
+<text x="144" y="504" class="s">The live copy plus</text>
+<text x="144" y="526" class="s">two backups.</text>
+<rect x="424" y="432" width="352" height="124" rx="14" class="card"/>
+<text x="456" y="512" class="big">2</text>
+<text x="520" y="476" class="b">types of storage</text>
+<text x="520" y="504" class="s">So one failure can't take</text>
+<text x="520" y="526" class="s">out both backups.</text>
+<rect x="800" y="432" width="352" height="124" rx="14" class="card"/>
+<text x="832" y="512" class="big">1</text>
+<text x="896" y="476" class="b">copy off-site</text>
+<text x="896" y="504" class="s">Away from the server, ideally</text>
+<text x="896" y="526" class="s">with another provider.</text>
+</svg>

@@ -89,6 +89,7 @@ export interface Config {
     'supplier-transactions': SupplierTransaction;
     'contact-submissions': ContactSubmission;
     'early-access': EarlyAccess;
+    'newsletter-subscribers': NewsletterSubscriber;
     'launchpad-projects': LaunchpadProject;
     'launchpad-apps': LaunchpadApp;
     'launchpad-deployments': LaunchpadDeployment;
@@ -104,6 +105,7 @@ export interface Config {
     'launchpad-storage': LaunchpadStorage;
     'launchpad-backups': LaunchpadBackup;
     'launchpad-backup-jobs': LaunchpadBackupJob;
+    articles: Article;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -152,6 +154,7 @@ export interface Config {
     'supplier-transactions': SupplierTransactionsSelect<false> | SupplierTransactionsSelect<true>;
     'contact-submissions': ContactSubmissionsSelect<false> | ContactSubmissionsSelect<true>;
     'early-access': EarlyAccessSelect<false> | EarlyAccessSelect<true>;
+    'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     'launchpad-projects': LaunchpadProjectsSelect<false> | LaunchpadProjectsSelect<true>;
     'launchpad-apps': LaunchpadAppsSelect<false> | LaunchpadAppsSelect<true>;
     'launchpad-deployments': LaunchpadDeploymentsSelect<false> | LaunchpadDeploymentsSelect<true>;
@@ -167,6 +170,7 @@ export interface Config {
     'launchpad-storage': LaunchpadStorageSelect<false> | LaunchpadStorageSelect<true>;
     'launchpad-backups': LaunchpadBackupsSelect<false> | LaunchpadBackupsSelect<true>;
     'launchpad-backup-jobs': LaunchpadBackupJobsSelect<false> | LaunchpadBackupJobsSelect<true>;
+    articles: ArticlesSelect<false> | ArticlesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -1301,6 +1305,23 @@ export interface EarlyAccess {
   createdAt: string;
 }
 /**
+ * Sign-ups for new guides by email. Nothing is sent automatically: use this list for the monthly email.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers".
+ */
+export interface NewsletterSubscriber {
+  id: number;
+  email: string;
+  /**
+   * The page they signed up on.
+   */
+  source?: string | null;
+  status?: ('subscribed' | 'unsubscribed') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "launchpad-projects".
  */
@@ -1742,6 +1763,95 @@ export interface LaunchpadBackupJob {
   createdAt: string;
 }
 /**
+ * Guides and tutorials on /resources. Only published articles are shown on the site.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "articles".
+ */
+export interface Article {
+  id: number;
+  title: string;
+  /**
+   * The address: /resources/<slug>. Lowercase letters, numbers and dashes. Changing it breaks old links.
+   */
+  slug: string;
+  /**
+   * One sentence under the title on the article page.
+   */
+  subtitle?: string | null;
+  /**
+   * Shown on cards and in search results. Keep it under 160 characters.
+   */
+  excerpt: string;
+  category:
+    | 'getting-started'
+    | 'tutorials'
+    | 'cloud-hosting'
+    | 'devops'
+    | 'security'
+    | 'wordpress'
+    | 'domains-dns'
+    | 'business-email'
+    | 'technology-trends';
+  author?: string | null;
+  /**
+   * Lowercase keywords, e.g. nodejs, dns, backups.
+   */
+  tags?: string[] | null;
+  /**
+   * 16:9, at least 1600 × 900. Its alt text describes the picture.
+   */
+  featuredImage?: (number | null) | Media;
+  /**
+   * Markdown. ## for sections (they make the table of contents), ### for sub-sections, ```bash for code, > [!TIP] for a callout, | tables |, and ![Alt](/images/articles/diagrams/name.svg "Caption") for a diagram. A section called “Frequently asked questions” with ### questions is also published as FAQ data for search engines.
+   */
+  body: string;
+  /**
+   * Shown under the article. Leave empty to pick from the same category.
+   */
+  relatedArticles?: (number | Article)[] | null;
+  seo?: {
+    /**
+     * Up to 60 characters. Defaults to the title.
+     */
+    title?: string | null;
+    /**
+     * 140–160 characters. Defaults to the excerpt.
+     */
+    description?: string | null;
+    /**
+     * Only if this article was first published elsewhere: the full original address.
+     */
+    canonical?: string | null;
+  };
+  status: 'draft' | 'published';
+  /**
+   * Shown in the Featured row on /resources.
+   */
+  featured?: boolean | null;
+  /**
+   * Set automatically when first published.
+   */
+  publishedAt?: string | null;
+  /**
+   * Shown as “Updated”. Change it when the content changes meaningfully.
+   */
+  contentUpdatedAt?: string | null;
+  /**
+   * For fast-moving topics: when the facts were last checked.
+   */
+  reviewedAt?: string | null;
+  /**
+   * Worked out from the body when saved.
+   */
+  readingTime?: number | null;
+  helpfulYes?: number | null;
+  helpfulNo?: number | null;
+  seedHash?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
@@ -1900,6 +2010,10 @@ export interface PayloadLockedDocument {
         value: number | EarlyAccess;
       } | null)
     | ({
+        relationTo: 'newsletter-subscribers';
+        value: number | NewsletterSubscriber;
+      } | null)
+    | ({
         relationTo: 'launchpad-projects';
         value: number | LaunchpadProject;
       } | null)
@@ -1958,6 +2072,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-backup-jobs';
         value: number | LaunchpadBackupJob;
+      } | null)
+    | ({
+        relationTo: 'articles';
+        value: number | Article;
       } | null)
     | ({
         relationTo: 'media';
@@ -2573,6 +2691,17 @@ export interface EarlyAccessSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers_select".
+ */
+export interface NewsletterSubscribersSelect<T extends boolean = true> {
+  email?: T;
+  source?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "launchpad-projects_select".
  */
 export interface LaunchpadProjectsSelect<T extends boolean = true> {
@@ -2874,6 +3003,40 @@ export interface LaunchpadBackupJobsSelect<T extends boolean = true> {
   finishedAt?: T;
   error?: T;
   requestedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "articles_select".
+ */
+export interface ArticlesSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  subtitle?: T;
+  excerpt?: T;
+  category?: T;
+  author?: T;
+  tags?: T;
+  featuredImage?: T;
+  body?: T;
+  relatedArticles?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        canonical?: T;
+      };
+  status?: T;
+  featured?: T;
+  publishedAt?: T;
+  contentUpdatedAt?: T;
+  reviewedAt?: T;
+  readingTime?: T;
+  helpfulYes?: T;
+  helpfulNo?: T;
+  seedHash?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -4528,6 +4691,9 @@ export interface Resource {
     title?: string | null;
     titleAccent?: string | null;
     lead?: string | null;
+    searchLabel?: string | null;
+    searchPlaceholder?: string | null;
+    searchSubmit?: string | null;
     primary?: {
       label?: string | null;
       href?: string | null;
@@ -4542,19 +4708,35 @@ export interface Resource {
     };
     backdrop?: (number | null) | Media;
   };
+  featured?: {
+    eyebrow?: string | null;
+    title?: string | null;
+  };
+  tutorials?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    linkLabel?: string | null;
+  };
   articles?: {
     eyebrow?: string | null;
     title?: string | null;
     filterLabel?: string | null;
     allLabel?: string | null;
+    emptyTitle?: string | null;
+    emptyText?: string | null;
+    noResultsTitle?: string | null;
+    noResultsText?: string | null;
+    resultsFor?: string | null;
+    clearSearch?: string | null;
+    previous?: string | null;
+    next?: string | null;
+    pagesLabel?: string | null;
     categories?:
       | {
           value?: string | null;
           id?: string | null;
         }[]
       | null;
-    emptyTitle?: string | null;
-    emptyText?: string | null;
     items?:
       | {
           slug?: string | null;
@@ -4575,6 +4757,31 @@ export interface Resource {
     placeholder?: string | null;
     submit?: string | null;
     done?: string | null;
+    error?: string | null;
+  };
+  article?: {
+    breadcrumbHome?: string | null;
+    breadcrumbRoot?: string | null;
+    tocTitle?: string | null;
+    byline?: string | null;
+    published?: string | null;
+    updated?: string | null;
+    reviewed?: string | null;
+    minRead?: string | null;
+    relatedTitle?: string | null;
+    previous?: string | null;
+    next?: string | null;
+    shareTitle?: string | null;
+    copyLink?: string | null;
+    copied?: string | null;
+    feedbackQuestion?: string | null;
+    feedbackYes?: string | null;
+    feedbackNo?: string | null;
+    feedbackThanks?: string | null;
+    support?: {
+      label?: string | null;
+      href?: string | null;
+    };
   };
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -5996,6 +6203,9 @@ export interface ResourcesSelect<T extends boolean = true> {
         title?: T;
         titleAccent?: T;
         lead?: T;
+        searchLabel?: T;
+        searchPlaceholder?: T;
+        searchSubmit?: T;
         primary?:
           | T
           | {
@@ -6016,6 +6226,19 @@ export interface ResourcesSelect<T extends boolean = true> {
             };
         backdrop?: T;
       };
+  featured?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+      };
+  tutorials?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        linkLabel?: T;
+      };
   articles?:
     | T
     | {
@@ -6023,14 +6246,21 @@ export interface ResourcesSelect<T extends boolean = true> {
         title?: T;
         filterLabel?: T;
         allLabel?: T;
+        emptyTitle?: T;
+        emptyText?: T;
+        noResultsTitle?: T;
+        noResultsText?: T;
+        resultsFor?: T;
+        clearSearch?: T;
+        previous?: T;
+        next?: T;
+        pagesLabel?: T;
         categories?:
           | T
           | {
               value?: T;
               id?: T;
             };
-        emptyTitle?: T;
-        emptyText?: T;
         items?:
           | T
           | {
@@ -6053,6 +6283,35 @@ export interface ResourcesSelect<T extends boolean = true> {
         placeholder?: T;
         submit?: T;
         done?: T;
+        error?: T;
+      };
+  article?:
+    | T
+    | {
+        breadcrumbHome?: T;
+        breadcrumbRoot?: T;
+        tocTitle?: T;
+        byline?: T;
+        published?: T;
+        updated?: T;
+        reviewed?: T;
+        minRead?: T;
+        relatedTitle?: T;
+        previous?: T;
+        next?: T;
+        shareTitle?: T;
+        copyLink?: T;
+        copied?: T;
+        feedbackQuestion?: T;
+        feedbackYes?: T;
+        feedbackNo?: T;
+        feedbackThanks?: T;
+        support?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
       };
   updatedAt?: T;
   createdAt?: T;

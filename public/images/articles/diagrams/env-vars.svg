@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="ev-t ev-d">
+<title id="ev-t">How Launchpad handles environment variables</title>
+<desc id="ev-d">Variables are added in the app's Variables tab, where values are hidden and never logged. They are stored encrypted at rest. When the app starts, Launchpad hands the values to it, and the app reads them from process.env, for example PORT, DATABASE_URL and SESSION_SECRET. PORT is set by Launchpad. After changing a variable, press Redeploy now, because values are read at start. Secrets stay out of code and Git: keep .env out of Git and commit .env.example.</desc>
+<defs>
+<marker id="ev-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.l{font-size:16px}
+.s{font-size:14px;fill:#5e5d59}
+.t{font-size:13px;fill:#5e5d59}
+.m{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace}
+.mv{font-size:14px;fill:#141413}
+.c{text-anchor:middle}
+.e{text-anchor:end}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.acc{fill:#f5e8e0;stroke:#ebcfc2;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+.sep{stroke:#e8e6dc;stroke-width:1.5}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="48" y="60" class="h">How Launchpad handles variables</text>
+
+<rect x="48" y="112" width="270" height="280" rx="14" class="card"/>
+<text x="72" y="148" class="b">Variables tab</text>
+<text x="72" y="190" class="m mv">DATABASE_URL</text><text x="294" y="190" class="m s e">••••••</text>
+<line x1="72" y1="206" x2="294" y2="206" class="sep"/>
+<text x="72" y="228" class="m mv">SESSION_SECRET</text><text x="294" y="228" class="m s e">••••••</text>
+<line x1="72" y1="244" x2="294" y2="244" class="sep"/>
+<text x="72" y="266" class="m mv">STRIPE_SECRET_KEY</text><text x="294" y="266" class="m s e">••••••</text>
+<line x1="72" y1="282" x2="294" y2="282" class="sep"/>
+<text x="72" y="304" class="m mv">LOG_LEVEL</text><text x="294" y="304" class="m s e">••••••</text>
+<text x="72" y="360" class="t">Values hidden, never logged</text>
+
+<line x1="322" y1="252" x2="374" y2="252" class="ar" marker-end="url(#ev-a)"/>
+
+<rect x="380" y="172" width="200" height="160" rx="14" class="acc"/>
+<path d="M471 208V200a9 9 0 0 1 18 0V208" fill="none" stroke="#a9502f" stroke-width="3"/>
+<rect x="464" y="207" width="32" height="24" rx="5" fill="#a9502f"/>
+<text x="480" y="266" class="b c" style="font-size:17px">Stored encrypted</text>
+<text x="480" y="292" class="s c">at rest</text>
+
+<line x1="584" y1="252" x2="636" y2="252" class="ar" marker-end="url(#ev-a)"/>
+
+<rect x="642" y="172" width="220" height="160" rx="14" class="card"/>
+<text x="752" y="220" class="b c" style="font-size:17px">Injected at start</text>
+<text x="752" y="250" class="s c">Launchpad hands the</text>
+<text x="752" y="272" class="s c">values to your app</text>
+<text x="752" y="294" class="s c">when it starts</text>
+
+<line x1="866" y1="252" x2="918" y2="252" class="ar" marker-end="url(#ev-a)"/>
+
+<rect x="924" y="132" width="228" height="240" rx="14" class="card"/>
+<text x="948" y="168" class="b">Your app</text>
+<text x="948" y="194" class="m s">reads process.env</text>
+<text x="948" y="236" class="m" style="font-size:15px;fill:#a9502f">PORT</text>
+<text x="948" y="268" class="m" style="font-size:15px;fill:#a9502f">DATABASE_URL</text>
+<text x="948" y="300" class="m" style="font-size:15px;fill:#a9502f">SESSION_SECRET</text>
+<text x="948" y="346" class="t">PORT is set by Launchpad</text>
+
+<rect x="48" y="432" width="1104" height="128" rx="14" fill="#f0eee6"/>
+<text x="80" y="476" class="b" style="font-size:17px">Changed a variable?</text>
+<text x="80" y="506" class="l">Press Redeploy now: values are read at start.</text>
+<line x1="600" y1="456" x2="600" y2="536" stroke="#d9d6ca" stroke-width="1.5"/>
+<text x="632" y="476" class="b" style="font-size:17px">Not in code or Git</text>
+<text x="632" y="506" class="l">Keep .env out of Git. Commit .env.example.</text>
+<text x="632" y="532" class="s">Zip uploads skip .env files on purpose.</text>
+</svg>

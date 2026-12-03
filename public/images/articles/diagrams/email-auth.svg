@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="ea-t ea-d">
+<title id="ea-t">How a receiving server checks SPF, DKIM and DMARC</title>
+<desc id="ea-d">An incoming email from example.com reaches the receiving server. Step 1, SPF: is the sending IP listed in the domain's SPF record in DNS? Step 2, DKIM: does the message signature match the public key in DNS? Step 3, DMARC: did SPF or DKIM pass and match the From domain, which is called alignment? If DMARC passes, the message passes. If it fails, the receiver applies the domain's policy: p=none only reports, p=quarantine treats the message as spam, p=reject refuses it.</desc>
+<defs>
+<marker id="ea-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.l{font-size:16px}
+.s{font-size:14px;fill:#5e5d59}
+.m{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace}
+.c{text-anchor:middle}
+.n{font-size:14px;font-weight:600;fill:#ffffff;text-anchor:middle}
+.pm{font-size:16px;font-weight:600;fill:#a9502f}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.acc{fill:#f5e8e0;stroke:#ebcfc2;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="48" y="64" class="h">How a receiving server checks your mail</text>
+
+<rect x="48" y="250" width="176" height="124" rx="14" class="card"/>
+<text x="136" y="292" class="b c" style="font-size:17px">Incoming email</text>
+<text x="136" y="320" class="s c">From:</text>
+<text x="136" y="344" class="s c m">you@example.com</text>
+<line x1="228" y1="312" x2="274" y2="312" class="ar" marker-end="url(#ea-a)"/>
+
+<rect x="280" y="100" width="600" height="420" rx="14" fill="#f0eee6"/>
+<text x="304" y="136" class="b">Receiving server</text>
+
+<rect x="304" y="156" width="552" height="82" rx="12" class="card"/>
+<circle cx="336" cy="197" r="14" fill="#a9502f"/><text x="336" y="202" class="n">1</text>
+<text x="364" y="188" class="b">SPF</text>
+<text x="364" y="216" class="l">Is the sending IP listed in your SPF record?</text>
+<line x1="580" y1="240" x2="580" y2="262" class="ar" marker-end="url(#ea-a)"/>
+
+<rect x="304" y="266" width="552" height="82" rx="12" class="card"/>
+<circle cx="336" cy="307" r="14" fill="#a9502f"/><text x="336" y="312" class="n">2</text>
+<text x="364" y="298" class="b">DKIM</text>
+<text x="364" y="326" class="l">Does the signature match the public key in DNS?</text>
+<line x1="580" y1="350" x2="580" y2="372" class="ar" marker-end="url(#ea-a)"/>
+
+<rect x="304" y="376" width="552" height="118" rx="12" class="acc"/>
+<circle cx="336" cy="417" r="14" fill="#a9502f"/><text x="336" y="422" class="n">3</text>
+<text x="364" y="408" class="b">DMARC</text>
+<text x="364" y="436" class="l">Did SPF or DKIM pass and match the From</text>
+<text x="364" y="460" class="l">domain (alignment)? Then apply your policy.</text>
+
+<line x1="860" y1="404" x2="914" y2="182" class="ar" marker-end="url(#ea-a)"/>
+<line x1="860" y1="446" x2="914" y2="440" class="ar" marker-end="url(#ea-a)"/>
+
+<rect x="920" y="100" width="232" height="104" rx="14" fill="#e9efe1" stroke="#c9d6bc" stroke-width="1.5"/>
+<text x="944" y="134" class="b" style="fill:#4f7a3a">Pass</text>
+<text x="944" y="162" class="s">SPF or DKIM passed</text>
+<text x="944" y="184" class="s">and is aligned</text>
+
+<rect x="920" y="228" width="232" height="340" rx="14" fill="#f0eee6"/>
+<text x="944" y="262" class="b" style="font-size:17px">Fail: your policy</text>
+<rect x="936" y="280" width="200" height="84" rx="12" class="card"/>
+<text x="956" y="314" class="pm m">p=none</text>
+<text x="956" y="342" class="s">Only report</text>
+<rect x="936" y="378" width="200" height="84" rx="12" class="card"/>
+<text x="956" y="412" class="pm m">p=quarantine</text>
+<text x="956" y="440" class="s">Treat as spam</text>
+<rect x="936" y="476" width="200" height="84" rx="12" class="card"/>
+<text x="956" y="510" class="pm m">p=reject</text>
+<text x="956" y="538" class="s">Refuse the message</text>
+</svg>

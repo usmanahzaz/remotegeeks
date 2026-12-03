@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="dns-t dns-d">
+<title id="dns-t">How a DNS lookup works</title>
+<desc id="dns-d">The browser asks a recursive resolver for example.com. If the resolver has no cached answer, it asks a root server, which points it to the .com TLD servers, which point it to the domain's authoritative nameservers. They hold the records and give the final answer, which the resolver returns to the browser and caches for the record's TTL.</desc>
+<defs>
+<marker id="dns-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.l{font-size:16px}
+.s{font-size:14px;fill:#5e5d59}
+.mu{fill:#5e5d59}
+.m{font-family:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace}
+.c{text-anchor:middle}
+.n{font-size:14px;font-weight:600;fill:#ffffff;text-anchor:middle}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.acc{fill:#f5e8e0;stroke:#ebcfc2;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="48" y="64" class="h">How a DNS lookup works</text>
+<text x="48" y="94" class="l mu">Steps 2 to 4 only happen when the resolver has no cached answer.</text>
+
+<rect x="48" y="250" width="160" height="100" rx="14" class="card"/>
+<text x="128" y="292" class="b c">Browser</text>
+<text x="128" y="320" class="s c m">example.com</text>
+
+<rect x="320" y="220" width="270" height="160" rx="14" class="acc"/>
+<text x="455" y="262" class="b c">Recursive resolver</text>
+<text x="455" y="288" class="s c">ISP or public, e.g. 1.1.1.1</text>
+<rect x="360" y="312" width="190" height="40" rx="20" fill="#ffffff" stroke="#ebcfc2" stroke-width="1.5"/>
+<text x="455" y="337" class="s c" style="fill:#a9502f;font-weight:600">Caches for the TTL</text>
+
+<line x1="212" y1="284" x2="314" y2="284" class="ar" marker-end="url(#dns-a)"/>
+<circle cx="263" cy="260" r="13" fill="#a9502f"/><text x="263" y="265" class="n">1</text>
+<line x1="316" y1="318" x2="214" y2="318" class="ar" marker-end="url(#dns-a)"/>
+<circle cx="263" cy="344" r="13" fill="#a9502f"/><text x="263" y="349" class="n">5</text>
+
+<line x1="596" y1="252" x2="784" y2="166" class="ar" marker-start="url(#dns-a)" marker-end="url(#dns-a)"/>
+<line x1="596" y1="300" x2="784" y2="300" class="ar" marker-start="url(#dns-a)" marker-end="url(#dns-a)"/>
+<line x1="596" y1="348" x2="784" y2="434" class="ar" marker-start="url(#dns-a)" marker-end="url(#dns-a)"/>
+
+<rect x="790" y="110" width="362" height="96" rx="14" class="card"/>
+<text x="814" y="150" class="b">Root server</text>
+<text x="814" y="178" class="s">Points to the .com servers</text>
+<circle cx="1116" cy="158" r="14" fill="#a9502f"/><text x="1116" y="163" class="n">2</text>
+
+<rect x="790" y="252" width="362" height="96" rx="14" class="card"/>
+<text x="814" y="292" class="b">.com TLD servers</text>
+<text x="814" y="320" class="s">Point to your domain's nameservers</text>
+<circle cx="1116" cy="300" r="14" fill="#a9502f"/><text x="1116" y="305" class="n">3</text>
+
+<rect x="790" y="394" width="362" height="96" rx="14" class="card"/>
+<text x="814" y="434" class="b">Authoritative nameservers</text>
+<text x="814" y="462" class="s">Hold your records, give the answer</text>
+<circle cx="1116" cy="442" r="14" fill="#a9502f"/><text x="1116" y="447" class="n">4</text>
+
+<rect x="48" y="516" width="1104" height="56" rx="14" fill="#f0eee6"/>
+<text x="72" y="550" class="l">The resolver caches each answer for the record's TTL. Nothing is pushed out: old answers simply expire.</text>
+</svg>

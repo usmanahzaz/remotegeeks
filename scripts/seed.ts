@@ -14,6 +14,8 @@ import { PAGES } from '../lib/cms/pages';
 import { site } from '../content/site';
 import { fromCms, toCms } from '../lib/cms/schema';
 import { PLAN_SEEDS } from '../content/plans';
+import crypto from 'crypto';
+import { loadArticleFiles, type ArticleSource } from '../lib/resources/files';
 
 const force = process.argv.includes('--force');
 const imagesDir = path.resolve(process.cwd(), 'public/images');
@@ -319,6 +321,71 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
     await payload.updateGlobal({ slug: slug as keyof typeof PAGES, data: toCms(defaults, next as Record<string, unknown>, (p) => mediaIds.get(p)) as never });
     payload.logger.info(`Fixed ${changed} dead link(s) or placeholder(s) in ${page.label}`);
   }
+}
+
+// 2l. Resources articles (December 2026): the knowledge hub's built-in articles (content/articles/*.md) go into the
+// Articles collection, published. An article that already exists is refreshed from its file only while it still matches
+// what this script last wrote (seedHash), so anything edited in the admin stays as it is. Featured images
+// (public/images/articles/<slug>.jpg) are uploaded once; related articles are filled in only where none are set.
+{
+  type Doc = { id: number | string; slug: string; title: string; subtitle?: string | null; excerpt?: string | null; category: string; tags?: string[] | null; body: string; seo?: { title?: string | null; description?: string | null } | null; featured?: boolean | null; reviewedAt?: string | null; seedHash?: string | null; featuredImage?: unknown; relatedArticles?: unknown[] | null };
+  const day = (d?: string | null) => (d ? d.slice(0, 10) : '');
+  const hash = (v: { title: string; subtitle: string; excerpt: string; category: string; tags: string[]; body: string; seoTitle: string; seoDescription: string; featured: boolean; reviewedAt: string }) =>
+    crypto.createHash('sha256').update(JSON.stringify([v.title, v.subtitle, v.excerpt, v.category, v.tags, v.body.trim(), v.seoTitle, v.seoDescription, v.featured, v.reviewedAt])).digest('hex');
+  const ofFile = (a: ArticleSource) => hash({ ...a, reviewedAt: day(a.reviewedAt) });
+  const ofDoc = (d: Doc) => hash({ title: d.title, subtitle: d.subtitle ?? '', excerpt: d.excerpt ?? '', category: d.category, tags: d.tags ?? [], body: d.body ?? '', seoTitle: d.seo?.title ?? '', seoDescription: d.seo?.description ?? '', featured: !!d.featured, reviewedAt: day(d.reviewedAt) });
+  const imagesDirA = path.resolve(process.cwd(), 'public/images/articles');
+  const imageFor = async (a: ArticleSource) => {
+    if (!a.image) return undefined;
+    const file = path.basename(a.image);
+    const local = path.join(imagesDirA, file);
+    const found = await payload.find({ collection: 'media', where: { filename: { equals: file } }, limit: 1 });
+    const cur = found.docs[0];
+    if (cur && cur.filesize !== fs.statSync(local).size && mediaDir) {
+      fs.copyFileSync(local, path.join(mediaDir, file));
+      const meta = await sharp(local).metadata();
+      await payload.update({ collection: 'media', id: cur.id, data: { filesize: fs.statSync(local).size, width: meta.width, height: meta.height, alt: a.imageAlt || cur.alt } as never });
+    }
+    return (cur ?? (await payload.create({ collection: 'media', data: { alt: a.imageAlt || a.title }, filePath: local }))).id;
+  };
+  const files = loadArticleFiles();
+  const ids = new Map<string, number | string>();
+  let created = 0, refreshed = 0, kept = 0;
+  for (const a of files) {
+    const found = await payload.find({ collection: 'articles', where: { slug: { equals: a.slug } }, limit: 1, depth: 0, overrideAccess: true });
+    const doc = found.docs[0] as unknown as Doc | undefined;
+    const data = {
+      title: a.title, slug: a.slug, subtitle: a.subtitle, excerpt: a.excerpt, category: a.category, tags: a.tags, body: a.body,
+      seo: { title: a.seoTitle, description: a.seoDescription }, featured: a.featured, reviewedAt: a.reviewedAt || null,
+      seedHash: ofFile(a),
+    };
+    if (!doc) {
+      const image = await imageFor(a);
+      const d = await payload.create({ collection: 'articles', overrideAccess: true, context: { skipRevalidate: true }, data: { ...data, status: 'published', publishedAt: a.publishedAt, contentUpdatedAt: a.updatedAt !== a.publishedAt ? a.updatedAt : null, featuredImage: image, author: 'RemoteGeeks Editorial Team' } as never });
+      ids.set(a.slug, d.id);
+      created++;
+      continue;
+    }
+    ids.set(a.slug, doc.id);
+    const untouched = !!doc.seedHash && ofDoc(doc) === doc.seedHash;
+    const patch: Record<string, unknown> = {};
+    if (untouched && doc.seedHash !== data.seedHash) Object.assign(patch, data, a.updatedAt !== a.publishedAt ? { contentUpdatedAt: a.updatedAt } : {});
+    else if (!untouched) kept++;
+    if (!doc.featuredImage && a.image) patch.featuredImage = await imageFor(a);
+    if (Object.keys(patch).length) {
+      await payload.update({ collection: 'articles', id: doc.id, overrideAccess: true, context: { skipRevalidate: true }, data: patch as never });
+      if (patch.body) refreshed++;
+    }
+  }
+  for (const a of files) {
+    const id = ids.get(a.slug);
+    const want = a.related.map((s) => ids.get(s)).filter((x): x is number | string => x !== undefined);
+    if (!id || !want.length) continue;
+    const doc = (await payload.findByID({ collection: 'articles', id, depth: 0, overrideAccess: true })) as unknown as Doc;
+    if (doc.relatedArticles?.length) continue;
+    await payload.update({ collection: 'articles', id, overrideAccess: true, context: { skipRevalidate: true }, data: { relatedArticles: want } as never });
+  }
+  payload.logger.info(`Resources articles: ${created} added, ${refreshed} refreshed from their files, ${kept} kept as edited in the admin, ${files.length} in total`);
 }
 
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)

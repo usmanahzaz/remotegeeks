@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="ci-t ci-d">
+<title id="ci-t">CI/CD with GitHub Actions and Launchpad</title>
+<desc id="ci-d">Step 1: push to a feature branch. Step 2: GitHub Actions lints and tests every pull request. If checks fail, fix the code and push again. Step 3: the pull request's checks must be green before it can merge. Step 4: merge to main, so only tested code reaches main. Step 5: Launchpad automatically deploys every push to main. Launchpad does not wait for Actions results, so branch protection on main is what keeps untested code out, and Launchpad still health-checks each new version.</desc>
+<defs>
+<marker id="ci-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.l{font-size:15px}
+.s{font-size:14px;fill:#5e5d59}
+.al{font-size:14px;fill:#a9502f;font-weight:600}
+.c{text-anchor:middle}
+.n{font-size:14px;font-weight:600;fill:#ffffff;text-anchor:middle}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.acc{fill:#f5e8e0;stroke:#ebcfc2;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 6}
+.ln{stroke:#d9d6ca;stroke-width:1.5}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="48" y="60" class="h">From push to deploy</text>
+
+<text x="48" y="118" class="s" style="font-weight:600">On GitHub</text>
+<line x1="48" y1="130" x2="922" y2="130" class="ln"/>
+<text x="968" y="118" class="al">On Launchpad</text>
+<line x1="968" y1="130" x2="1152" y2="130" stroke="#ebcfc2" stroke-width="1.5"/>
+
+<rect x="48" y="150" width="184" height="150" rx="14" class="card"/>
+<circle cx="140" cy="182" r="13" fill="#a9502f"/><text x="140" y="187" class="n">1</text>
+<text x="140" y="228" class="b c">Push</text>
+<text x="140" y="256" class="s c">to a feature</text>
+<text x="140" y="278" class="s c">branch</text>
+
+<rect x="278" y="150" width="184" height="150" rx="14" class="card"/>
+<circle cx="370" cy="182" r="13" fill="#a9502f"/><text x="370" y="187" class="n">2</text>
+<text x="370" y="228" class="b c">GitHub Actions</text>
+<text x="370" y="256" class="s c">lint and test</text>
+<text x="370" y="278" class="s c">every pull request</text>
+
+<rect x="508" y="150" width="184" height="150" rx="14" class="card"/>
+<circle cx="600" cy="182" r="13" fill="#a9502f"/><text x="600" y="187" class="n">3</text>
+<text x="600" y="228" class="b c">Pull request</text>
+<text x="600" y="256" class="s c">checks must be</text>
+<text x="600" y="278" class="s c">green to merge</text>
+
+<rect x="738" y="150" width="184" height="150" rx="14" class="card"/>
+<circle cx="830" cy="182" r="13" fill="#a9502f"/><text x="830" y="187" class="n">4</text>
+<text x="830" y="228" class="b c">Merge to main</text>
+<text x="830" y="256" class="s c">only tested code</text>
+<text x="830" y="278" class="s c">reaches main</text>
+
+<rect x="968" y="150" width="184" height="150" rx="14" class="acc"/>
+<circle cx="1060" cy="182" r="13" fill="#a9502f"/><text x="1060" y="187" class="n">5</text>
+<text x="1060" y="228" class="b c">Auto-deploy</text>
+<text x="1060" y="256" class="s c">every push to main</text>
+<text x="1060" y="278" class="s c">deploys</text>
+
+<line x1="236" y1="225" x2="272" y2="225" class="ar" marker-end="url(#ci-a)"/>
+<line x1="466" y1="225" x2="502" y2="225" class="ar" marker-end="url(#ci-a)"/>
+<line x1="696" y1="225" x2="732" y2="225" class="ar" marker-end="url(#ci-a)"/>
+<line x1="926" y1="225" x2="962" y2="225" class="ar" marker-end="url(#ci-a)"/>
+
+<path d="M370 304V364H140V306" class="ar d" marker-end="url(#ci-a)"/>
+<text x="255" y="390" class="al c">checks fail: fix and push again</text>
+
+<rect x="508" y="344" width="644" height="176" rx="14" fill="#f0eee6"/>
+<text x="532" y="380" class="b" style="font-size:17px">Why protect main</text>
+<text x="532" y="410" class="l">Launchpad deploys every push to main and does not wait</text>
+<text x="532" y="434" class="l">for Actions results. Branch protection makes passing</text>
+<text x="532" y="458" class="l">checks a requirement for merging, so the push that</text>
+<text x="532" y="482" class="l">deploys is always tested code. The health check still</text>
+<text x="532" y="506" class="l">has to pass before a new version goes live.</text>
+</svg>

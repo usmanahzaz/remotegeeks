@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="dp-t dp-d">
+<title id="dp-t">How a deploy goes live</title>
+<desc id="dp-d">A push, upload or Redeploy starts a deployment. Launchpad builds the app, then runs a health check: the app must answer with a 2xx status on its port and health check path. Only then does traffic move to the new version and it becomes Live. If the build or health check fails, the previous live version keeps running. You can roll back to any earlier deployment that went live.</desc>
+<defs>
+<marker id="dp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9502f"/></marker>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#3d3d3a}
+.h{font-size:24px;font-weight:600;fill:#141413}
+.b{font-size:18px;font-weight:600;fill:#141413}
+.l{font-size:16px}
+.s{font-size:14px;fill:#5e5d59}
+.mu{fill:#5e5d59}
+.c{text-anchor:middle}
+.card{fill:#ffffff;stroke:#e8e6dc;stroke-width:1.5}
+.acc{fill:#f5e8e0;stroke:#ebcfc2;stroke-width:1.5}
+.ok{fill:#e9efe1;stroke:#c9d6bc;stroke-width:1.5}
+.ar{stroke:#a9502f;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 6}
+</style>
+</defs>
+<rect width="1200" height="600" fill="#faf9f5"/>
+<text x="64" y="64" class="h">How a deploy goes live</text>
+<text x="64" y="94" class="l mu">Traffic moves to a new version only after it passes the health check.</text>
+
+<rect x="64" y="130" width="220" height="100" rx="14" class="card"/>
+<text x="174" y="172" class="b c">Push</text>
+<text x="174" y="200" class="s c">or upload, or Redeploy</text>
+
+<rect x="348" y="130" width="220" height="100" rx="14" class="card"/>
+<text x="458" y="166" class="b c">Build</text>
+<text x="458" y="192" class="s c">Install dependencies</text>
+<text x="458" y="212" class="s c">and run the build</text>
+
+<rect x="632" y="130" width="220" height="100" rx="14" class="card"/>
+<text x="742" y="166" class="b c">Health check</text>
+<text x="742" y="192" class="s c">App must answer 2xx</text>
+<text x="742" y="212" class="s c">on PORT and the path</text>
+
+<rect x="916" y="130" width="220" height="100" rx="14" class="ok"/>
+<text x="1026" y="166" class="b c" style="fill:#4f7a3a">Live</text>
+<text x="1026" y="192" class="s c">Traffic moves to</text>
+<text x="1026" y="212" class="s c">the new version</text>
+
+<line x1="288" y1="180" x2="342" y2="180" class="ar" marker-end="url(#dp-a)"/>
+<line x1="572" y1="180" x2="626" y2="180" class="ar" marker-end="url(#dp-a)"/>
+<line x1="856" y1="180" x2="910" y2="180" class="ar" marker-end="url(#dp-a)"/>
+
+<line x1="458" y1="234" x2="458" y2="294" class="ar d" marker-end="url(#dp-a)"/>
+<line x1="742" y1="234" x2="742" y2="294" class="ar d" marker-end="url(#dp-a)"/>
+<text x="470" y="270" class="s" style="fill:#a9502f;font-weight:600">fails</text>
+<text x="754" y="270" class="s" style="fill:#a9502f;font-weight:600">fails</text>
+
+<rect x="348" y="300" width="504" height="84" rx="14" class="acc"/>
+<text x="600" y="335" class="b c">Previous live version keeps running</text>
+<text x="600" y="362" class="s c">Visitors never see a half-built app</text>
+
+<rect x="64" y="420" width="1072" height="144" rx="14" fill="#f0eee6"/>
+<text x="96" y="462" class="b">Roll back</text>
+<text x="96" y="490" class="s">To any earlier deployment</text>
+<text x="96" y="512" class="s">that went live</text>
+
+<rect x="400" y="446" width="180" height="56" rx="12" class="card"/>
+<text x="490" y="470" class="l c" style="fill:#141413">Earlier deploy</text>
+<text x="490" y="490" class="s c">went live</text>
+<rect x="680" y="446" width="180" height="56" rx="12" class="card"/>
+<text x="770" y="470" class="l c" style="fill:#141413">Earlier deploy</text>
+<text x="770" y="490" class="s c">went live</text>
+<rect x="920" y="446" width="180" height="56" rx="12" class="ok"/>
+<text x="1010" y="470" class="l c" style="fill:#4f7a3a;font-weight:600">Live now</text>
+<text x="1010" y="490" class="s c">current version</text>
+
+<path d="M990 504C990 524 770 524 770 508" class="ar" marker-end="url(#dp-a)"/>
+<path d="M1030 504C1030 540 490 540 490 508" class="ar" marker-end="url(#dp-a)"/>
+<text x="760" y="553" class="s c" style="fill:#a9502f;font-weight:600">roll back</text>
+</svg>

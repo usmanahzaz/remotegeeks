@@ -9,6 +9,8 @@ import { Customers } from './cms/collections/Customers';
 import { Organisations } from './cms/collections/Organisations';
 import { Memberships } from './cms/collections/Memberships';
 import { Media } from './cms/collections/Media';
+import { Articles } from './cms/collections/Articles';
+import { NewsletterSubscribers } from './cms/collections/NewsletterSubscribers';
 import { ContactSubmissions } from './cms/collections/ContactSubmissions';
 import { EarlyAccess } from './cms/collections/EarlyAccess';
 import { AuditLog } from './cms/collections/AuditLog';
@@ -77,7 +79,7 @@ export default buildConfig({
     importMap: { baseDir: dirname },
     components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'], afterNavLinks: ['@/components/admin/PlanLinks#PlanLinks'] },
   },
-  collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, ...launchpadCollections, Media, Users, AuditLog],
+  collections: [Customers, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, NewsletterSubscribers, ...launchpadCollections, Articles, Media, Users, AuditLog],
   globals: [PricingSettings, SupplierSettings, LaunchpadSettings, ...pageGlobals],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },
