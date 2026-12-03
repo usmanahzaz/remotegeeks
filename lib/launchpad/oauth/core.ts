@@ -43,7 +43,7 @@ export function protectedResourceMetadata(origin: string) {
     scopes_supported: [...OAUTH_SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'RemoteGeeks Launchpad',
-    resource_documentation: `${origin}/docs`,
+    resource_documentation: 'https://remotegeeks.com/docs/use-claude-with-launchpad',
   };
 }
 

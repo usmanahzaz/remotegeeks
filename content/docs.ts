@@ -137,6 +137,38 @@ const pages: DocPage[] = [
     h('deleting', 'When you delete an app'),
     p('Deleting an app removes its backups from the list straight away. The copies themselves are removed from storage after the same number of days your plan keeps backups.'),
   ]),
+  guide('use-claude-with-launchpad', 'Deploy', 'Use Claude with Launchpad', 'Connect Claude to your RemoteGeeks account and deploy, debug and manage your apps by asking in plain words.', [
+    h('what', 'What you can do'),
+    p('Once connected, Claude can put a project online, follow the build, read logs, explain why a deploy failed, set environment variables, connect your domain and roll back. Everything it does uses your RemoteGeeks account and shows up in the app’s **Activity** tab. A Launchpad plan is needed to deploy.'),
+    h('claude-app', 'Connect Claude (web and desktop)'),
+    steps(
+      'In Claude, open **Settings → Connectors** and choose **Add custom connector**. On Team and Enterprise plans an owner adds it once under **Organization settings → Connectors**, then everyone connects with their own account.',
+      'Name it `RemoteGeeks Launchpad` and paste this URL: `https://portal.remotegeeks.com/api/launchpad/mcp`',
+      'Click **Connect**. A RemoteGeeks page opens: sign in, choose the account, tick what Claude may do and click **Allow**.',
+    ),
+    tip('You choose the permissions: see your apps and logs; deploy, restart, stop and roll back; change variables and settings; add and remove domains. Untick anything you don’t want Claude to do.'),
+    h('claude-code', 'Connect Claude Code'),
+    p('Install the RemoteGeeks plugin, which adds the connection plus two shortcuts (`/remotegeeks-launchpad:deploy` and `/remotegeeks-launchpad:fix-deploy`):'),
+    {
+      type: 'code',
+      lines: [
+        ['claude plugin marketplace add Remote-Geeks/remotegeeks-claude-plugin'],
+        ['claude plugin install remotegeeks-launchpad@remotegeeks'],
+      ],
+    },
+    p('Then type `/mcp` in Claude Code, choose **remotegeeks-launchpad** and sign in. Prefer no plugin? Add the connection on its own: `claude mcp add --transport http remotegeeks-launchpad https://portal.remotegeeks.com/api/launchpad/mcp`.'),
+    h('examples', 'Things to ask'),
+    steps(
+      '“Deploy this folder to Launchpad and give me the link.”',
+      '“My last deploy of store-7k2 failed. Find out why and fix it.”',
+      '“Add my Stripe secret key to the shop app and redeploy.”',
+      '“Connect shop.example.com to my store app and tell me which DNS records to add.”',
+      '“The site broke after the last deploy. Roll back to the previous version.”',
+    ),
+    tip('Claude asks you before anything that takes a site offline or replaces what is live, such as stopping an app or rolling back. It never sees your variables’ values: they are listed by name only.'),
+    h('disconnect', 'See or disconnect Claude'),
+    p('In your dashboard open **Launchpad → + New → From your AI tool**. Under **Connected apps** you see every connection, what it may do and when it was last used, with a **Disconnect** button. You can also remove the connector in Claude’s settings.'),
+  ]),
   guide('deploy-from-your-ai-tool', 'Deploy', 'Deploy from your AI tool', 'Let Claude Code, Cursor or another AI tool deploy and manage your apps for you.', [
     h('connect', 'Connect your tool'),
     steps(
@@ -295,6 +327,7 @@ export const docs = {
         { label: 'Start from a template', page: 'start-from-a-template' },
         { label: 'Use your own domain', page: 'use-your-own-domain' },
         { label: 'Back up and restore', page: 'back-up-and-restore' },
+        { label: 'Use Claude with Launchpad', page: 'use-claude-with-launchpad' },
         { label: 'Deploy from your AI tool', page: 'deploy-from-your-ai-tool' },
       ],
     },

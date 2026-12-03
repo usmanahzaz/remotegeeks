@@ -275,6 +275,25 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
+// 2k. Claude connector (December 2026): the docs get the "Use Claude with Launchpad" guide, appended to what is saved
+// (edits made in the admin stay), placed before "Deploy from your AI tool".
+{
+  const docsDefaults = PAGES.docs.defaults as unknown as Record<string, unknown>;
+  const doc = (await payload.findGlobal({ slug: 'docs', depth: 0 })) as unknown as Record<string, unknown>;
+  if (doc?.updatedAt) {
+    const saved = fromCms(docsDefaults, doc) as unknown as { pages: { slug: string }[]; nav: { name: string; items: { label: string; page: string }[] }[] };
+    const want = (PAGES.docs.defaults as unknown as { pages: { slug: string }[] }).pages.find((p) => p.slug === 'use-claude-with-launchpad');
+    if (want && !saved.pages.some((p) => p.slug === want.slug)) {
+      saved.pages.push(want);
+      const group = saved.nav.find((g) => g.name === 'Deploy') ?? saved.nav[0];
+      const at = group.items.findIndex((i) => i.page === 'deploy-from-your-ai-tool');
+      group.items.splice(at >= 0 ? at : group.items.length, 0, { label: 'Use Claude with Launchpad', page: want.slug });
+      await payload.updateGlobal({ slug: 'docs', data: toCms(docsDefaults, saved as unknown as Record<string, unknown>, (p) => mediaIds.get(p)) as never });
+      payload.logger.info('Added the "Use Claude with Launchpad" guide to the docs');
+    }
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

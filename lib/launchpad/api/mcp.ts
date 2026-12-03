@@ -26,13 +26,13 @@ export function launchpadMcpServer(auth: ApiAuth) {
   });
   const app = z.string().min(1).describe('The app’s ref, e.g. "store-7k2" (see list_projects)');
 
-  server.registerTool('list_projects', { title: 'List projects and apps', description: 'Lists the user’s Launchpad projects and the apps in each, with status and live URL.', annotations: { readOnlyHint: true } },
+  server.registerTool('list_projects', { title: 'List projects and apps', description: 'Lists the user’s Launchpad projects and the apps in each, with status and live URL.', annotations: { readOnlyHint: true, openWorldHint: false } },
     () => call(() => ops.listApps(auth)));
 
-  server.registerTool('get_app', { title: 'Get an app', description: 'Details of one app: status, URL, framework, repository, branch, port and limits.', inputSchema: { app }, annotations: { readOnlyHint: true } },
+  server.registerTool('get_app', { title: 'Get an app', description: 'Details of one app: status, URL, framework, repository, branch, port and limits.', inputSchema: { app }, annotations: { readOnlyHint: true, openWorldHint: false } },
     ({ app: ref }) => call(() => ops.getApp(auth, ref)));
 
-  server.registerTool('deploy', { title: 'Deploy an app', description: 'Deploys the latest commit of the app’s branch. Returns the deployment id; poll get_deployment_status.', inputSchema: { app }, annotations: { destructiveHint: false, idempotentHint: false } },
+  server.registerTool('deploy', { title: 'Deploy an app', description: 'Deploys the latest commit of the app’s branch. Returns the deployment id; poll get_deployment_status.', inputSchema: { app }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
     ({ app: ref }) => call(() => ops.deploy(auth, ref)));
 
   server.registerTool('deploy_files', {
@@ -53,43 +53,43 @@ export function launchpadMcpServer(auth: ApiAuth) {
     return call(() => ops.deployFiles(auth, { name, app: ref, files }));
   });
 
-  server.registerTool('get_deployment_status', { title: 'Deployment status', description: 'Status of a deployment (queued, building, deploying, live, failed, cancelled), with a plain-language error if it failed.', inputSchema: { deployment_id: z.number().int().positive() }, annotations: { readOnlyHint: true } },
+  server.registerTool('get_deployment_status', { title: 'Deployment status', description: 'Status of a deployment (queued, building, deploying, live, failed, cancelled), with a plain-language error if it failed.', inputSchema: { deployment_id: z.number().int().positive() }, annotations: { readOnlyHint: true, openWorldHint: false } },
     ({ deployment_id }) => call(() => ops.getDeployment(auth, deployment_id)));
 
-  server.registerTool('list_deployments', { title: 'Recent deployments', description: 'The app’s recent deployments, newest first.', inputSchema: { app }, annotations: { readOnlyHint: true } },
+  server.registerTool('list_deployments', { title: 'Recent deployments', description: 'The app’s recent deployments, newest first.', inputSchema: { app }, annotations: { readOnlyHint: true, openWorldHint: false } },
     ({ app: ref }) => call(() => ops.listDeployments(auth, ref)));
 
   server.registerTool('get_logs', {
     title: 'Get logs',
     description: 'Build logs of a deployment (give deployment_id), or the running app’s recent logs (give app).',
     inputSchema: { app: app.optional(), deployment_id: z.number().int().positive().optional(), lines: z.number().int().min(1).max(500).optional() },
-    annotations: { readOnlyHint: true },
+    annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ app: ref, deployment_id, lines }) => {
     if (deployment_id) return call(async () => (await ops.deploymentLogs(auth, deployment_id, 0)).lines.slice(-(lines ?? 200)).map((l) => `${l.level === 'error' ? 'ERROR ' : ''}${l.text}`).join('\n') || '(no output yet)');
     if (ref) return call(async () => (await ops.runtimeLogs(auth, ref, lines ?? 100)).map((l) => l.text).join('\n') || '(no output: the app may not be running)');
     return Promise.resolve(fail('Give either deployment_id (build logs) or app (runtime logs).'));
   });
 
-  server.registerTool('list_env_vars', { title: 'List variable names', description: 'Names of the app’s environment variables (values are never returned).', inputSchema: { app }, annotations: { readOnlyHint: true } },
+  server.registerTool('list_env_vars', { title: 'List variable names', description: 'Names of the app’s environment variables (values are never returned).', inputSchema: { app }, annotations: { readOnlyHint: true, openWorldHint: false } },
     ({ app: ref }) => call(() => ops.listVariables(auth, ref)));
 
-  server.registerTool('set_env_var', { title: 'Set a variable', description: 'Adds or changes an environment variable (stored encrypted). Takes effect on the next deploy.', inputSchema: { app, key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), value: z.string().max(32_000) }, annotations: { destructiveHint: false, idempotentHint: true } },
+  server.registerTool('set_env_var', { title: 'Set a variable', description: 'Adds or changes an environment variable (stored encrypted). Takes effect on the next deploy.', inputSchema: { app, key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), value: z.string().max(32_000) }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
     ({ app: ref, key, value }) => call(() => ops.setVariable(auth, ref, key, value)));
 
-  server.registerTool('add_domain', { title: 'Add a custom domain', description: 'Adds a custom domain to the app and returns the DNS records to create. Launchpad connects it with HTTPS once the records are visible.', inputSchema: { app, hostname: z.string().min(3).max(253) }, annotations: { destructiveHint: false } },
+  server.registerTool('add_domain', { title: 'Add a custom domain', description: 'Adds a custom domain to the app and returns the DNS records to create. Launchpad connects it with HTTPS once the records are visible.', inputSchema: { app, hostname: z.string().min(3).max(253) }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
     ({ app: ref, hostname }) => call(() => ops.addDomain(auth, ref, hostname)));
 
-  server.registerTool('list_domains', { title: 'List domains', description: 'The app’s custom domains, their DNS/HTTPS status and any problems.', inputSchema: { app }, annotations: { readOnlyHint: true } },
+  server.registerTool('list_domains', { title: 'List domains', description: 'The app’s custom domains, their DNS/HTTPS status and any problems.', inputSchema: { app }, annotations: { readOnlyHint: true, openWorldHint: false } },
     ({ app: ref }) => call(() => ops.listDomains(auth, ref)));
 
-  server.registerTool('restart_app', { title: 'Restart an app', description: 'Restarts the running app without rebuilding.', inputSchema: { app }, annotations: { destructiveHint: false } },
+  server.registerTool('restart_app', { title: 'Restart an app', description: 'Restarts the running app without rebuilding.', inputSchema: { app }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
     ({ app: ref }) => call(() => ops.setRunning(auth, ref, 'restart')));
 
   server.registerTool('rollback', {
     title: 'Roll back',
     description: 'Rolls the app back to an earlier deployment that went live (default: the previous one). Replaces what is live now, so the user must confirm first.',
     inputSchema: { app, deployment_id: z.number().int().positive().optional(), confirm: z.boolean().optional().describe('Set to true only after the user has confirmed') },
-    annotations: { destructiveHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   }, ({ app: ref, deployment_id, confirm }) => (confirm === true
     ? call(() => ops.rollback(auth, ref, deployment_id))
     : Promise.resolve(needsConfirm(`Rolling back ${ref}${deployment_id ? ` to deployment #${deployment_id}` : ' to the previous version'} replaces what is live now.`))));
@@ -98,7 +98,7 @@ export function launchpadMcpServer(auth: ApiAuth) {
     title: 'Stop an app',
     description: 'Stops the app (visitors get an error until it is started again). The user must confirm first.',
     inputSchema: { app, confirm: z.boolean().optional().describe('Set to true only after the user has confirmed') },
-    annotations: { destructiveHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   }, ({ app: ref, confirm }) => (confirm === true ? call(() => ops.setRunning(auth, ref, 'stop')) : Promise.resolve(needsConfirm(`Stopping ${ref} takes it offline.`))));
 
   return server;
