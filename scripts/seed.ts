@@ -119,12 +119,13 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
-// 2e. Domains in the site navigation
+// 2e. Domains in the site navigation. In the dropdown only while the top menu has no Domains link of its own
+// (it has one since 2g); otherwise this step put it back into the Email dropdown at every start.
 {
-  const s3 = (await payload.findGlobal({ slug: 'site-settings' })) as { hostingMenu?: { items?: { label: string; href: string; icon?: string; text?: string }[] }; footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] } };
+  const s3 = (await payload.findGlobal({ slug: 'site-settings' })) as { nav?: { href: string }[]; hostingMenu?: { items?: { label: string; href: string; icon?: string; text?: string }[] }; footer?: { columns?: { title: string; links?: { label: string; href: string }[] }[] } };
   const items = s3.hostingMenu?.items ?? [];
   const cols = s3.footer?.columns ?? [];
-  const needMenu = !items.some((i) => i.href === '/domains');
+  const needMenu = !items.some((i) => i.href === '/domains') && !(s3.nav ?? []).some((l) => l.href === '/domains');
   const needFooter = !cols.some((c) => c.links?.some((l) => l.href === '/domains'));
   if (needMenu || needFooter) {
     const at = items.findIndex((i) => i.href === '/premium-email');
@@ -184,6 +185,18 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
       } as never,
     });
     payload.logger.info('Updated the top menu (Deploy, Domains, Email, WordPress)');
+  }
+}
+
+// 2g2. Domains comes out of the Email dropdown: it has its own link in the top menu. Only the entry this script
+// added (same wording) is removed, and only while that top link exists, so a different one added in the CMS stays.
+{
+  const s6 = (await payload.findGlobal({ slug: 'site-settings' })) as { nav?: { href: string }[]; hostingMenu?: { items?: { label: string; href: string; icon?: string; text?: string }[] } };
+  const items = s6.hostingMenu?.items ?? [];
+  const seeded = (i: { href: string; text?: string }) => i.href === '/domains' && i.text === 'Search, register and transfer domains with free WHOIS privacy.';
+  if ((s6.nav ?? []).some((l) => l.href === '/domains') && items.some(seeded)) {
+    await payload.updateGlobal({ slug: 'site-settings', data: { hostingMenu: { ...s6.hostingMenu, items: items.filter((i) => !seeded(i)) } } as never });
+    payload.logger.info('Removed Domains from the Email dropdown (it has its own link in the top menu)');
   }
 }
 
