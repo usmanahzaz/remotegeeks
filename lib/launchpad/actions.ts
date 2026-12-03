@@ -182,6 +182,19 @@ export async function templateDeploy(slug: string): Promise<Result<{ ref: string
   } catch (err) { return fail(err); }
 }
 
+/** Restore an app's files and databases from one of its backups. The current state is backed up first. */
+export async function restoreBackup(ref: string, backupId: number): Promise<Result> {
+  try {
+    const { organisation, actor } = await ctx();
+    if (!(await allowed('order', `lprestore:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const app = await ownApp(ref, organisation.id);
+    const { requestRestore } = await import('./backups');
+    await requestRestore(app, Number(backupId), actor);
+    revalidatePath(`/panel/launchpad/apps/${ref}/backups`);
+    return { ok: true };
+  } catch (err) { return fail(err); }
+}
+
 /** A new zip for an app that was deployed from files: replaces its code and redeploys. */
 export async function uploadNewVersion(ref: string, fd: FormData): Promise<Result<{ version: number; secrets: string[]; builtAs: string | null }>> {
   try {

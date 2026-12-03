@@ -273,3 +273,12 @@ a.option:hover { border-color: var(--ink); transform: translateY(-2px); box-shad
 .pickedPlan > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pickedPlan strong { font-size: 16px; }
 .pickedPlan small { color: var(--muted); font-size: 13.5px; }
+
+/* Backups tab */
+.backupList { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.backupItem { border-bottom: 1px solid var(--line); }
+.backupItem:last-child { border-bottom: 0; }
+.backupRow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.backupRow .btn { flex: none; }
+.backupFacts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--muted); }
+.backupFacts strong { color: var(--ink); font-weight: 600; }

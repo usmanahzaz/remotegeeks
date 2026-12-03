@@ -119,6 +119,24 @@ const pages: DocPage[] = [
     p('Press **Check now**. Once both records are found, the HTTPS certificate is issued automatically and the domain starts serving your app. DNS changes can take a while to reach everyone, so a check that fails right after you add the records often passes a little later.'),
     tip('Visitors often type the www address too. Add `www.example.com` as a second domain so both work.'),
   ]),
+  guide('back-up-and-restore', 'Deploy', 'Back up and restore', 'Your app’s files and databases are copied off the server every day. Put them back with one click.', [
+    h('what', 'What is backed up'),
+    p('Every day we copy each app’s saved files (its `/data` folder, which is where WordPress keeps themes, plugins and uploads) and the PostgreSQL and MySQL databases connected to it. The copies are encrypted with a key of your own account and stored separately from the server your apps run on.'),
+    p('Your code isn’t in the backups, because it doesn’t need to be: it is rebuilt from GitHub, your uploaded files or the template on every deploy. Redis isn’t backed up either; it holds caches and queues, not data you would restore.'),
+    h('how-long', 'How long backups are kept'),
+    p('Starter keeps the last 7 days and Pro the last 14. The newest backup is always kept. Open the app and go to **Backups** to see the list, with the date, what each backup contains and its size.'),
+    tip('An app that keeps no files and has no database has nothing to back up, so no backups appear for it. A plain static site or an API without a database is in that position: redeploying it brings it back.'),
+    h('restore', 'Restore a backup'),
+    steps(
+      'Open the app and go to **Backups**.',
+      'Click **Restore** next to the backup you want, read what will be replaced, and click **Restore this backup**.',
+      'The app stops for a moment while its files and database are put back, then starts again. The page shows **Restored** when it is done.',
+    ),
+    tip('Before restoring, we back up the app as it is at that moment. It appears in the list as **Before a restore**: restore that one to undo.', 'You can undo a restore'),
+    p('If a restore can’t go ahead, for example because a database connected to the app isn’t running, nothing is changed and the page says why.'),
+    h('deleting', 'When you delete an app'),
+    p('Deleting an app removes its backups from the list straight away. The copies themselves are removed from storage after the same number of days your plan keeps backups.'),
+  ]),
   guide('deploy-from-your-ai-tool', 'Deploy', 'Deploy from your AI tool', 'Let Claude Code, Cursor or another AI tool deploy and manage your apps for you.', [
     h('connect', 'Connect your tool'),
     steps(
@@ -276,6 +294,7 @@ export const docs = {
         { label: 'Upload files', page: 'upload-files' },
         { label: 'Start from a template', page: 'start-from-a-template' },
         { label: 'Use your own domain', page: 'use-your-own-domain' },
+        { label: 'Back up and restore', page: 'back-up-and-restore' },
         { label: 'Deploy from your AI tool', page: 'deploy-from-your-ai-tool' },
       ],
     },

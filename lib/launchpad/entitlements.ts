@@ -30,9 +30,12 @@ export type Entitlements = {
   aiRequestsPerMonth: number;
   sleepWhenIdle: boolean;
   allowOverage: boolean;
+  /** Backups of each app's files and databases: kept this many days (0 = none), made every this many hours */
+  backupDays: number;
+  backupEveryHours: number;
 };
 
-const NOTHING = { storageGb: 0, maxApps: 0, cpus: 0.5, memoryMb: 512, bandwidthGb: 0, buildMinutes: 0, customDomains: false, maxDatabases: 0, previewDeploys: false, aiRequestsPerMonth: 0, sleepWhenIdle: false, allowOverage: false };
+const NOTHING = { storageGb: 0, maxApps: 0, cpus: 0.5, memoryMb: 512, bandwidthGb: 0, buildMinutes: 0, customDomains: false, maxDatabases: 0, previewDeploys: false, aiRequestsPerMonth: 0, sleepWhenIdle: false, allowOverage: false, backupDays: 0, backupEveryHours: 24 };
 const LIVE = ['active', 'provisioning', 'past_due'] as const;
 const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
 
@@ -53,6 +56,7 @@ export function fromPlan(plan: Plan): Omit<Entitlements, 'source' | 'state' | 's
     maxApps: l.maxApps ?? 1, cpus: l.cpus ?? 0.5, memoryMb: l.memoryMb ?? 512, bandwidthGb: l.bandwidthGb ?? 0, buildMinutes: l.buildMinutes ?? 0,
     customDomains: !!l.customDomains, maxDatabases: l.maxDatabases ?? 0, storageGb: l.storageGb ?? 1, previewDeploys: !!l.previewDeploys, aiRequestsPerMonth: l.aiRequestsPerMonth ?? 0,
     sleepWhenIdle: !!l.sleepWhenIdle, allowOverage: !!l.allowOverage,
+    backupDays: l.backupDays ?? 7, backupEveryHours: l.backupEveryHours ?? 24,
   };
 }
 
@@ -72,6 +76,7 @@ export async function getEntitlements(organisationId: number): Promise<Entitleme
     plan: 'Trial', source: 'trial', state: 'trial', serviceId: null, planId: null, interval: null,
     maxApps: t.maxApps ?? 1, cpus: t.cpus ?? 0.5, memoryMb: t.memoryMb ?? 512, bandwidthGb: t.bandwidthGb ?? 5, buildMinutes: t.buildMinutes ?? 100,
     customDomains: !!t.customDomains, maxDatabases: t.maxDatabases ?? 1, storageGb: t.storageGb ?? 1, previewDeploys: false, aiRequestsPerMonth: t.aiRequestsPerMonth ?? 20, sleepWhenIdle: false, allowOverage: false,
+    backupDays: t.backupDays ?? 7, backupEveryHours: 24,
   };
 }
 

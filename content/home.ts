@@ -122,7 +122,7 @@ export const home = {
       { icon: 'drive', title: 'NVMe Storage', text: 'Every site, app and database runs on NVMe drives.' },
       { icon: 'server', title: 'Modern Cloud Infrastructure', text: 'Containerised workloads on current-generation hardware.' },
       { icon: 'lock', title: 'SSL Certificates', text: 'Issued and renewed automatically for every domain.' },
-      { icon: 'backup', title: 'Automated Backups', text: 'Scheduled backups with point-and-click restore.' },
+      { icon: 'backup', title: 'Automated Backups', text: 'Daily off-server backups of app files and databases, restored in one click.' },
       { icon: 'shield', title: 'Security Protection', text: 'Firewalls, malware scanning and isolated accounts.' },
       { icon: 'sliders', title: 'Easy Management', text: 'One dashboard for your apps, domains and email.' },
       { icon: 'headset', title: 'Technical Support', text: 'Engineers who understand both hosting and code.' },

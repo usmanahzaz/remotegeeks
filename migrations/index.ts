@@ -29,6 +29,7 @@ import * as migration_20261202_150518_launchpad_oauth from './20261202_150518_la
 import * as migration_20261203_101915_launchpad_uploads from './20261203_101915_launchpad_uploads';
 import * as migration_20261203_162018_launchpad_templates from './20261203_162018_launchpad_templates';
 import * as migration_20261203_203219_no_web_hosting_new_docs from './20261203_203219_no_web_hosting_new_docs';
+import * as migration_20261203_205324_launchpad_backups from './20261203_205324_launchpad_backups';
 
 export const migrations = [
   {
@@ -184,6 +185,11 @@ export const migrations = [
   {
     up: migration_20261203_203219_no_web_hosting_new_docs.up,
     down: migration_20261203_203219_no_web_hosting_new_docs.down,
-    name: '20261203_203219_no_web_hosting_new_docs'
+    name: '20261203_203219_no_web_hosting_new_docs',
+  },
+  {
+    up: migration_20261203_205324_launchpad_backups.up,
+    down: migration_20261203_205324_launchpad_backups.down,
+    name: '20261203_205324_launchpad_backups'
   },
 ];

@@ -12,7 +12,7 @@ import { getPayload } from 'payload';
 import config from '@payload-config';
 import { PAGES } from '../lib/cms/pages';
 import { site } from '../content/site';
-import { toCms } from '../lib/cms/schema';
+import { fromCms, toCms } from '../lib/cms/schema';
 import { PLAN_SEEDS } from '../content/plans';
 
 const force = process.argv.includes('--force');
@@ -246,6 +246,32 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
     const defaults = page.defaults as Record<string, unknown>;
     await payload.updateGlobal({ slug: slug as keyof typeof PAGES, data: toCms(defaults, defaults, (p) => mediaIds.get(p)) as never });
     payload.logger.info(`Rewrote ${page.label} from the current content (Web Hosting and cPanel removed)`);
+  }
+}
+
+// 2j. Backups (December 2026): the docs get the "Back up and restore" guide and the home page's backup line becomes
+// accurate. Additive: the guide is appended to whatever the saved docs hold, and the home line only changes while it
+// still has the old wording, so edits made in the admin stay.
+{
+  const docsDefaults = PAGES.docs.defaults as unknown as Record<string, unknown>;
+  const doc = (await payload.findGlobal({ slug: 'docs', depth: 0 })) as unknown as Record<string, unknown>;
+  if (doc?.updatedAt) {
+    const saved = fromCms(docsDefaults, doc) as unknown as { pages: { slug: string }[]; nav: { name: string; items: { label: string; page: string }[] }[] };
+    const want = (PAGES.docs.defaults as unknown as { pages: { slug: string }[] }).pages.find((p) => p.slug === 'back-up-and-restore');
+    if (want && !saved.pages.some((p) => p.slug === want.slug)) {
+      saved.pages.push(want);
+      const group = saved.nav.find((g) => g.name === 'Deploy') ?? saved.nav[0];
+      const at = group.items.findIndex((i) => i.page === 'use-your-own-domain');
+      group.items.splice(at >= 0 ? at + 1 : group.items.length, 0, { label: 'Back up and restore', page: want.slug });
+      await payload.updateGlobal({ slug: 'docs', data: toCms(docsDefaults, saved as unknown as Record<string, unknown>, (p) => mediaIds.get(p)) as never });
+      payload.logger.info('Added the "Back up and restore" guide to the docs');
+    }
+  }
+  const home = (await payload.findGlobal({ slug: 'home', depth: 0 })) as { infrastructure?: { items?: { title?: string; text?: string }[] } };
+  const old = 'Scheduled backups with point-and-click restore.';
+  if (home.infrastructure?.items?.some((i) => i.text === old)) {
+    await payload.updateGlobal({ slug: 'home', data: { infrastructure: { ...home.infrastructure, items: home.infrastructure.items.map((i) => (i.text === old ? { ...i, text: 'Daily off-server backups of app files and databases, restored in one click.' } : i)) } } as never });
+    payload.logger.info('Updated the home page backup line');
   }
 }
 

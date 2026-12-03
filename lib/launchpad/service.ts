@@ -317,6 +317,8 @@ export async function deleteApp(appId: number, actor: Actor) {
   }
   // Before the app row goes: the files' records point at it, and lose that link when it is deleted
   if (app.source?.kind === 'upload') await (await import('./upload-source')).deleteBundles(payload, appId).catch((err) => console.error('[launchpad] bundle cleanup failed', err));
+  // Its backup list goes; the copies in storage are removed by the backup agent after the plan's number of days
+  await (await import('./backups')).forgetAppBackups(payload, appId).catch((err) => console.error('[launchpad] backup records cleanup failed', err));
   // A ready-made app's own database (made with it, named after it) goes with it; other databases are never touched
   if (app.source?.kind === 'template') {
     const own = await payload.find({ collection: 'launchpad-databases', where: { and: [{ organisation: { equals: idOf(app.organisation) } }, { name: { equals: templateDbName(app.ref) } }] }, limit: 5, depth: 0, overrideAccess: true });

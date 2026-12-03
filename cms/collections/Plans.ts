@@ -84,6 +84,10 @@ export const Plans: CollectionConfig = {
           { name: 'previewDeploys', type: 'checkbox', defaultValue: false, label: 'Preview deployments' },
           { name: 'sleepWhenIdle', type: 'checkbox', defaultValue: false, label: 'Apps sleep when idle' },
         ] },
+        { type: 'row', fields: [
+          { name: 'backupDays', type: 'number', min: 0, max: 90, defaultValue: 7, label: 'Backups kept (days)', admin: { description: 'Each app’s files and databases are copied off the server and kept this long. 0 = no backups.' } },
+          { name: 'backupEveryHours', type: 'number', min: 1, max: 24, defaultValue: 24, label: 'Back up every (hours)', admin: { description: '24 = once a day.' } },
+        ] },
         {
           type: 'collapsible',
           label: 'Usage above the allowance (overage)',

@@ -102,6 +102,8 @@ export interface Config {
     'launchpad-oauth-grants': LaunchpadOauthGrant;
     'launchpad-bundles': LaunchpadBundle;
     'launchpad-storage': LaunchpadStorage;
+    'launchpad-backups': LaunchpadBackup;
+    'launchpad-backup-jobs': LaunchpadBackupJob;
     media: Media;
     users: User;
     'audit-log': AuditLog;
@@ -163,6 +165,8 @@ export interface Config {
     'launchpad-oauth-grants': LaunchpadOauthGrantsSelect<false> | LaunchpadOauthGrantsSelect<true>;
     'launchpad-bundles': LaunchpadBundlesSelect<false> | LaunchpadBundlesSelect<true>;
     'launchpad-storage': LaunchpadStorageSelect<false> | LaunchpadStorageSelect<true>;
+    'launchpad-backups': LaunchpadBackupsSelect<false> | LaunchpadBackupsSelect<true>;
+    'launchpad-backup-jobs': LaunchpadBackupJobsSelect<false> | LaunchpadBackupJobsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
@@ -535,6 +539,14 @@ export interface Plan {
     customDomains?: boolean | null;
     previewDeploys?: boolean | null;
     sleepWhenIdle?: boolean | null;
+    /**
+     * Each app’s files and databases are copied off the server and kept this long. 0 = no backups.
+     */
+    backupDays?: number | null;
+    /**
+     * 24 = once a day.
+     */
+    backupEveryHours?: number | null;
     /**
      * Off: usage stops at the allowance (new builds and assistant requests are blocked). On: extra usage is billed at these prices through Stripe meters.
      */
@@ -1677,6 +1689,55 @@ export interface LaunchpadStorage {
     | number
     | boolean
     | null;
+  backupKeyEncrypted?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-backups".
+ */
+export interface LaunchpadBackup {
+  id: number;
+  organisation: number | Organisation;
+  app?: (number | null) | LaunchpadApp;
+  snapshotId: string;
+  takenAt: string;
+  kind?: ('scheduled' | 'before-restore' | 'manual') | null;
+  /**
+   * Size of everything in this backup
+   */
+  sizeBytes?: number | null;
+  /**
+   * Includes the app’s saved folder
+   */
+  files?: boolean | null;
+  /**
+   * Databases included
+   */
+  databases?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-backup-jobs".
+ */
+export interface LaunchpadBackupJob {
+  id: number;
+  organisation: number | Organisation;
+  app?: (number | null) | LaunchpadApp;
+  backup?: (number | null) | LaunchpadBackup;
+  snapshotId: string;
+  /**
+   * When the backup being restored was made
+   */
+  takenAt?: string | null;
+  status?: ('queued' | 'running' | 'done' | 'failed') | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  error?: string | null;
+  requestedBy?: (number | null) | Customer;
   updatedAt: string;
   createdAt: string;
 }
@@ -1889,6 +1950,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-storage';
         value: number | LaunchpadStorage;
+      } | null)
+    | ({
+        relationTo: 'launchpad-backups';
+        value: number | LaunchpadBackup;
+      } | null)
+    | ({
+        relationTo: 'launchpad-backup-jobs';
+        value: number | LaunchpadBackupJob;
       } | null)
     | ({
         relationTo: 'media';
@@ -2225,6 +2294,8 @@ export interface PlansSelect<T extends boolean = true> {
         customDomains?: T;
         previewDeploys?: T;
         sleepWhenIdle?: T;
+        backupDays?: T;
+        backupEveryHours?: T;
         allowOverage?: T;
         overageBandwidthPerGb?: T;
         overageBuildMinute?: T;
@@ -2768,6 +2839,41 @@ export interface LaunchpadStorageSelect<T extends boolean = true> {
   usedBytes?: T;
   reportedAt?: T;
   volumes?: T;
+  backupKeyEncrypted?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-backups_select".
+ */
+export interface LaunchpadBackupsSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  snapshotId?: T;
+  takenAt?: T;
+  kind?: T;
+  sizeBytes?: T;
+  files?: T;
+  databases?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "launchpad-backup-jobs_select".
+ */
+export interface LaunchpadBackupJobsSelect<T extends boolean = true> {
+  organisation?: T;
+  app?: T;
+  backup?: T;
+  snapshotId?: T;
+  takenAt?: T;
+  status?: T;
+  startedAt?: T;
+  finishedAt?: T;
+  error?: T;
+  requestedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2982,6 +3088,7 @@ export interface LaunchpadSetting {
     buildMinutes?: number | null;
     aiRequestsPerMonth?: number | null;
     customDomains?: boolean | null;
+    backupDays?: number | null;
   };
   /**
    * Apps keep running; then they are suspended.
@@ -2991,6 +3098,10 @@ export interface LaunchpadSetting {
    * Then it is only marked for deletion; staff delete it.
    */
   retentionDays?: number | null;
+  /**
+   * Last time the backup agent on the app server checked in
+   */
+  backupAgentSeenAt?: string | null;
   /**
    * Stripe Billing Meters used for overage (created by the plan sync)
    */
@@ -4834,9 +4945,11 @@ export interface LaunchpadSettingsSelect<T extends boolean = true> {
         buildMinutes?: T;
         aiRequestsPerMonth?: T;
         customDomains?: T;
+        backupDays?: T;
       };
   graceDays?: T;
   retentionDays?: T;
+  backupAgentSeenAt?: T;
   stripeMeters?: T;
   abuseBlocklist?: T;
   defaultServerRef?: T;

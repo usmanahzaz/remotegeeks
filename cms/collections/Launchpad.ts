@@ -278,6 +278,59 @@ export const LaunchpadStorage: CollectionConfig = {
       { name: 'reportedAt', type: 'date', admin: ts },
     ] },
     { name: 'volumes', type: 'json', admin: { readOnly: true, description: 'Docker volumes counted for this account' } },
+    // The key the account's backups are encrypted with. Losing it means losing the backups: never edit or delete it.
+    { name: 'backupKeyEncrypted', type: 'text', access: { read: () => false, update: () => false }, admin: { hidden: true } },
+  ],
+};
+
+/**
+ * Backups of an app (its saved folder and its databases), as reported by the backup agent on the app server. The
+ * copies themselves are encrypted in cloud storage (ops/launchpad-backup-agent); this is the list customers see.
+ */
+export const LaunchpadBackups: CollectionConfig = {
+  slug: 'launchpad-backups',
+  labels: { singular: 'Backup', plural: 'Backups' },
+  admin: { group: GROUP, useAsTitle: 'snapshotId', defaultColumns: ['app', 'takenAt', 'kind', 'sizeBytes', 'organisation'] },
+  access: { ...orgAccess, create: staff('admin'), update: staff('admin') },
+  defaultSort: '-takenAt',
+  fields: [
+    organisation,
+    { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', index: true },
+    { type: 'row', fields: [
+      { name: 'snapshotId', type: 'text', required: true, index: true, admin: { readOnly: true } },
+      { name: 'takenAt', type: 'date', required: true, index: true, admin: ts },
+      { name: 'kind', type: 'select', defaultValue: 'scheduled', options: [{ label: 'Scheduled', value: 'scheduled' }, { label: 'Before a restore', value: 'before-restore' }, { label: 'On request', value: 'manual' }] },
+    ] },
+    { type: 'row', fields: [
+      { name: 'sizeBytes', type: 'number', admin: { readOnly: true, description: 'Size of everything in this backup' } },
+      { name: 'files', type: 'checkbox', admin: { readOnly: true, description: 'Includes the app’s saved folder' } },
+      { name: 'databases', type: 'number', admin: { readOnly: true, description: 'Databases included' } },
+    ] },
+  ],
+};
+
+/** A restore asked for in the portal, carried out by the backup agent. */
+export const LaunchpadBackupJobs: CollectionConfig = {
+  slug: 'launchpad-backup-jobs',
+  labels: { singular: 'Restore', plural: 'Restores' },
+  admin: { group: GROUP, useAsTitle: 'id', defaultColumns: ['app', 'status', 'createdAt', 'finishedAt'] },
+  access: { ...orgAccess, create: staff('admin'), update: staff('admin') },
+  defaultSort: '-createdAt',
+  fields: [
+    organisation,
+    { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', index: true },
+    { name: 'backup', type: 'relationship', relationTo: 'launchpad-backups' },
+    { type: 'row', fields: [
+      { name: 'snapshotId', type: 'text', required: true, admin: { readOnly: true } },
+      { name: 'takenAt', type: 'date', admin: { ...ts, description: 'When the backup being restored was made' } },
+    ] },
+    { type: 'row', fields: [
+      { name: 'status', type: 'select', defaultValue: 'queued', index: true, options: [{ label: 'Waiting', value: 'queued' }, { label: 'Restoring', value: 'running' }, { label: 'Done', value: 'done' }, { label: 'Failed', value: 'failed' }] },
+      { name: 'startedAt', type: 'date', admin: ts },
+      { name: 'finishedAt', type: 'date', admin: ts },
+    ] },
+    { name: 'error', type: 'text', admin: { readOnly: true } },
+    { name: 'requestedBy', type: 'relationship', relationTo: 'customers' },
   ],
 };
 
@@ -345,4 +398,4 @@ export const LaunchpadOAuthGrants: CollectionConfig = {
   ],
 };
 
-export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadOAuthClients, LaunchpadOAuthGrants, LaunchpadBundles, LaunchpadStorage];
+export const launchpadCollections = [LaunchpadProjects, LaunchpadApps, LaunchpadDeployments, LaunchpadEnvVars, LaunchpadDatabases, LaunchpadAppDomains, LaunchpadGithubInstallations, LaunchpadAiMessages, LaunchpadApiTokens, LaunchpadOAuthClients, LaunchpadOAuthGrants, LaunchpadBundles, LaunchpadStorage, LaunchpadBackups, LaunchpadBackupJobs];

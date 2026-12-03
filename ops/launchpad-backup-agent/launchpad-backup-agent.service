@@ -1,0 +1,18 @@
+[Unit]
+Description=RemoteGeeks Launchpad backup agent (app files and databases, off-server)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/launchpad-backup-agent.env
+ExecStart=/usr/bin/python3 /usr/local/lib/launchpad-backup-agent/agent.py
+Restart=always
+RestartSec=10
+# Backups run in the background: customer apps come first
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target
