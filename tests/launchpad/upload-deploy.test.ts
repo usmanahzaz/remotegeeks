@@ -88,14 +88,14 @@ test('recipes: static site, React build, Node app, Python app', () => {
   const node = detect({ 'package.json': JSON.stringify({ dependencies: { express: '4' }, scripts: { start: 'node server.js' }, engines: { node: '22' } }), 'server.js': 'app.listen(8080)', 'pnpm-lock.yaml': '' });
   const n = dockerfileFor({ ...node, port: node.port }, URL_);
   assert.equal(n.kind, 'node');
-  assert.match(n.dockerfile, /^FROM node:22-slim\n/);
+  assert.match(n.dockerfile, /^FROM node:22-slim\nRUN \["sh","-c","apt-get update && apt-get install -y --no-install-recommends curl /, 'the health check needs curl, which slim images lack');
   assert.match(n.dockerfile, /corepack enable/);
   assert.match(n.dockerfile, /ENV NODE_ENV=production PORT=8080 HOSTNAME=0\.0\.0\.0\nEXPOSE 8080\nCMD \["sh","-c","export LAUNCHPAD_URL=/);
   assert.ok(n.dockerfile.indexOf('ENV NODE_ENV=production') > n.dockerfile.indexOf('pnpm install'), 'dev dependencies are still there for the build');
 
   const py = detect({ 'requirements.txt': 'flask\n', 'app.py': '' });
   const p = dockerfileFor({ ...py, port: py.port }, URL_);
-  assert.match(p.dockerfile, /^FROM python:3\.12-slim\n/);
+  assert.match(p.dockerfile, /^FROM python:3\.12-slim\nRUN \["sh","-c","apt-get update/);
   assert.match(p.dockerfile, /pip install gunicorn/);
   assert.match(p.dockerfile, /gunicorn app:app --bind 0\.0\.0\.0:\$PORT/);
 });

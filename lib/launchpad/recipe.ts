@@ -39,6 +39,12 @@ export function startLine(cmd: string) {
   return `CMD ${JSON.stringify(['sh', '-c', script])}`;
 }
 
+/**
+ * The server checks an app is up by calling it from inside its container, which needs curl; the slim images don't
+ * ship it. First step after FROM, so every upload app shares the one cached layer.
+ */
+const HEALTH_TOOLS = sh('apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*');
+
 const nodeSetup = (pm?: string | null) => (pm === 'pnpm' || pm === 'yarn' ? [sh('corepack enable')] : pm === 'bun' ? [sh('npm install -g bun')] : []);
 const version = (rt: string | null | undefined, fallback: string) => /(\d+(?:\.\d+)?)/.exec(rt ?? '')?.[1] ?? fallback;
 
@@ -75,7 +81,7 @@ export function dockerfileFor(input: RecipeInput, bundleUrl: string): { dockerfi
   if (/^node/i.test(rt)) {
     if (!start) throw new RecipeError('We couldn’t tell how to start this app. Add a "start" script to package.json.');
     const lines = [
-      `FROM node:${version(rt, '20')}-slim`, 'WORKDIR /app', ...FETCH(bundleUrl), ...nodeSetup(input.packageManager),
+      `FROM node:${version(rt, '20')}-slim`, HEALTH_TOOLS, 'WORKDIR /app', ...FETCH(bundleUrl), ...nodeSetup(input.packageManager),
       sh(install || 'npm install'), ...(build ? [sh(build)] : []),
       `ENV NODE_ENV=production PORT=${input.port} HOSTNAME=0.0.0.0`, `EXPOSE ${input.port}`, startLine(start),
     ];
@@ -86,7 +92,7 @@ export function dockerfileFor(input: RecipeInput, bundleUrl: string): { dockerfi
     if (!start) throw new RecipeError('We couldn’t tell how to start this app. Add a file called Procfile with one line, for example: web: python app.py');
     const pip = input.packageManager === 'poetry' ? 'pip install poetry && poetry config virtualenvs.create false && poetry install --no-root' : install || 'pip install -r requirements.txt';
     const lines = [
-      `FROM python:${version(rt, '3.12')}-slim`, 'WORKDIR /app', 'ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1', ...FETCH(bundleUrl),
+      `FROM python:${version(rt, '3.12')}-slim`, HEALTH_TOOLS, 'WORKDIR /app', 'ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1', ...FETCH(bundleUrl),
       sh(pip), ...(/^gunicorn\b/.test(start) ? [sh('pip install gunicorn')] : []), ...(build ? [sh(build)] : []),
       `ENV PORT=${input.port}`, `EXPOSE ${input.port}`, startLine(start),
     ];
