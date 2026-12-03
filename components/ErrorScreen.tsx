@@ -25,7 +25,14 @@ export function report(error: Error & { digest?: string }, where: string) {
       translated: !!document.querySelector('font[style*="vertical-align"], html.translated-ltr, html.translated-rtl'),
       foreign: [...document.querySelectorAll('body > *')].map((e) => e.tagName.toLowerCase()).filter((t) => t.includes('-')).slice(0, 10),
     });
-    fetch('/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => undefined);
+    // Tried up to three times: a crash caused by a failed request (a cut-off upload) can leave the connection broken
+    // for a moment, and the first attempt would be lost with it
+    const send = (left: number) => {
+      fetch('/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true })
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); })
+        .catch(() => { if (left > 0) setTimeout(() => send(left - 1), 3000); });
+    };
+    send(2);
   } catch { /* reporting must never make things worse */ }
 }
 
