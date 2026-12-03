@@ -12,13 +12,19 @@ export default async function NewDeployment() {
   await requirePlan(organisation.id);
   return (
     <>
-      <PageHead title="New deployment" lead="Choose how you want to deploy. You can use all three later." />
+      <PageHead title="New deployment" lead="Choose how you want to deploy. You can use any of them later." />
       <div className={`enter ${s.options}`}>
         <Link href="/panel/launchpad/new/github" className={s.option}>
           <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="branch" stroke="var(--accent)" /></span>
           <h3>Deploy from GitHub</h3>
           <p>Pick a repository and branch. We detect the framework and settings, and redeploy on every push.</p>
           <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>Choose a repository <Icon name="arrow" size={14} /></span>
+        </Link>
+        <Link href="/panel/launchpad?new=upload" className={s.option}>
+          <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="file" stroke="var(--accent)" /></span>
+          <h3>Upload files</h3>
+          <p>No GitHub needed. Upload a zip of a static site, a Node app or a Python app and we build it.</p>
+          <span className="link-arrow" style={{ marginTop: 'auto', fontSize: 14, fontWeight: 600 }}>Upload a zip <Icon name="arrow" size={14} /></span>
         </Link>
         <Link href="/panel/launchpad/ai-tools" className={s.option}>
           <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="sparkle" stroke="var(--accent)" /></span>

@@ -66,7 +66,7 @@
 .appMeta span { display: inline-flex; align-items: center; gap: 5px; }
 
 /* New deployment options */
-.options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
 .option { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: left; transition: border-color 160ms, transform 200ms var(--ease-out), box-shadow 200ms; }
 a.option:hover { border-color: var(--ink); transform: translateY(-2px); box-shadow: var(--shadow-card); }
 .option h3 { font-size: 17px; font-weight: 600; }

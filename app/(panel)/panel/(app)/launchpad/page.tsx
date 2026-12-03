@@ -46,7 +46,7 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
     demo: !real, canManage, full,
     initialInstall: Number(sp.installation) || null,
   };
-  const openNew = sp.new === 'github' ? ('github' as const) : null;
+  const openNew = sp.new === 'github' ? ('github' as const) : sp.new === 'upload' ? ('upload' as const) : null;
   const githubNotice = sp.github ? GITHUB_NOTICES[sp.github] ?? null : null;
 
   return (
@@ -55,13 +55,14 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
       <div className={`enter ${b.head}`}>
         <div>
           <h1>Launchpad</h1>
-          <p>{board.total ? 'Your apps. Open one to see its deployments, variables and domains.' : 'Connect GitHub, pick a repository, and it’s live on its own address.'}</p>
+          <p>{board.total ? 'Your apps. Open one to see its deployments, variables and domains.' : 'Pick a GitHub repository or upload your files, and it’s live on its own address.'}</p>
         </div>
         <div className={b.headRight}>
           <span className={b.chip}>Apps <b>{board.total}</b> of {ent.maxApps}</span>
           <span className={b.chip}>Disk <b>{usedGb} GB</b> of {ent.storageGb} GB</span>
           <Link href="/panel/launchpad/plans" className={b.chip}><b>{ent.plan}</b>{ent.source === 'plan' ? ' plan' : ''}</Link>
           {board.total > 0 && <NewService {...fresh} open={openNew} notice={githubNotice} />}
+          {board.total === 0 && <NewService {...fresh} />}
         </div>
       </div>
 
@@ -75,8 +76,8 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
           <div className={`enter ${b.empty}`}>
             <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name="rocket" stroke="var(--accent)" /></span>
             <h2>Deploy your first app</h2>
-            <p>Pick a repository and we detect the framework, build it and put it on a secure address. Every push to GitHub redeploys it.</p>
-            <div className={b.emptySteps}><span><i>1</i>Connect GitHub</span><span><i>2</i>Pick a repository</span><span><i>3</i>It’s live</span></div>
+            <p>Pick a GitHub repository, or upload a zip of your project. We detect the framework, build it and put it on a secure address.</p>
+            <div className={b.emptySteps}><span><i>1</i>GitHub or a zip</span><span><i>2</i>We build it</span><span><i>3</i>It’s live</span></div>
             {canManage
               ? <NewService {...fresh} variant="hero" open={openNew} notice={githubNotice} />
               : <span className="muted" style={{ fontSize: 14 }}>Ask an account owner or developer to deploy.</span>}

@@ -95,7 +95,12 @@ export function NewService({ installations, demo, canManage, full, open: openAt 
 
   if (!canManage) return null;
   const trigger = variant === 'hero'
-    ? <button type="button" className="btn btn--dark" onClick={() => setView('github')}><Icon name="branch" size={16} /> Deploy from GitHub</button>
+    ? (
+      <span style={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+        <button type="button" className="btn btn--dark" onClick={() => setView('github')}><Icon name="branch" size={16} /> Deploy from GitHub</button>
+        <button type="button" className="btn btn--light" onClick={() => setView('upload')}><Icon name="file" size={16} /> Upload files</button>
+      </span>
+    )
     : <button type="button" className="btn btn--dark btn--sm" onClick={() => setView('menu')}><Icon name="plus" size={15} /> New</button>;
 
   return (

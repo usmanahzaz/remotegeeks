@@ -41,7 +41,7 @@ const NEW_MENU: { label: string; text: string; href: string; icon: IconName }[] 
   { label: 'Transfer a domain', text: 'Move a domain you own to us', href: '/panel/domains?new=transfer', icon: 'migrate' },
   { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email/new', icon: 'mail' },
   { label: 'Google Workspace', text: 'Gmail, Drive, Meet and Docs', href: '/panel/workspace/new', icon: 'drive' },
-  { label: 'Deploy an app', text: 'From GitHub, your AI tool or a prompt', href: '/panel/launchpad/new', icon: 'rocket' },
+  { label: 'Deploy an app', text: 'From GitHub, a zip of your files, or your AI tool', href: '/panel/launchpad/new', icon: 'rocket' },
 ];
 
 const initials = (text: string) =>
