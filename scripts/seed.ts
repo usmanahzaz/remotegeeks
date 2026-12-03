@@ -294,6 +294,33 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
+// 2k. Dead links and design placeholders (December 2026): saved pages still had href "#" and texts like "[sales email]"
+// that came from the design. Only those exact leftovers are replaced with today's defaults; anything edited in the
+// admin is something else and stays. Runs at every start, does nothing once they are gone.
+{
+  const isLeftover = (v: unknown) => typeof v === 'string' && (v === '#' || /^\[[^\]]+\]( · .*)?$/.test(v.trim()));
+  const fix = (saved: unknown, def: unknown): [unknown, number] => {
+    if (Array.isArray(saved) && Array.isArray(def)) { let n = 0; const out = saved.map((x, i) => { const [v, c] = fix(x, def[i]); n += c; return v; }); return [out, n]; }
+    if (saved && def && typeof saved === 'object' && typeof def === 'object') {
+      let n = 0; const out: Record<string, unknown> = { ...(saved as Record<string, unknown>) };
+      for (const k of Object.keys(out)) { const [v, c] = fix(out[k], (def as Record<string, unknown>)[k]); out[k] = v; n += c; }
+      return [out, n];
+    }
+    if (isLeftover(saved) && typeof def === 'string' && def !== saved && !isLeftover(def)) return [def, 1];
+    return [saved, 0];
+  };
+  for (const [slug, page] of Object.entries(PAGES)) {
+    const doc = (await payload.findGlobal({ slug: slug as keyof typeof PAGES, depth: 0 })) as unknown as Record<string, unknown>;
+    if (!doc?.updatedAt) continue;
+    const defaults = page.defaults as unknown as Record<string, unknown>;
+    const saved = fromCms(defaults, doc) as unknown as Record<string, unknown>;
+    const [next, changed] = fix(saved, defaults);
+    if (!changed) continue;
+    await payload.updateGlobal({ slug: slug as keyof typeof PAGES, data: toCms(defaults, next as Record<string, unknown>, (p) => mediaIds.get(p)) as never });
+    payload.logger.info(`Fixed ${changed} dead link(s) or placeholder(s) in ${page.label}`);
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {

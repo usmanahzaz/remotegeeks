@@ -31,7 +31,7 @@ export const cloudHosting = {
     title: 'Deploy anything.',
     titleAccent: 'Scale everything.',
     lead: 'Push code from GitHub and get a live, SSL-secured URL. Apps, containers, databases and AI workloads, side by side in one project.',
-    primary: { label: 'Deploy from GitHub', href: '#' } as Link,
+    primary: { label: 'Deploy from GitHub', href: '/launchpad' } as Link,
     secondary: { label: 'View pricing', href: '#pricing' } as Link,
   },
 
@@ -122,7 +122,7 @@ export const cloudHosting = {
   cta: {
     title: 'Ship your first app in minutes.',
     text: 'Connect GitHub, pick a repository and deploy.',
-    primary: { label: 'Deploy from GitHub', href: '#' },
+    primary: { label: 'Deploy from GitHub', href: '/launchpad' },
     secondary: { label: 'Talk to an engineer', href: '/contact' },
   },
 };

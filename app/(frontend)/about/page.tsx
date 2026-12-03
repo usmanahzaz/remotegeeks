@@ -72,7 +72,7 @@ export default async function AboutPage() {
               <li key={m.title} className={s.milestone}>
                 <span aria-hidden="true" className={`${s.node} ${m.current ? s.nodeCurrent : ''}`} />
                 <span className={s.milestoneText}>
-                  <span className={s.year}>{m.year}</span>
+                  {/* A year still in placeholder form ("[YEAR]") isn't shown */}<span className={s.year}>{/^\[.*\]$/.test(m.year) ? '' : m.year}</span>
                   <span className={s.milestoneTitle}>{m.title}</span>
                   <span className={s.milestoneBody}>{m.text}</span>
                 </span>

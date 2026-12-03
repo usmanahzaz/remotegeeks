@@ -9,7 +9,7 @@ export const home = {
     title: 'Everything you need to build, deploy',
     titleAccent: '& host.',
     lead: 'From your first website to your next big application, RemoteGeeks gives you the infrastructure, tools and hosting you need to bring your ideas online.',
-    primary: { label: 'Get Started', href: '#' },
+    primary: { label: 'Get Started', href: '/panel/launchpad/plans' },
     secondary: { label: 'Explore Hosting', href: '#products' },
   },
 
@@ -158,7 +158,7 @@ export const home = {
   cta: {
     title: 'Your next big idea starts here.',
     text: 'Build, deploy and host with RemoteGeeks.',
-    primary: { label: 'Get Started', href: '#' },
+    primary: { label: 'Get Started', href: '/panel/launchpad/plans' },
     secondary: { label: 'Talk to sales', href: '/contact' },
   },
 };

@@ -45,7 +45,7 @@ export const resources = {
         readTime: '6 min read',
         excerpt: 'A plain-English guide to choosing the right plan for your website or app.',
         image: '/images/hero-bg.jpg',
-        href: '#',
+        href: '/launchpad#pricing',
       },
       {
         slug: 'deploy-nodejs-app-from-github',
@@ -54,7 +54,7 @@ export const resources = {
         readTime: '8 min read',
         excerpt: 'Connect a repository, set environment variables and get a live URL with SSL.',
         image: '/images/resources.jpg',
-        href: '#',
+        href: '/docs/deploy-your-first-app',
       },
       {
         slug: 'speed-up-wordpress',
@@ -63,7 +63,7 @@ export const resources = {
         readTime: '5 min read',
         excerpt: 'Caching, image sizes and PHP versions that make a real difference.',
         image: '/images/about.jpg',
-        href: '#',
+        href: '/docs/start-from-a-template',
       },
       {
         slug: 'moving-to-remotegeeks',
@@ -72,7 +72,7 @@ export const resources = {
         readTime: '4 min read',
         excerpt: 'What we need from your old host and how the DNS switch works.',
         image: '/images/contact.jpg',
-        href: '#',
+        href: '/docs/transfer-a-domain',
       },
       {
         slug: 'python-ai-app-with-database',
@@ -81,7 +81,7 @@ export const resources = {
         readTime: '7 min read',
         excerpt: 'FastAPI, PostgreSQL and environment variables on Cloud Hosting.',
         image: '/images/about.jpg',
-        href: '#',
+        href: '/docs/upload-files',
       },
       {
         slug: 'business-email-on-your-domain',
@@ -90,7 +90,7 @@ export const resources = {
         readTime: '3 min read',
         excerpt: 'Add Premium Email or Google Workspace and connect it to any mail app.',
         image: '/images/hero-bg.jpg',
-        href: '#',
+        href: '/docs/premium-email',
       },
     ] satisfies Article[],
   },

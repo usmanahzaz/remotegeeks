@@ -57,6 +57,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
                 </Link>
               ))}
             </div>
+            {/* Hidden while the address is still a placeholder from the design */}
+            {!/^\[.*\]$/.test(office.text.trim()) && (
             <div className={s.office}>
               <span className="icon-tile icon-tile--accent"><Icon name={office.icon} stroke="var(--accent)" /></span>
               <span className={s.officeText}>
@@ -64,6 +66,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
                 <span className={s.channelBody}>{office.text}</span>
               </span>
             </div>
+            )}
           </Reveal>
         </div>
       </section>

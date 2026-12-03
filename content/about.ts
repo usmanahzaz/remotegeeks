@@ -45,7 +45,7 @@ export const about = {
   cta: {
     title: 'We help your business thrive.',
     text: "Whenever you're ready to get online, we're ready to guide you.",
-    primary: { label: 'Get Started', href: '#' },
+    primary: { label: 'Get Started', href: '/panel/launchpad/plans' },
     secondary: { label: 'Contact us', href: '/contact' },
   },
 };

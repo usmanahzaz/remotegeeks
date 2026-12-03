@@ -20,7 +20,7 @@ export const PLAN_SEEDS: PlanSeed[] = [
   {
     slug: 'cloud-hobby', name: 'Hobby', product: 'cloud', monthlyPrice: 5, usageBased: true, cta: 'Start building',
     blurb: 'For side projects, prototypes and experiments.',
-    features: ['Deploy from GitHub', 'Node.js, Python, PHP, React', 'Custom domains + SSL', '[N] vCPU · [N] GB RAM per service', 'Community support'],
+    features: ['Deploy from GitHub', 'Node.js, Python, PHP, React', 'Custom domains + SSL', 'Dedicated CPU and memory per service', 'Community support'],
   },
   {
     slug: 'cloud-pro', name: 'Pro', product: 'cloud', monthlyPrice: 20, usageBased: true, cta: 'Choose Pro', featured: true,
@@ -30,6 +30,6 @@ export const PLAN_SEEDS: PlanSeed[] = [
   {
     slug: 'cloud-team', name: 'Team', product: 'cloud', monthlyPrice: 50, usageBased: true, cta: 'Choose Team',
     blurb: 'For teams shipping many services together.',
-    features: ['Everything in Pro', 'Shared team workspace', '[N] vCPU · [N] GB RAM per service', 'Usage alerts and limits', 'Priority technical support'],
+    features: ['Everything in Pro', 'Shared team workspace', 'Dedicated CPU and memory per service', 'Usage alerts and limits', 'Priority technical support'],
   },
 ];

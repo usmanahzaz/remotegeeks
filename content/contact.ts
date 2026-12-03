@@ -41,7 +41,7 @@ export const contact = {
       { name: 'website', label: 'Website or repository', optional: true, placeholder: 'kitefield.com or github.com/kitefield/app' },
     ] as ContactInput[],
     message: { name: 'message', label: 'Message', placeholder: 'Tell us a little about your project…', multiline: true } as ContactInput,
-    consent: { before: 'By sending this you agree to our ', link: { label: 'privacy policy', href: '#' }, after: '.' },
+    consent: { before: 'By sending this you agree to our ', link: { label: 'privacy policy', href: '/legal/privacy' }, after: '.' },
     submit: 'Send message',
     pending: 'Sending…',
     errors: {
@@ -61,9 +61,9 @@ export const contact = {
   image: { src: '/images/contact.jpg', alt: 'A beige rotary telephone and a cream envelope on a soft peach background' },
 
   channels: [
-    { icon: 'briefcase', title: 'Sales', text: '[sales email]', href: '#' },
-    { icon: 'headset', title: 'Technical support', text: '[support email] · Open a ticket', href: '#' },
-    { icon: 'file', title: 'Billing', text: '[billing email]', href: '#' },
+    { icon: 'briefcase', title: 'Sales', text: 'Plans, pricing and larger setups', href: '/contact?topic=sales' },
+    { icon: 'headset', title: 'Technical support', text: 'Open a ticket from your dashboard', href: '/panel/support' },
+    { icon: 'file', title: 'Billing', text: 'Invoices, payments and receipts', href: '/panel/billing' },
     { icon: 'search', title: 'Documentation', text: 'Answers to common questions', href: '/docs' },
   ] as ContactChannel[],
 
