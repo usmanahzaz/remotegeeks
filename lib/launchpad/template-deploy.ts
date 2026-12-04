@@ -7,8 +7,9 @@ import { getEntitlements } from './entitlements';
 import { connectionInfo, createDatabase } from './manage';
 import { ProviderError } from './provider';
 import { createApp, templateDbName, upsertEnv, type Actor } from './service';
-import { TEMPLATES, findTemplate, templateBlocker, type Template } from './templates';
+import { TEMPLATES, findTemplate, ownerUsername, templateBlocker, type Template } from './templates';
 import { createUploadApp } from './uploads';
+import { loginToken } from './login-token';
 
 /**
  * "Start from a template": one click puts a ready-made app or a starter project online.
@@ -65,19 +66,60 @@ export async function deployTemplate(a: { organisationId: number; slug: string }
         await payload.update({ collection: 'launchpad-databases', id: made.id, overrideAccess: true, data: { linkedApps: [created.id] } });
       }
       const setupToken = crypto.randomBytes(24).toString('base64url');
-      for (const v of t.env({ db, setupToken })) await upsertEnv(payload, created, v.key, v.value, actor);
+      const email = await ownerEmail(a.organisationId, actor);
+      const owner = { user: ownerUsername(email), password: crypto.randomBytes(18).toString('base64url'), email };
+      const env = t.env({ db, setupToken, owner, siteUrl: `https://${created.network?.defaultHost}`, title: 'My WordPress site', loginKey: crypto.randomBytes(32).toString('base64url') });
+      for (const v of env) await upsertEnv(payload, created, v.key, v.value, actor);
     },
   }, actor);
   return { ref: app.ref };
 }
 
-/** The owner's link into a ready-made app's own admin (it carries the setup token); null for other apps. */
-export async function templateAdminLink(app: LaunchpadApp): Promise<{ label: string; href: string } | null> {
+/** The email the owner account of a ready-made app is made with: the person creating it, else the account's owner. */
+async function ownerEmail(organisationId: number, actor: Actor): Promise<string> {
+  const payload = await getPayloadClient();
+  const byId = actor.customerId ? await payload.findByID({ collection: 'customers', id: actor.customerId, depth: 0, overrideAccess: true }).catch(() => null) : null;
+  if (byId?.email) return byId.email;
+  const { docs } = await payload.find({ collection: 'memberships', where: { and: [{ organisation: { equals: organisationId } }, { role: { equals: 'owner' } }] }, sort: 'createdAt', limit: 1, depth: 1, overrideAccess: true });
+  const customer = docs[0] && typeof docs[0].customer === 'object' ? (docs[0].customer as { email?: string } | null) : null;
+  return customer?.email || 'owner@remotegeeks.online';
+}
+
+async function envValues(appId: number, keys: string[]): Promise<Record<string, string>> {
+  const payload = await getPayloadClient();
+  const { docs } = await payload.find({ collection: 'launchpad-env-vars', where: { and: [{ app: { equals: appId } }, { key: { in: keys } }] }, limit: keys.length, depth: 0, overrideAccess: true, showHiddenFields: true });
+  return Object.fromEntries(docs.filter((d) => d.valueEncrypted).map((d) => [d.key, decrypt(d.valueEncrypted as string)]));
+}
+
+export type TemplateAdmin = {
+  label: string;
+  /** The dashboard's sign-in address (signs the owner in), or the setup-lock link for apps made before accounts */
+  href: string;
+  /** The owner account the app made for itself (never the password: that is revealed on request) */
+  account: { user: string; email: string; signInUrl: string; passwordKey: string } | null;
+};
+
+/** The owner's way into a ready-made app's own admin; null for other apps. */
+export async function templateAdminLink(app: LaunchpadApp): Promise<TemplateAdmin | null> {
   if (app.source?.kind !== 'template' || !app.network?.defaultHost) return null;
   const t = findTemplate(app.source.template ?? '');
   if (t?.kind !== 'app') return null;
-  const payload = await getPayloadClient();
-  const { docs } = await payload.find({ collection: 'launchpad-env-vars', where: { and: [{ app: { equals: app.id } }, { key: { equals: 'LAUNCHPAD_SETUP_TOKEN' } }] }, limit: 1, depth: 0, overrideAccess: true, showHiddenFields: true });
-  const token = docs[0]?.valueEncrypted ? decrypt(docs[0].valueEncrypted as string) : '';
-  return { label: t.admin.label, href: `https://${app.network.defaultHost}${t.admin.path(token)}` };
+  const host = `https://${app.network.defaultHost}`;
+  if (t.account) {
+    const v = await envValues(app.id, [t.account.userKey, t.account.emailKey, t.account.loginKey]);
+    if (v[t.account.userKey] && v[t.account.loginKey]) {
+      return { label: t.admin.label, href: `/api/launchpad/apps/${encodeURIComponent(app.ref)}/admin-login`, account: { user: v[t.account.userKey], email: v[t.account.emailKey] ?? '', signInUrl: `${host}${t.account.signInPath}`, passwordKey: t.account.passwordKey } };
+    }
+  }
+  const v = await envValues(app.id, ['LAUNCHPAD_SETUP_TOKEN']);
+  return { label: t.admin.label, href: `${host}${t.admin.path(v.LAUNCHPAD_SETUP_TOKEN ?? '')}`, account: null };
+}
+
+/** Where the dashboard's sign-in button sends the owner: the app, with a fresh one-time sign-in link. Null if it has none. */
+export async function templateLoginUrl(app: LaunchpadApp): Promise<string | null> {
+  if (app.source?.kind !== 'template' || !app.network?.defaultHost) return null;
+  const t = findTemplate(app.source.template ?? '');
+  if (t?.kind !== 'app' || !t.account) return null;
+  const key = (await envValues(app.id, [t.account.loginKey]))[t.account.loginKey];
+  return key ? `https://${app.network.defaultHost}${t.account.loginPath(loginToken(key))}` : null;
 }

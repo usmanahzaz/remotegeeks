@@ -10,6 +10,9 @@ import { syncDeployment } from '@/lib/launchpad/service';
 import { needsRedeploy } from '@/lib/launchpad/manage';
 import { RedeployBanner } from '@/components/launchpad/DomainsPanel';
 import { UploadVersion } from '@/components/launchpad/UploadVersion';
+import { TemplateAccount } from '@/components/launchpad/TemplateAccount';
+import { templateAdminLink } from '@/lib/launchpad/template-deploy';
+import { providerName } from '@/lib/launchpad/provider';
 import s from '@/components/launchpad/portal.module.css';
 import p from '@/components/panel/panel.module.css';
 
@@ -22,7 +25,10 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
   const template = app.source?.kind === 'template';
   const starter = uploaded && app.source?.template ? findTemplate(app.source.template) : null;
   // A ready-made app still needs its owner to create a login in the app itself: say so while it is new
-  const fresh = template && Date.now() - new Date(app.createdAt).getTime() < 3 * 24 * 3600_000;
+  const admin = template && canManage ? await templateAdminLink(app) : null;
+  const appLive = (app.status === 'live' || !!app.currentDeployment) && providerName() !== 'mock';
+  // Older ready-made apps (no owner account made for them) still need their owner to finish the setup in the app itself
+  const fresh = template && !admin?.account && Date.now() - new Date(app.createdAt).getTime() < 3 * 24 * 3600_000;
   const bundleId = uploaded && app.source?.bundle ? (typeof app.source.bundle === 'object' ? app.source.bundle.id : app.source.bundle) : null;
   const bundle = bundleId ? await payload.findByID({ collection: 'launchpad-bundles', id: bundleId, depth: 0, overrideAccess: true }).catch(() => null) : null;
   const builtAs = /^[\w .()+-]{2,30}$/.test((await searchParams).as ?? '') ? (await searchParams).as! : null;
@@ -48,6 +54,11 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
       )}
       {uploaded && canManage && <UploadVersion appRef={ref} version={bundle?.version ?? null} starter={starter ? { name: starter.name, href: `/api/launchpad/templates/${starter.slug}` } : null} />}
       {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}
+      {admin?.account && (
+        <Section title={`${app.build?.framework ?? 'App'} login`}>
+          <TemplateAccount appRef={ref} name={app.build?.framework ?? 'App'} href={admin.href} user={admin.account.user} email={admin.account.email} signInUrl={admin.account.signInUrl} passwordKey={admin.account.passwordKey} live={appLive} />
+        </Section>
+      )}
       <Section title="App">
         <div className={s.facts}>
           <div className={s.fact}><span>Framework</span><strong>{app.build?.framework ?? '—'}</strong></div>

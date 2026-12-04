@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEMPLATES, WORDPRESS_GUARD, findTemplate, templateBlocker } from '../../lib/launchpad/templates';
+import { TEMPLATES, WORDPRESS_GUARD, WORDPRESS_INSTALL, WORDPRESS_LOGIN, findTemplate, ownerUsername, templateBlocker } from '../../lib/launchpad/templates';
 import { cleanFiles, filesView } from '../../lib/launchpad/bundle';
 import { detectFramework } from '../../lib/launchpad/detect';
 import { dockerfileFor, uploadSupport } from '../../lib/launchpad/recipe';
@@ -44,17 +44,43 @@ test('WordPress recipe: official image, site kept in /data, installer locked, en
   assert.ok(df.includes('WORKDIR /data') && df.includes('s#/var/www/html#/data#g'));
   const cmd = JSON.parse(lines.at(-1)!.slice(4)) as string[];
   assert.match(cmd[2], /unset "\$v"/);
-  assert.match(cmd[2], /exec docker-entrypoint\.sh apache2-foreground$/);
+  assert.match(cmd[2], /exec \/usr\/local\/lib\/launchpad\/start\.sh$/);
   assert.ok(df.includes(Buffer.from(WORDPRESS_GUARD).toString('base64')), 'the setup lock is in the image');
+  assert.ok(df.includes(Buffer.from(WORDPRESS_INSTALL).toString('base64')), 'the installer is in the image');
+  assert.ok(df.includes(Buffer.from(WORDPRESS_LOGIN).toString('base64')), 'the sign-in helper is in the image');
+  const start = lines.find((l) => l.includes('/usr/local/lib/launchpad/start.sh') && l.includes('base64 -d'))!;
+  const script = Buffer.from(/echo (\S+) \| base64 -d/.exec(JSON.parse(start.slice(4))[2])![1], 'base64').toString();
+  assert.match(script, /exec docker-entrypoint\.sh apache2-foreground\n$/, 'the web server starts as before');
   assert.equal(t.database, 'mysql');
 });
 
 test('WordPress variables come from its database; the admin link carries the setup token', () => {
   const t = findTemplate('wordpress');
   assert.ok(t && t.kind === 'app');
-  const env = Object.fromEntries(t.env({ db: { engine: 'mysql', host: 'db1', port: 3306, user: 'mysql', password: 'p w', database: 'default', url: '', internalUrl: '' }, setupToken: 'tok/1' }).map((v) => [v.key, v.value]));
-  assert.deepEqual(env, { WORDPRESS_DB_HOST: 'db1:3306', WORDPRESS_DB_USER: 'mysql', WORDPRESS_DB_PASSWORD: 'p w', WORDPRESS_DB_NAME: 'default', LAUNCHPAD_SETUP_TOKEN: 'tok/1' });
+  const owner = { user: 'sam', password: 'pw', email: 'sam@example.com' };
+  const env = Object.fromEntries(t.env({ db: { engine: 'mysql', host: 'db1', port: 3306, user: 'mysql', password: 'p w', database: 'default', url: '', internalUrl: '' }, setupToken: 'tok/1', owner, siteUrl: 'https://wp-1.example.com', title: 'My site', loginKey: 'k' }).map((v) => [v.key, v.value]));
+  assert.deepEqual(env, {
+    WORDPRESS_DB_HOST: 'db1:3306', WORDPRESS_DB_USER: 'mysql', WORDPRESS_DB_PASSWORD: 'p w', WORDPRESS_DB_NAME: 'default', LAUNCHPAD_SETUP_TOKEN: 'tok/1',
+    WP_ADMIN_USER: 'sam', WP_ADMIN_PASSWORD: 'pw', WP_ADMIN_EMAIL: 'sam@example.com', WP_SITE_URL: 'https://wp-1.example.com', WP_SITE_TITLE: 'My site', LAUNCHPAD_LOGIN_KEY: 'k',
+  });
   assert.equal(t.admin.path('tok/1'), '/wp-admin/?lp_setup=tok%2F1');
+  assert.ok(t.account && t.account.loginPath('a.b_c-d.e') === '/?lp_login=a.b_c-d.e');
+  assert.equal((env as Record<string, string>)[t.account.userKey], 'sam');
+});
+
+test('owner username: from the email, never "admin"', () => {
+  assert.equal(ownerUsername('Sam.Smith+x@example.com'), 'sam.smithx');
+  assert.equal(ownerUsername('admin@example.com'), 'owner');
+  assert.equal(ownerUsername('jo@example.com'), 'owner');
+  assert.equal(ownerUsername('__@example.com'), 'owner');
+});
+
+test('sign-in helper: signed, short-lived, single use, no engine names', () => {
+  assert.match(WORDPRESS_LOGIN, /hash_hmac\('sha256'/);
+  assert.match(WORDPRESS_LOGIN, /hash_equals\(/);
+  assert.match(WORDPRESS_LOGIN, /add_option\('_lp_login_'/);
+  assert.match(WORDPRESS_LOGIN, /\(int\) \$exp < time\(\)/);
+  assert.ok(!/coolify/i.test(WORDPRESS_LOGIN + WORDPRESS_INSTALL));
 });
 
 test('setup lock: closes the installer, compares in constant time, sets a secure cookie', () => {
