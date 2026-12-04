@@ -12,7 +12,31 @@ const nextConfig = {
   // OAuth discovery for AI apps connecting to Launchpad's MCP server (lib/launchpad/oauth/core.ts)
   // The Web Hosting page is gone (WordPress is a Launchpad template now): old links land on Launchpad
   async redirects() {
-    return [{ source: '/web-hosting', destination: '/launchpad', permanent: true }];
+    // Not on the portal or webmail hosts, whose short addresses (/login, /signup, …) are real pages there
+    const site = { missing: [{ type: 'host', value: '(portal|mail|webmail)\\..*' }] };
+    return [
+      { source: '/web-hosting', destination: '/launchpad', permanent: true },
+      // One address for the site: www goes to the bare domain (same page, so search engines see one copy)
+      { source: '/:path*', has: [{ type: 'host', value: 'www\\.remotegeeks\\.com' }], destination: 'https://remotegeeks.com/:path*', permanent: true },
+      // Addresses people type or that older links use
+      { source: '/blog', destination: '/resources', permanent: true, ...site },
+      { source: '/blog/:path*', destination: '/resources', permanent: true, ...site },
+      { source: '/articles', destination: '/resources', permanent: true, ...site },
+      { source: '/contact-us', destination: '/contact', permanent: true, ...site },
+      { source: '/about-us', destination: '/about', permanent: true, ...site },
+      { source: '/pricing', destination: '/launchpad#pricing', permanent: false, ...site },
+      { source: '/plans', destination: '/launchpad#pricing', permanent: false, ...site },
+      { source: '/login', destination: '/panel/login', permanent: false, ...site },
+      { source: '/signin', destination: '/panel/login', permanent: false, ...site },
+      { source: '/sign-in', destination: '/panel/login', permanent: false, ...site },
+      { source: '/signup', destination: '/panel/signup', permanent: false, ...site },
+      { source: '/sign-up', destination: '/panel/signup', permanent: false, ...site },
+      { source: '/register', destination: '/panel/signup', permanent: false, ...site },
+      { source: '/dashboard', destination: '/panel', permanent: false, ...site },
+      { source: '/terms', destination: '/legal/terms', permanent: true, ...site },
+      { source: '/privacy', destination: '/legal/privacy', permanent: true, ...site },
+      { source: '/refunds', destination: '/legal/refunds', permanent: true, ...site },
+    ];
   },
   async rewrites() {
     const resource = '/api/launchpad/oauth/metadata/resource';

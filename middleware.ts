@@ -15,7 +15,25 @@ export const isPortalHost = (host: string | null) => !!host && /^portal\./i.test
 
 export const isMailHost = (host: string | null) => !!host && /^(mail|webmail)\./i.test(host);
 
+/**
+ * Pages are never cached (Next marks them no-store already). "no-transform" also stops the CDN in front from
+ * rewriting them: its email protection swapped the addresses in our HTML for "[email protected]" links, so the
+ * browser's copy no longer matched the page React expected and it threw (React error #418) on every page with an
+ * email address on it.
+ */
+const PAGE_CACHE = 'private, no-cache, no-store, max-age=0, must-revalidate, no-transform';
+const isPage = (path: string) => !/^\/(api|_next)(\/|$)/.test(path) && !/\.[a-z0-9]{2,5}$/i.test(path);
+
+// Addresses people type that the portal doesn't have: the main site's pages
+const PORTAL_TO_SITE = /^\/(contact|about|pricing|premium-email|google-workspace|docs|resources|legal)(\/|$)/;
+
 export function middleware(req: NextRequest) {
+  const res = route(req);
+  if (isPage(req.nextUrl.pathname) && !res.headers.get('location')) res.headers.set('Cache-Control', PAGE_CACHE);
+  return res;
+}
+
+function route(req: NextRequest): NextResponse {
   const url = req.nextUrl;
   const portal = isPortalHost(req.headers.get('host'));
 
@@ -24,6 +42,11 @@ export function middleware(req: NextRequest) {
     const to = url.clone();
     to.pathname = '/webmail';
     return NextResponse.rewrite(to);
+  }
+
+  if (portal && PORTAL_TO_SITE.test(url.pathname)) {
+    const site = (process.env.NEXT_PUBLIC_SERVER_URL || 'https://remotegeeks.com').replace(/\/$/, '');
+    return NextResponse.redirect(`${site}${url.pathname === '/pricing' ? '/launchpad#pricing' : url.pathname}${url.search}`, 308);
   }
 
   if (portal && !PASS_THROUGH.test(url.pathname)) {
