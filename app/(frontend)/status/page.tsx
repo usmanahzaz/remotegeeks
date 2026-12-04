@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { systemStatus, type State } from '@/lib/status';
 import s from './status.module.css';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'System status', description: 'Whether RemoteGeeks is running normally right now: the portal, deployments, app servers, domains, email and payments.' };
+export const metadata: Metadata = pageMeta({ title: 'System Status', description: 'Whether RemoteGeeks is running normally right now: the portal, deployments, app servers, domains, email and payments.', path: '/status' });
 export const dynamic = 'force-dynamic'; // the checks are cached for a minute in lib/status.ts; the page itself is never frozen at build time
 
 const LABEL: Record<State, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Down', unknown: 'Not checked' };

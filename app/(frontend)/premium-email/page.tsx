@@ -13,10 +13,13 @@ import type { Tier } from '@/lib/email/titan-plans';
 import type { Plan } from '@/components/interactive';
 import s from '@/components/hosting/hosting.module.css';
 import e from '@/components/email/site.module.css';
+import { CURRENCY } from '@/lib/billing/stripe';
+import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getContent('premium-email');
-  return { title: page.meta.title, description: page.hero.lead };
+  return pageMeta({ title: page.meta.title, description: page.hero.lead, path: '/premium-email' });
 }
 
 export default async function PremiumEmailPage() {
@@ -44,6 +47,11 @@ export default async function PremiumEmailPage() {
 
   return (
     <>
+      <JsonLd items={[
+        serviceLd({ name: 'Premium Email', description: page.hero.lead, path: '/premium-email', category: 'Business email hosting', prices: emailPlans.map((p) => ({ name: p.name, price: p.monthly, currency: CURRENCY.toUpperCase() })) }),
+        breadcrumbLd([['Home', '/'], ['Premium Email', '/premium-email']]),
+        faqLd(faq.items),
+      ]} />
       {/* ---------- Hero ---------- */}
       <section className={s.webHero}>
         <div aria-hidden="true" className={s.heroGlow}>

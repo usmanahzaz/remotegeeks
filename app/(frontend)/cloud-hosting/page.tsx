@@ -9,10 +9,14 @@ import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { ServiceCanvas } from '@/components/hosting/ServiceCanvas';
 import { ShowcaseCard, FaqSection } from '@/components/hosting/sections';
 import s from '@/components/hosting/hosting.module.css';
+import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
+
+const CLOUD_DESCRIPTION = 'Push code from GitHub and get a live, SSL-secured URL. Apps, containers, databases and AI workloads side by side in one project, without the ops work.';
 
 export async function generateMetadata(): Promise<Metadata> {
   const cloudHosting = await getContent('cloud-hosting');
-  return { title: cloudHosting.meta.title };
+  return pageMeta({ title: cloudHosting.meta.title, description: CLOUD_DESCRIPTION, path: '/cloud-hosting' });
 }
 
 function Extra({ extra }: { extra: InfraExtra }) {
@@ -42,6 +46,7 @@ export default async function CloudHostingPage() {
 
   return (
     <>
+      <JsonLd items={[serviceLd({ name: 'Cloud Hosting', description: CLOUD_DESCRIPTION, path: '/cloud-hosting', category: 'Managed cloud hosting' }), breadcrumbLd([['Home', '/'], ['Cloud Hosting', '/cloud-hosting']]), faqLd(faq.items)]} />
       {/* ---------- Hero ---------- */}
       <section className={s.cloudHero}>
         <div className={`wrap ${s.cloudHeroText}`}>

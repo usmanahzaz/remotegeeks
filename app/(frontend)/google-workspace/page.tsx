@@ -10,11 +10,11 @@ import { formatUsd } from '@/lib/pricing/rules';
 import { GW_COMPARISON, GW_TIERS, GW_TIER_INFO, type GwTier } from '@/lib/workspace/plans';
 import s from '@/components/hosting/hosting.module.css';
 import x from '@/components/workspace/workspace.module.css';
+import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
 
-export const metadata: Metadata = {
-  title: 'Google Workspace',
-  description: 'Business Gmail on your own domain with Drive, Meet, Calendar, Docs and Gemini — set up and supported by RemoteGeeks.',
-};
+const DESCRIPTION = 'Business Gmail on your own domain with Drive, Meet, Calendar, Docs and Gemini — set up and supported by RemoteGeeks.';
+export const metadata: Metadata = pageMeta({ title: 'Google Workspace: Business Gmail on Your Domain', description: DESCRIPTION, path: '/google-workspace' });
 
 /** Official Google product icons, served unaltered from Google's own image server (used only to identify the products). */
 const G = 'https://www.gstatic.com/images/branding/product/2x';
@@ -56,6 +56,7 @@ export default async function GoogleWorkspacePage() {
 
   return (
     <>
+      <JsonLd items={[serviceLd({ name: 'Google Workspace', description: DESCRIPTION, path: '/google-workspace', category: 'Business email and productivity' }), breadcrumbLd([['Home', '/'], ['Google Workspace', '/google-workspace']]), faqLd(FAQ)]} />
       {/* ---------- Hero ---------- */}
       <section className={s.webHero}>
         <div aria-hidden="true" className={s.heroGlow}>

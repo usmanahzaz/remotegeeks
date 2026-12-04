@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LEGAL } from '@/content/legal';
 import l from './legal.module.css';
+import { pageMeta } from '@/lib/seo';
 
 export function generateStaticParams() {
   return Object.keys(LEGAL).map((slug) => ({ slug }));
@@ -10,7 +11,10 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const doc = LEGAL[(await params).slug];
-  return doc ? { title: doc.title, description: doc.summary } : {};
+  const slug = (await params).slug;
+  if (!doc) return {};
+  const description = doc.summary.length < 70 ? `${doc.summary} Read the full RemoteGeeks ${doc.title}.` : doc.summary;
+  return pageMeta({ title: doc.title, description, path: `/legal/${slug}` });
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ slug: string }> }) {

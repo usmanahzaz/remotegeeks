@@ -8,8 +8,17 @@ import { HeroDashboard } from '@/components/home/HeroDashboard';
 import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { DeploySteps } from '@/components/home/DeploySteps';
 import s from '@/components/home/home.module.css';
+import { faqLd, organizationLd, pageMeta, websiteLd } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
+import type { Metadata } from 'next';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getContent('site-settings');
+  return pageMeta({ title: `${site.name}: App Hosting, Domains and Business Email`, description: site.description, path: '/', absoluteTitle: true });
+}
 
 export default async function HomePage() {
+  const site = await getContent('site-settings');
   const home = await getContent('home');
   const { hero, stack, products, customers, ai, infrastructure, pricing, faq, cta } = home;
   const pricingTabs = await Promise.all(
@@ -18,6 +27,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd items={[organizationLd(site.description), websiteLd(), faqLd(faq.items)]} />
       {/* ---------- Hero ---------- */}
       <section className={s.hero}>
         <div className={`wrap ${s.heroText}`}>

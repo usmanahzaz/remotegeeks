@@ -11,16 +11,13 @@ import { FaqSection } from '@/components/hosting/sections';
 import { DeployCard } from '@/components/launchpad/DeployCard';
 import { BrandLogo, hasBrandLogo } from '@/components/launchpad/BrandLogo';
 import s from '@/components/launchpad/launchpad.module.css';
+import { CURRENCY } from '@/lib/billing/stripe';
+import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { meta } = await getContent('launchpad');
-  return {
-    title: meta.title,
-    description: meta.description,
-    alternates: { canonical: '/launchpad' },
-    openGraph: { title: meta.title, description: meta.description, url: '/launchpad', type: 'website', images: [{ url: '/images/hero-bg.jpg' }] },
-    twitter: { card: 'summary_large_image', title: meta.title, description: meta.description },
-  };
+  return pageMeta({ title: meta.title, description: meta.description, path: '/launchpad' });
 }
 
 const WORKS_WITH = ['GitHub', 'Claude Code', 'Cursor'];
@@ -43,6 +40,11 @@ export default async function LaunchpadPage() {
 
   return (
     <>
+      <JsonLd items={[
+        serviceLd({ name: 'RemoteGeeks Launchpad', description: content.meta.description, path: '/launchpad', category: 'Web application hosting', prices: plans.map((p) => ({ name: `Launchpad ${p.name}`, price: p.monthlyPrice, currency: CURRENCY.toUpperCase() })) }),
+        breadcrumbLd([['Home', '/'], ['Launchpad', '/launchpad']]),
+        faqLd(faq.items),
+      ]} />
       {/* ---------- Hero ---------- */}
       <section className={s.hero}>
         <div className={`wrap ${s.heroGrid}`}>

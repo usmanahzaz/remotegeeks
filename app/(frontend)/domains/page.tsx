@@ -6,11 +6,11 @@ import { getDomainPrices } from '@/lib/pricing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
 import s from '@/components/hosting/hosting.module.css';
 import d from './domains.module.css';
+import { breadcrumbLd, pageMeta, serviceLd } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
 
-export const metadata: Metadata = {
-  title: 'Domains',
-  description: 'Search and register your domain name, transfer one you own, and manage DNS in one simple dashboard.',
-};
+const DESCRIPTION = 'Search and register your domain name, transfer one you own, and manage DNS in one simple dashboard. .com, .io, .ai, .pk and hundreds more.';
+export const metadata: Metadata = pageMeta({ title: 'Domain Names: Search, Register and Transfer', description: DESCRIPTION, path: '/domains' });
 export const dynamic = 'force-dynamic';
 
 const POPULAR = ['.com', '.net', '.org', '.co', '.io', '.dev', '.app', '.xyz', '.online', '.store', '.tech', '.ai', '.pk', '.com.pk'];
@@ -22,6 +22,7 @@ export default async function DomainsPage() {
 
   return (
     <>
+      <JsonLd items={[serviceLd({ name: 'Domain registration', description: DESCRIPTION, path: '/domains', category: 'Domain name registration' }), breadcrumbLd([['Home', '/'], ['Domains', '/domains']])]} />
       <section className={s.webHero}>
         <div aria-hidden="true" className={s.heroGlow}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
