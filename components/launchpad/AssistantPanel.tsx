@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { applyAI, askAI, dismissAI } from '@/lib/launchpad/ai-actions';
@@ -17,6 +17,12 @@ type CardActions = {
 };
 
 /** A suggested change. `actions` defaults to the per-app assistant's; the account assistant passes its own. */
+/** Answers are plain text; a stray **word** from the model shows as bold instead of asterisks. */
+export function Bold({ text }: { text: string }) {
+  const parts = text.split(/\*\*([^*\n]+)\*\*/g);
+  return <>{parts.map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : <Fragment key={i}>{part}</Fragment>))}</>;
+}
+
 export function Card({ appRef, msgId, p, canManage, actions }: { appRef?: string; msgId: number; p: Proposal; canManage: boolean; actions?: CardActions }) {
   const act: CardActions = actions ?? {
     apply: (m, id, o) => applyAI(appRef ?? '', m, id, o),
@@ -99,7 +105,7 @@ export function AssistantPanel({ appRef, appName, messages, canManage, usage, of
         )}
         {messages.map((m) => (
           <div key={m.id} className={m.role === 'user' ? s.you : s.ai}>
-            <p>{m.text}</p>
+            <p>{m.role === 'assistant' ? <Bold text={m.text} /> : m.text}</p>
             {m.proposals.map((p) => <Card key={p.id} appRef={appRef} msgId={m.id} p={p} canManage={canManage} />)}
           </div>
         ))}

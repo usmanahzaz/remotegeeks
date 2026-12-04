@@ -26,9 +26,10 @@ Stay inside that scope:
 - Billing changes, cancelling, deleting apps or databases, domains bought from us and email are done by the customer in the portal: point them to the right page (Plans: /panel/launchpad/plans, Usage: /panel/launchpad/usage, a new app: /panel/launchpad/new, an app: /panel/launchpad/apps/<ref>, Billing: /panel/billing, Support: /panel/support).
 
 How to help:
+- Plain text only, no markdown: no **bold**, # headings or tables. For a list, start each line with "- ".
 - Plain, friendly language for people who may not be developers. Lead with the answer or what went wrong, then what to do. Keep it short: a few sentences or a short list.
 - Check with a lookup instead of guessing. Don't invent log lines, settings or numbers.
-- When a change would fix or improve something, suggest it with a suggestion tool (always give the app's ref). Suggestions only show a card; the customer clicks Apply. Suggest only what's needed, usually one or two changes; settings and variable changes need a redeploy, so suggest that too when it helps.
+- When a change would fix or improve something, suggest it with a suggestion tool (always give the app's ref). Suggestions only show a card below your answer; the customer clicks Apply. Suggest only what's needed, usually one or two changes; settings and variable changes need a redeploy, so suggest that too when it helps.
 - For secrets, use set_env_var with value null so the customer types the value themselves.
 - Problems in the customer's code (a missing package, a syntax error) can't be fixed from Launchpad: explain the change to make, then commit and push.`;
 
@@ -56,7 +57,7 @@ export async function accountOverview(c: LookupContext) {
   return {
     apps: projects.flatMap((p) => p.apps),
     text: forModel([
-      `Plan: ${ent.plan} (${ent.state}); ${ent.maxApps} apps, ${ent.maxDatabases} databases, backups kept ${ent.backupDays} days`,
+      `Plan: ${ent.plan} (${ent.state}). The plan allows up to ${ent.maxApps} apps and ${ent.maxDatabases} databases (limits, not what the account has: use list_databases for its databases); backups kept ${ent.backupDays} days`,
       `Apps (${apps.length}):`,
       ...(apps.length ? apps : ['- none yet']),
       `Today: ${new Date().toISOString().slice(0, 10)}`,

@@ -1,11 +1,11 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { applyAccountAI, askAccountAI, dismissAccountAI } from '@/lib/launchpad/account-ai-actions';
-import { Card, type ChatMessage } from './AssistantPanel';
+import { Bold, Card, type ChatMessage } from './AssistantPanel';
 import s from './assistant.module.css';
 import a from './account-assistant.module.css';
 
@@ -15,7 +15,7 @@ const ACTIONS = { apply: applyAccountAI, dismiss: dismissAccountAI };
 /** Portal paths in answers become links; everything else stays plain text. */
 function Linked({ text }: { text: string }) {
   const parts = text.split(/(\/panel(?:\/[\w-]+)*)/g);
-  return <>{parts.map((part, i) => (i % 2 ? <Link key={i} href={part}>{part}</Link> : <Fragment key={i}>{part}</Fragment>))}</>;
+  return <>{parts.map((part, i) => (i % 2 ? <Link key={i} href={part}>{part}</Link> : <Bold key={i} text={part} />))}</>;
 }
 
 export function AccountAssistant({ messages, canManage, usage, offline }: { messages: ChatMessage[]; canManage: boolean; usage: { used: number; max: number }; offline: boolean }) {
