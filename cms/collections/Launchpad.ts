@@ -230,6 +230,7 @@ export const LaunchpadAiMessages: CollectionConfig = {
   fields: [
     organisation,
     { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', index: true, admin: { description: 'Empty for “deploy with a prompt” planning' } },
+    { name: 'thread', type: 'select', index: true, options: [{ label: 'One app', value: 'app' }, { label: 'Whole account', value: 'account' }, { label: 'Deploy with a prompt', value: 'plan' }], admin: { description: 'Which assistant: empty on older messages (app set = one app, otherwise deploy with a prompt)' } },
     { name: 'role', type: 'select', required: true, options: [{ label: 'Customer', value: 'user' }, { label: 'Assistant', value: 'assistant' }] },
     { name: 'text', type: 'textarea', required: true },
     // Proposed actions: [{ id, tool, input, summary, destructive, status: proposed|applied|dismissed|failed, result, at }]

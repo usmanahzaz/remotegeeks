@@ -1587,6 +1587,10 @@ export interface LaunchpadAiMessage {
    * Empty for “deploy with a prompt” planning
    */
   app?: (number | null) | LaunchpadApp;
+  /**
+   * Which assistant: empty on older messages (app set = one app, otherwise deploy with a prompt)
+   */
+  thread?: ('app' | 'account' | 'plan') | null;
   role: 'user' | 'assistant';
   text: string;
   proposals?:
@@ -2874,6 +2878,7 @@ export interface LaunchpadGithubInstallationsSelect<T extends boolean = true> {
 export interface LaunchpadAiMessagesSelect<T extends boolean = true> {
   organisation?: T;
   app?: T;
+  thread?: T;
   role?: T;
   text?: T;
   proposals?: T;

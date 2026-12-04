@@ -49,6 +49,7 @@ export default async function LaunchpadLayout({ children }: { children: ReactNod
         tabs={[
           { href: '/panel/launchpad', label: 'Projects' },
           { href: '/panel/launchpad/new', label: 'New deployment' },
+          { href: '/panel/launchpad/assistant', label: 'Assistant' },
           { href: '/panel/launchpad/ai-tools', label: 'AI tools' },
           { href: '/panel/launchpad/usage', label: 'Usage' },
           { href: '/panel/launchpad/plans', label: 'Plans' },

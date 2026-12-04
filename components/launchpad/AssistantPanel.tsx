@@ -11,7 +11,17 @@ export type ChatMessage = { id: number; role: 'user' | 'assistant'; text: string
 
 const STARTERS = ['Why did my last deploy fail?', 'Is my app healthy?', 'How do I connect a database?', 'Roll back to the previous version'];
 
-function Card({ appRef, msgId, p, canManage }: { appRef: string; msgId: number; p: Proposal; canManage: boolean }) {
+type CardActions = {
+  apply: (msgId: number, proposalId: string, opts: { value?: string; confirmed?: boolean }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  dismiss: (msgId: number, proposalId: string) => Promise<unknown>;
+};
+
+/** A suggested change. `actions` defaults to the per-app assistant's; the account assistant passes its own. */
+export function Card({ appRef, msgId, p, canManage, actions }: { appRef?: string; msgId: number; p: Proposal; canManage: boolean; actions?: CardActions }) {
+  const act: CardActions = actions ?? {
+    apply: (m, id, o) => applyAI(appRef ?? '', m, id, o),
+    dismiss: (m, id) => dismissAI(appRef ?? '', m, id),
+  };
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +30,7 @@ function Card({ appRef, msgId, p, canManage }: { appRef: string; msgId: number; 
   const apply = () => start(async () => {
     setError(null);
     if (p.destructive && !confirming) return setConfirming(true);
-    const r = await applyAI(appRef, msgId, p.id, { value: p.needsValue ? value : undefined, confirmed: p.destructive ? true : undefined });
+    const r = await act.apply(msgId, p.id, { value: p.needsValue ? value : undefined, confirmed: p.destructive ? true : undefined });
     if (!r.ok) setError(r.error);
     setConfirming(false);
     router.refresh();
@@ -36,7 +46,7 @@ function Card({ appRef, msgId, p, canManage }: { appRef: string; msgId: number; 
           {confirming && <span className={s.confirmText}>This affects your live app. Are you sure?</span>}
           <span className={s.cardBtns}>
             <button type="button" className={`btn btn--sm ${p.destructive ? s.btnDanger : 'btn--dark'}`} disabled={pending || (p.needsValue && !value)} onClick={apply}>{pending ? 'Applying…' : confirming ? 'Yes, apply' : 'Apply'}</button>
-            <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => (confirming ? setConfirming(false) : start(async () => { await dismissAI(appRef, msgId, p.id); router.refresh(); }))}>{confirming ? 'Cancel' : 'Dismiss'}</button>
+            <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => (confirming ? setConfirming(false) : start(async () => { await act.dismiss(msgId, p.id); router.refresh(); }))}>{confirming ? 'Cancel' : 'Dismiss'}</button>
           </span>
         </>
       )}

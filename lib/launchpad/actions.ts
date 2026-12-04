@@ -561,7 +561,7 @@ export async function planFromPrompt(prompt: string): Promise<Result<{ plan: Pro
     const repos = await gh.listRepos(inst.installationId);
     const { choosePlan } = await import('./ai/planner');
     const choice = await choosePlan(text, repos);
-    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, role: 'user', text, author: customer.id } });
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, thread: 'plan', role: 'user', text, author: customer.id } });
 
     let detection: Detection | null = null;
     let commit: Commit | null = null;
@@ -599,7 +599,7 @@ export async function planFromPrompt(prompt: string): Promise<Result<{ plan: Pro
         problem: !appsOk ? `Your plan allows ${ent.maxApps} apps. Delete one first.` : !dbOk ? `Your plan includes ${ent.maxDatabases} database${ent.maxDatabases === 1 ? '' : 's'}. Delete one or deploy without a new database.` : undefined,
       },
     };
-    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, role: 'assistant', text: `${choice.note}${choice.repo ? ` Plan: ${plan.appName} from ${choice.repo}@${branch}${choice.database ? ` + ${choice.database}` : ''}.` : ''}`, engine: choice.engine } });
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, thread: 'plan', role: 'assistant', text: `${choice.note}${choice.repo ? ` Plan: ${plan.appName} from ${choice.repo}@${branch}${choice.database ? ` + ${choice.database}` : ''}.` : ''}`, engine: choice.engine } });
     return { ok: true, plan };
   } catch (err) { return fail(err); }
 }

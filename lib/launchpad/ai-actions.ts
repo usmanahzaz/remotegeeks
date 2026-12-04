@@ -47,9 +47,9 @@ export async function askAI(ref: string, question: string): Promise<Result> {
 
     const prev = await payload.find({ collection: 'launchpad-ai-messages', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 12, depth: 0, overrideAccess: true });
     const turns: Turn[] = prev.docs.reverse().map((m) => ({ role: m.role, text: m.text, proposals: (m.proposals as Proposal[] | null) ?? null }));
-    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, role: 'user', text: q, author: customer.id } });
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, thread: 'app', role: 'user', text: q, author: customer.id } });
     const answer = await askAssistant(app, q, turns);
-    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, role: 'assistant', text: answer.text.slice(0, 20_000), proposals: answer.proposals, engine: answer.engine } });
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, thread: 'app', role: 'assistant', text: answer.text.slice(0, 20_000), proposals: answer.proposals, engine: answer.engine } });
     revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
     return { ok: true };
   } catch (err) { return fail(err); }
