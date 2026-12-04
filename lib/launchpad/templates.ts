@@ -382,7 +382,7 @@ export const TEMPLATES: Template[] = [
     kind: 'starter', slug: 'nextjs-site', name: 'Next.js site', logo: 'next.js', minMemoryMb: 512,
     tagline: 'A React website with pages and server code, ready to build on.',
     files: () => [
-      { path: 'package.json', content: `${JSON.stringify({ name: 'my-site', version: '1.0.0', private: true, scripts: { dev: 'next dev', build: 'next build', start: 'next start' }, dependencies: { next: '^15.4.0', react: '^19.0.0', 'react-dom': '^19.0.0' }, engines: { node: '>=20' } }, null, 2)}\n` },
+      { path: 'package.json', content: `${JSON.stringify({ name: 'my-site', version: '1.0.0', private: true, scripts: { dev: 'next dev', build: 'next build', start: 'next start' }, dependencies: { next: '~15.4.11', react: '~19.2.9', 'react-dom': '~19.2.9' }, engines: { node: '>=20' } }, null, 2)}\n` },
       { path: 'next.config.mjs', content: '/** @type {import(\'next\').NextConfig} */\nconst nextConfig = {};\n\nexport default nextConfig;\n' },
       { path: 'app/layout.js', content: 'import \'./globals.css\';\n\nexport const metadata = { title: \'My site\', description: \'Built with Next.js on RemoteGeeks Launchpad.\' };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang="en">\n      <body>{children}</body>\n    </html>\n  );\n}\n' },
       { path: 'app/page.js', content: NEXT_PAGE },
@@ -395,7 +395,9 @@ export const TEMPLATES: Template[] = [
     tagline: 'A FastAPI service with a few example routes and built-in docs.',
     files: () => [
       { path: 'main.py', content: PY_MAIN },
-      { path: 'requirements.txt', content: 'fastapi>=0.115,<1\nuvicorn>=0.30,<1\n' },
+      // Exact versions: a newer FastAPI crashed on every request (its telemetry called a logging library it doesn't match),
+      // and an open range picks up whatever is newest on the day the customer deploys
+      { path: 'requirements.txt', content: 'fastapi==0.115.12\nstarlette==0.46.2\npydantic==2.11.4\nuvicorn==0.34.2\n' },
       { path: 'Procfile', content: 'web: uvicorn main:app --host 0.0.0.0 --port 8000\n' },
       { path: 'README.md', content: README('Python API', 'Run `pip install -r requirements.txt` and `uvicorn main:app --reload`. Routes are in main.py; interactive docs are at /docs.') },
     ],
