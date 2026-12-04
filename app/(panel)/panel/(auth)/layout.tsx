@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import s from '@/components/panel/panel.module.css';
+import { SITE_URL } from '@/lib/resources/site';
 
 /** Split layout for sign-in, sign-up and password screens. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className={s.authBody}>
           <div className={`enter ${s.authCard}`}>{children}</div>
         </div>
-        <p className={s.authLegal}>© 2026 RemoteGeeks · <Link href="/contact" className="link-inline" style={{ fontWeight: 500 }}>Need help?</Link></p>
+        <p className={s.authLegal}>© 2026 RemoteGeeks · <a href={`${SITE_URL}/contact`} className="link-inline" style={{ fontWeight: 500 }}>Need help?</a></p>
       </div>
       <aside className={s.authArt} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
