@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
-import { cancelPendingDowngrade, changeLaunchpadPlan, setLaunchpadCancellation, startLaunchpadCheckout } from '@/lib/launchpad/billing-actions';
+import { addCardForUpgrade, cancelPendingDowngrade, changeLaunchpadPlan, setLaunchpadCancellation, startLaunchpadCheckout } from '@/lib/launchpad/billing-actions';
 import s from './portal.module.css';
 import p from '@/components/panel/panel.module.css';
 
@@ -14,7 +14,11 @@ export type PlanCard = {
 
 const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 
-export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendingPlan, comingSoon = false, picked = null }: {
+export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendingPlan, comingSoon = false, picked = null, newCard = null, retry = null }: {
+  /** A card just added after a declined payment, e.g. "Visa ending 4242". */
+  newCard?: string | null;
+  /** The upgrade that was declined, offered again once a new card is saved. */
+  retry?: { slug: string; interval: 'month' | 'year' } | null;
   /** The plan chosen on the website before signing up: shown first, one click from payment. */
   picked?: { slug: string; interval: 'month' | 'year' } | null;
   plans: PlanCard[];
@@ -27,14 +31,17 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
   pendingPlan: string | null;
 }) {
   const router = useRouter();
-  const [interval, setInterval] = useState<'month' | 'year'>(current?.interval ?? picked?.interval ?? 'month');
+  const [interval, setInterval] = useState<'month' | 'year'>(retry?.interval ?? current?.interval ?? picked?.interval ?? 'month');
   const pickedPlan = picked ? plans.find((x) => x.slug === picked.slug) ?? null : null;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The upgrade a declined card stopped: offered again with another card
+  const [declined, setDeclined] = useState<{ slug: string; interval: 'month' | 'year' } | null>(null);
+  const [retryPlan, setRetryPlan] = useState(retry ? plans.find((x) => x.slug === retry.slug && !(x.slug === current?.slug && retry.interval === current?.interval)) ?? null : null);
 
   const choose = (plan: PlanCard) => start(async () => {
-    setError(null); setNotice(null);
+    setError(null); setNotice(null); setDeclined(null);
     if (!current) {
       const r = await startLaunchpadCheckout(plan.slug, interval);
       if (!r.ok) return setError(r.error);
@@ -46,15 +53,39 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
     if (down && !confirm(`Switch to ${plan.name} at the end of your current period? You keep your current plan until then.`)) return;
     if (!down && !confirm(`Upgrade to ${plan.name} now? You’ll be charged the prorated difference today.`)) return;
     const r = await changeLaunchpadPlan(plan.slug, interval);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) {
+      if (r.declined) setDeclined({ slug: plan.slug, interval });
+      return setError(r.error);
+    }
+    setRetryPlan(null);
     setNotice(r.when === 'now' ? `You’re on ${plan.name} now. Your new limits apply straight away.` : `${plan.name} starts at the end of your current period.`);
-    router.refresh();
+    if (newCard || retry) router.replace('/panel/launchpad/plans'); // drop the card details from the address
+    else router.refresh();
+  });
+
+  const tryAnotherCard = () => declined && start(async () => {
+    const r = await addCardForUpgrade(declined.slug, declined.interval);
+    if (!r.ok) return setError(r.error);
+    window.location.href = r.url;
   });
 
   const hasYearly = plans.some((x) => x.yearly);
   return (
     <div className={s.panelBody} style={{ padding: 0, gap: 16 }}>
-      {error && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />{error}</div>}
+      {error && (
+        <div className={`${p.notice} ${p.noticeError}`} role="alert" style={declined ? { flexWrap: 'wrap', alignItems: 'center' } : undefined}>
+          <Icon name="close" size={16} />
+          <span style={declined ? { flex: '1 1 260px' } : undefined}>{error}{declined ? ' Try another card and we’ll bring you straight back to finish the upgrade.' : ''}</span>
+          {declined && <button type="button" className="btn btn--dark btn--sm" disabled={pending} onClick={tryAnotherCard}>{pending ? <span className={p.spinner} /> : null} Use another card</button>}
+        </div>
+      )}
+      {newCard && !notice && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />{newCard} is saved and will be used for your payments from now on.</div>}
+      {retryPlan && canPay && billingOn && !notice && (
+        <div className={`card ${s.pickedPlan}`}>
+          <span><strong>Finish upgrading to {retryPlan.name}</strong><small>You’ll be charged the prorated difference today with your new card.</small></span>
+          <button type="button" className="btn btn--dark" disabled={pending} onClick={() => choose(retryPlan)}>{pending ? <span className={p.spinner} /> : null} Upgrade to {retryPlan.name} now</button>
+        </div>
+      )}
       {notice && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />{notice}</div>}
       {comingSoon && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="rocket" size={16} />Launchpad plans open soon. Compare them here; we’ll email you as soon as you can subscribe and start deploying.</div>}
       {!billingOn && !comingSoon && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="briefcase" size={16} />Online payment for Launchpad isn’t switched on yet. Plans are shown so you can compare them.</div>}

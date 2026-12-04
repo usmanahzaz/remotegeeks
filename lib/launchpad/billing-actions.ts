@@ -10,6 +10,7 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
 import { automaticTax, getStripe, isStripeConfigured } from '@/lib/billing/stripe';
 import { ensureStripeCustomer, syncSubscription } from '@/lib/billing/fulfil';
+import { isCardDecline, startNewCardSession } from '@/lib/billing/new-card';
 import { launchpadService } from './entitlements';
 import { launchpadLineItems } from './stripe-meters';
 
@@ -22,7 +23,8 @@ import { launchpadLineItems } from './stripe-meters';
  *  - Cancel: at the end of the period; resume any time before
  */
 
-type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+/** `declined`: the card was refused, so the page offers to try another card. */
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; declined?: boolean };
 const canPay = (role: string) => role === 'owner' || role === 'billing';
 const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number }).id : (v as number));
 const perMonth = (p: Plan, interval: 'month' | 'year') => (interval === 'year' && p.yearlyPrice ? p.yearlyPrice / 12 : p.monthlyPrice);
@@ -33,10 +35,10 @@ async function ctx() {
   if (!isStripeConfigured()) throw new Error('Online payments aren’t switched on yet. Please contact our team.');
   return c;
 }
-const fail = (err: unknown): { ok: false; error: string } => {
+const fail = (err: unknown): { ok: false; error: string; declined?: boolean } => {
   const msg = err instanceof Error ? err.message : '';
   console.error('[launchpad] billing action failed', err);
-  if (/card|payment/i.test(msg) && /declin|fail|insufficient|authenticat/i.test(msg)) return { ok: false, error: 'Your card was declined. Update it in Billing & Payments and try again.' };
+  if (isCardDecline(err)) return { ok: false, declined: true, error: 'Your card was declined, so your plan hasn’t changed and nothing was charged.' };
   return { ok: false, error: msg && !/stripe|api|request/i.test(msg) ? msg : 'We couldn’t change the plan. Please try again in a moment.' };
 };
 
@@ -140,6 +142,19 @@ export async function changeLaunchpadPlan(slug: string, interval: 'month' | 'yea
     await audit(payload, { action: upgrade ? 'launchpad.plan_upgraded' : 'launchpad.plan_downgrade_scheduled', actorType: 'customer', actorId: String(c.customer.id), entity: 'services', entityId: String(service.id), meta: { from: current.slug, to: next.slug, interval: nextInterval } });
     revalidatePath('/panel/launchpad', 'layout');
     return { ok: true, when: upgrade ? 'now' : 'period_end' };
+  } catch (err) { return fail(err); }
+}
+
+/** After a declined upgrade: Stripe's page to add a card, then back to Plans to finish the upgrade. */
+export async function addCardForUpgrade(slug: string, interval: 'month' | 'year'): Promise<Result<{ url: string }>> {
+  try {
+    const c = await ctx();
+    if (!(await allowed('order', `lpcard:${c.organisation.id}`))) return { ok: false, error: TOO_MANY };
+    const plan = await planBySlug(slug); // only a real plan goes into the return address
+    const payload = await getPayloadClient();
+    const url = await startNewCardSession(payload, c.organisation, await currentOrigin(), `/panel/launchpad/plans?retry=${encodeURIComponent(plan.slug)}&ri=${interval === 'year' ? 'year' : 'month'}`);
+    await audit(payload, { action: 'billing.new_card_started', actorType: 'customer', actorId: String(c.customer.id), entity: 'organisations', entityId: String(c.organisation.id), meta: { for: 'launchpad_upgrade', plan: plan.slug } });
+    return { ok: true, url };
   } catch (err) { return fail(err); }
 }
 

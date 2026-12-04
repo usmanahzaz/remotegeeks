@@ -6,6 +6,7 @@ import { PlanPicker, type PlanCard } from '@/components/launchpad/PlanPicker';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { isStripeConfigured } from '@/lib/billing/stripe';
 import { fulfilCheckoutSession } from '@/lib/billing/fulfil';
+import { applyNewCard } from '@/lib/billing/new-card';
 import { getEntitlements, launchpadService, overLimits } from '@/lib/launchpad/entitlements';
 import p from '@/components/panel/panel.module.css';
 
@@ -13,8 +14,8 @@ export const metadata = { title: 'Plans · Launchpad' };
 
 const mb = (n: number) => (n >= 1024 ? `${n / 1024} GB` : `${n} MB`);
 
-export default async function LaunchpadPlans({ searchParams }: { searchParams: Promise<{ session_id?: string; cancelled?: string; plan?: string; interval?: string; need?: string }> }) {
-  const { session_id, cancelled, plan: picked, interval: pickedInterval, need } = await searchParams;
+export default async function LaunchpadPlans({ searchParams }: { searchParams: Promise<{ session_id?: string; cancelled?: string; plan?: string; interval?: string; need?: string; card_session?: string; card_cancelled?: string; retry?: string; ri?: string }> }) {
+  const { session_id, cancelled, plan: picked, interval: pickedInterval, need, card_session, card_cancelled, retry, ri } = await searchParams;
   const { organisation, role } = await requirePanel();
   const payload = await getPayloadClient();
   let welcome = false;
@@ -26,6 +27,10 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
     // Paid: straight to the board to deploy the first app
     if (welcome) redirect('/panel/launchpad?welcome=1');
   }
+  // Back from adding a card after a declined upgrade: make it the default, then offer the upgrade again
+  const newCard = card_session && isStripeConfigured() && (role === 'owner' || role === 'billing')
+    ? await applyNewCard(card_session, organisation.id).catch((err) => { console.error('[launchpad] saving the new card failed', err); return null; })
+    : null;
   const [{ docs }, service, ent] = await Promise.all([
     payload.find({ collection: 'plans', where: { and: [{ product: { equals: 'launchpad' } }, { active: { equals: true } }] }, sort: 'sortOrder', limit: 20, depth: 0, overrideAccess: true }),
     launchpadService(organisation.id),
@@ -59,6 +64,8 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
     <>
       <PageHead title="Plans" lead={!launchpadSalesOpen() && !current ? 'Launchpad plans open soon. Here’s what each one includes.' : current ? `You’re on ${ent.plan}. Upgrades apply straight away; downgrades at the end of your billing period.` : ent.source === 'trial' ? 'You’re on the free trial allowance. Pick a plan for more apps, resources and custom domains.' : 'Pick a plan to start deploying.'} />
       {welcome && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} />Thanks, your Launchpad plan is active. Your new allowance applies to all your apps now.</div>}
+      {card_session && !newCard && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />We couldn’t save that card. Please try again, or add it in Billing & Payments.</div>}
+      {card_cancelled && <div className={`${p.notice} ${p.noticeInfo}`}>No card was added. Your plan hasn’t changed.</div>}
       {cancelled && <div className={`${p.notice} ${p.noticeInfo}`}>Checkout was cancelled. Nothing was charged.</div>}
       {need && !current && <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="rocket" size={16} />Choose a plan first. As soon as it’s paid you can connect GitHub and deploy.</div>}
       {over.toRemove.length > 0 && <div className={`${p.notice} ${p.noticeError}`} role="alert"><Icon name="close" size={16} />You’re using more than your plan includes: remove {over.toRemove.join(', ')}, or upgrade. Nothing has been deleted; you just can’t add more until you’re within the plan.</div>}
@@ -71,6 +78,8 @@ export default async function LaunchpadPlans({ searchParams }: { searchParams: P
           comingSoon={!launchpadSalesOpen()}
           cancelAt={service?.cancelAtPeriodEnd && service.currentPeriodEnd ? new Date(service.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null}
           pendingPlan={pendingSlug}
+          newCard={newCard ? `${newCard.brand.charAt(0).toUpperCase()}${newCard.brand.slice(1)} ending ${newCard.last4}` : null}
+          retry={newCard && current && retry && docs.some((d) => d.slug === retry) ? { slug: retry, interval: ri === 'year' ? 'year' : 'month' } : null}
           picked={!current && picked && docs.some((d) => d.slug === picked) ? { slug: picked, interval: pickedInterval === 'year' ? 'year' : 'month' } : null}
         />
       )}

@@ -50,7 +50,11 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
       const session = event.data.object as Stripe.Checkout.Session;
-      if (session.metadata?.orderId) {
+      if (session.mode === 'setup') {
+        // A card added after a declined payment ("Use another card"): make it the default; nothing was bought
+        const { applyNewCard, isNewCardSession } = await import('@/lib/billing/new-card');
+        if (isNewCardSession(session)) await applyNewCard(session.id);
+      } else if (session.metadata?.orderId) {
         // Portal orders (domains, email): payment confirmed → the order engine takes over
         const { fulfilOrderSession } = await import('@/lib/orders/payments');
         await fulfilOrderSession(payload, session.id);
