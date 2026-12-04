@@ -42,6 +42,8 @@ export const organizationLd = (description: string) => ({
   url: SITE_URL,
   logo: { '@type': 'ImageObject', url: absolute('/images/logo.png'), width: 917, height: 133 },
   description,
+  legalName: 'Digital Otters FZE LLC',
+  address: { '@type': 'PostalAddress', streetAddress: 'SPC Free Zone', addressLocality: 'Sharjah', addressCountry: 'AE' },
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: absolute('/contact'), availableLanguage: ['English'] },
 });
 

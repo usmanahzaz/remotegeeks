@@ -1,13 +1,12 @@
 /**
- * Legal pages. DRAFTS: plain-English starting points written for this business (domains, email, hosting
- * resold from suppliers, Stripe billing). Replace every [BRACKETED] placeholder and have a lawyer review
- * them for your country before taking real payments. Set `draft: false` to remove the banner.
+ * Legal pages: plain-English terms written for this business (domains, email, hosting resold from suppliers,
+ * Stripe billing). Have a lawyer review them. Set `draft: false` to remove the "being finalised" banner.
  */
 export const LEGAL_COMPANY = {
-  name: '[Company legal name]',
-  address: '[Registered address]',
+  name: 'Digital Otters FZE LLC, trading as Remote Geeks',
+  address: 'SPC Free Zone, Sharjah, United Arab Emirates',
   email: 'support@remotegeeks.com',
-  law: '[Country / state whose law applies]',
+  law: 'the United Arab Emirates, as applied in the Emirate of Sharjah',
 };
 
 type Doc = { title: string; summary: string; updated: string; draft: boolean; sections: { heading: string; body: string[] }[] };
@@ -17,7 +16,7 @@ export const LEGAL: Record<string, Doc> = {
   terms: {
     title: 'Terms of Service',
     summary: 'The agreement between you and RemoteGeeks when you use our website, customer portal and services.',
-    updated: '28 November 2026',
+    updated: '5 December 2026',
     draft: true,
     sections: [
       { heading: 'Who we are', body: [`RemoteGeeks is operated by ${c.name}, ${c.address} (“RemoteGeeks”, “we”, “us”). By creating an account or buying a service you agree to these terms on behalf of yourself and, if applicable, the organisation you represent.`] },
@@ -34,7 +33,7 @@ export const LEGAL: Record<string, Doc> = {
   privacy: {
     title: 'Privacy Policy',
     summary: 'What personal data we collect, why, who we share it with, and your rights.',
-    updated: '28 November 2026',
+    updated: '5 December 2026',
     draft: true,
     sections: [
       { heading: 'Who is responsible', body: [`${c.name} (${c.address}) is the controller of personal data processed through RemoteGeeks. Contact: ${c.email}.`] },
@@ -42,7 +41,7 @@ export const LEGAL: Record<string, Doc> = {
       { heading: 'Why we use it', body: ['To provide and bill for the services you order (contract); to keep accounts and systems secure and prevent abuse (legitimate interests); to meet legal obligations such as tax and domain registry rules (legal obligation); and to send service emails such as receipts, renewal reminders and support replies. We do not sell your personal data, and we only send marketing if you have agreed to it.'] },
       { heading: 'Who we share it with', body: ['Suppliers who help us deliver the services, only as needed: our domain and email supplier (ResellerClub and the relevant registries, and Titan for email), Stripe for payments, our hosting provider, and our email delivery provider. Domain registrant details may be published in WHOIS where required, unless WHOIS privacy is available and switched on. We may disclose data when the law requires it.'] },
       { heading: 'International transfers', body: ['Our suppliers may process data outside your country. Where required, we rely on appropriate safeguards such as standard contractual clauses.'] },
-      { heading: 'How long we keep it', body: ['Account and service data for as long as your account is open, then for up to [N] years for legal, tax and dispute purposes. Security logs for up to [N] months. Support conversations for up to [N] years after they close.'] },
+      { heading: 'How long we keep it', body: ['Account and service data for as long as your account is open, then for as long as the law requires for tax, accounting and dispute purposes. Security logs and support conversations only for as long as they are needed for those purposes, after which they are deleted or anonymised.'] },
       { heading: 'Your rights', body: [`Depending on where you live, you can ask to access, correct, delete or export your data, or object to or restrict some processing. Email ${c.email}. You can also complain to your local data protection authority.`] },
       { heading: 'Cookies', body: ['We use only the cookies needed to sign you in, keep you secure and remember your choices (for example your domain cart). We do not use advertising cookies.'] },
       { heading: 'Security', body: ['We use encryption in transit, encrypt sensitive credentials at rest, restrict staff access by role and keep an audit log of important actions.'] },
@@ -51,11 +50,11 @@ export const LEGAL: Record<string, Doc> = {
   refunds: {
     title: 'Refund Policy',
     summary: 'When and how we refund payments.',
-    updated: '28 November 2026',
+    updated: '5 December 2026',
     draft: true,
     sections: [
       { heading: 'Domains', body: ['Domain registrations, renewals and transfers are paid to the registry when they are processed, so they are generally non-refundable once completed. If we cannot complete a registration or transfer you paid for, we refund it in full.'] },
-      { heading: 'Premium Email', body: ['New email plans can be refunded in full within [14] days of purchase if you are not happy. After that, you can cancel at any time and the plan runs until the end of the paid period; we do not refund partial periods. Reducing the number of mailboxes credits unused time to your next invoice.'] },
+      { heading: 'Premium Email', body: ['New email plans can be refunded in full within 14 days of purchase if you are not happy. After that, you can cancel at any time and the plan runs until the end of the paid period; we do not refund partial periods. Reducing the number of mailboxes credits unused time to your next invoice.'] },
       { heading: 'Mistakes and outages', body: ['If we charged you by mistake, or a significant outage caused by us affected your service, contact us and we will put it right — by refund or credit.'] },
       { heading: 'How refunds work', body: [`Refunds go back to the original payment method and usually appear within 5–10 business days. To ask for a refund, open a support ticket or email ${c.email}.`] },
     ],
@@ -63,7 +62,7 @@ export const LEGAL: Record<string, Doc> = {
   'domain-registration': {
     title: 'Domain Registration Agreement',
     summary: 'Extra terms that apply when you register, renew or transfer a domain through us.',
-    updated: '28 November 2026',
+    updated: '5 December 2026',
     draft: true,
     sections: [
       { heading: 'Registration through our partner', body: ['Domains are registered through our accredited registrar partner (ResellerClub / PDR Ltd.) and the relevant registry. By registering a domain you also agree to the registrar’s and registry’s policies, including ICANN’s Registrants’ Benefits and Responsibilities and the Uniform Domain-Name Dispute-Resolution Policy (UDRP) where it applies.'] },
