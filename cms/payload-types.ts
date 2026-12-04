@@ -197,6 +197,7 @@ export interface Config {
     about: About;
     contact: Contact;
     'coming-soon': ComingSoon;
+    'seo-settings': SeoSetting;
   };
   globalsSelect: {
     'pricing-settings': PricingSettingsSelect<false> | PricingSettingsSelect<true>;
@@ -212,6 +213,7 @@ export interface Config {
     about: AboutSelect<false> | AboutSelect<true>;
     contact: ContactSelect<false> | ContactSelect<true>;
     'coming-soon': ComingSoonSelect<false> | ComingSoonSelect<true>;
+    'seo-settings': SeoSettingsSelect<false> | SeoSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -5091,6 +5093,47 @@ export interface ComingSoon {
   createdAt?: string | null;
 }
 /**
+ * Verify remotegeeks.com with search engines. Copy the "HTML tag" a service gives you, paste it here (the whole tag or just the code), save, then press Verify on that service. Codes appear on every page of the website within a minute.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-settings".
+ */
+export interface SeoSetting {
+  id: number;
+  /**
+   * Search Console → Add property → URL prefix → https://remotegeeks.com → HTML tag. Example: <meta name="google-site-verification" content="abc123…" />
+   */
+  google?: string | null;
+  /**
+   * Bing Webmaster Tools → Add site → HTML Meta Tag (msvalidate.01). Bing can also import the site from Google Search Console instead.
+   */
+  bing?: string | null;
+  /**
+   * Yandex Webmaster → Add site → Meta tag (yandex-verification).
+   */
+  yandex?: string | null;
+  /**
+   * Meta Business Settings → Brand safety → Domains → Meta-tag (facebook-domain-verification).
+   */
+  facebook?: string | null;
+  /**
+   * Pinterest → Settings → Claimed accounts → Website → HTML tag (p:domain_verify).
+   */
+  pinterest?: string | null;
+  /**
+   * For any other service that asks for a <meta name="…" content="…"> tag.
+   */
+  extra?:
+    | {
+        name: string;
+        content: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pricing-settings_select".
  */
@@ -6558,6 +6601,27 @@ export interface ComingSoonSelect<T extends boolean = true> {
         successTitle?: T;
         successText?: T;
         error?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-settings_select".
+ */
+export interface SeoSettingsSelect<T extends boolean = true> {
+  google?: T;
+  bing?: T;
+  yandex?: T;
+  facebook?: T;
+  pinterest?: T;
+  extra?:
+    | T
+    | {
+        name?: T;
+        content?: T;
+        id?: T;
       };
   updatedAt?: T;
   createdAt?: T;

@@ -4,6 +4,7 @@ import { Footer } from '@/components/Footer';
 import { getContent } from '@/lib/cms/get-content';
 import { fontVars } from '@/lib/fonts';
 import { comingSoonGate, robots } from '@/lib/coming-soon';
+import { siteVerification } from '@/lib/seo-verification';
 import '../styles/globals.css';
 
 // Pages render on request from the CMS, so builds don't need a database connection.
@@ -11,12 +12,13 @@ export const dynamic = 'force-dynamic';
 
 
 export async function generateMetadata(): Promise<Metadata> {
-  const site = await getContent('site-settings');
+  const [site, verification] = await Promise.all([getContent('site-settings'), siteVerification()]);
   return {
     title: { default: `${site.name} — Build, deploy and host`, template: `%s — ${site.name}` },
     description: site.description,
     icons: { icon: '/images/mark-dark.png' },
     robots,
+    verification,
   };
 }
 
