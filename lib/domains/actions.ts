@@ -15,56 +15,18 @@ import { CloudflareError } from '@/lib/cloudflare/client';
 import { dnsBackend } from '@/lib/cloudflare/service';
 import { isValidDomain, linePrice, parseQuery, tldOf, type CartItem } from './names';
 import { CONTACT_FIELDS, friendly, readContact, reference } from '@/lib/orders/forms';
+import { runDomainSearch, type SearchResult } from './search';
 
 const canBuy = (role: string) => role === 'owner' || role === 'billing';
 const canManage = (role: string) => role === 'owner' || role === 'developer';
 // ---------------- Search ----------------
 
-export type SearchResult = {
-  domain: string;
-  status: 'available' | 'taken' | 'unknown';
-  price: number; // first year (promo if any), or transfer price
-  regular: number; // first-year price without promo
-  renew: number;
-  transfer: number | null;
-  minYears: number;
-  maxYears: number;
-};
+export type { SearchResult } from './search';
 
 export async function searchDomains(query: string, mode: 'register' | 'transfer' = 'register'): Promise<{ results?: SearchResult[]; error?: string }> {
   const { customer } = await requirePanel();
   if (!hit('search', String(customer.id))) return { error: 'You’re searching very quickly — give it a moment and try again.' };
-  const q = parseQuery(query);
-  if (!q) return { error: 'Enter a name like yourbrand or yourbrand.com — letters, numbers and hyphens only.' };
-  const prices = await getDomainPrices();
-  if (!prices.length) return { error: 'Domain sales open shortly.' };
-  const byExt = new Map(prices.map((p) => [p.extension, p]));
-
-  let wanted: DomainPrice[];
-  if (q.tld) {
-    const exact = byExt.get(`.${q.tld}`);
-    if (!exact) return { error: `We don’t sell .${q.tld} domains yet.` };
-    wanted = mode === 'transfer' ? [exact] : [exact, ...prices.filter((p) => p !== exact && p.popular), ...prices.filter((p) => p !== exact && !p.popular)].slice(0, 10);
-  } else {
-    if (mode === 'transfer') return { error: 'Enter the full domain you want to transfer, e.g. yourbrand.com' };
-    wanted = [...prices.filter((p) => p.popular), ...prices.filter((p) => !p.popular)].slice(0, 10);
-  }
-
-  const supplier = await getRegistrar(await getPayloadClient(), undefined);
-  if (!supplier) return { error: 'Domain search is temporarily unavailable. Please try again soon.' };
-  try {
-    const names = wanted.map((p) => `${q.name}${p.extension}`);
-    const found = new Map((await supplier.registrar.checkAvailability(names)).map((a) => [a.domain, a.status]));
-    return {
-      results: wanted.map((p) => {
-        const domain = `${q.name}${p.extension}`;
-        const first = p.promo ?? p.register;
-        return { domain, status: found.get(domain) ?? 'unknown', price: mode === 'transfer' ? (p.transfer ?? p.renew) : first, regular: p.register, renew: p.renew, transfer: p.transfer, minYears: p.minYears, maxYears: p.maxYears };
-      }),
-    };
-  } catch (err) {
-    return { error: friendly(err) };
-  }
+  return runDomainSearch(query, mode);
 }
 
 // ---------------- Checkout ----------------

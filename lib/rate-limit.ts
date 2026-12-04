@@ -16,6 +16,9 @@ export const LIMITS = {
   reset: { max: 5, windowMs: 60 * 60_000 },
   verify: { max: 5, windowMs: 60 * 60_000 },
   search: { max: 60, windowMs: 60_000 },
+  // The public Domains page: per visitor, and for everyone together (each search asks the registrar)
+  publicsearch: { max: 20, windowMs: 60_000 },
+  publicsearchall: { max: 600, windowMs: 60_000 },
   order: { max: 15, windowMs: 10 * 60_000 },
   form: { max: 5, windowMs: 10 * 60_000 },
   cloudflare: { max: 10, windowMs: 60 * 60_000 },

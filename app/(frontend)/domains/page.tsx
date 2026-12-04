@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { ButtonLink, CtaBanner, FeatureGrid, SectionHead } from '@/components/ui';
 import { getDomainPrices } from '@/lib/pricing/catalog';
 import { formatUsd } from '@/lib/pricing/rules';
 import s from '@/components/hosting/hosting.module.css';
 import d from './domains.module.css';
+import { PublicSearch } from './PublicSearch';
 import { breadcrumbLd, pageMeta, serviceLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 
@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
 
 const POPULAR = ['.com', '.net', '.org', '.co', '.io', '.dev', '.app', '.xyz', '.online', '.store', '.tech', '.ai', '.pk', '.com.pk'];
 
-export default async function DomainsPage() {
+export default async function DomainsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
   const prices = await getDomainPrices();
   const byExt = new Map(prices.map((p) => [p.extension, p]));
   const list = [...POPULAR.map((e) => byExt.get(e)).filter(Boolean), ...prices.filter((p) => p.popular && !POPULAR.includes(p.extension))].slice(0, 12) as typeof prices;
@@ -32,11 +33,7 @@ export default async function DomainsPage() {
           <span className="eyebrow enter">Domains</span>
           <h1 className={`enter ${s.heroTitle}`} style={{ ['--delay' as string]: '80ms' }}>Find the name <span className="serif-accent">that fits.</span></h1>
           <p className={`enter ${s.heroLead}`} style={{ ['--delay' as string]: '140ms' }}>Search, register and manage your domain in minutes — with free WHOIS privacy, simple DNS and one-click setup for Premium Email.</p>
-          <form action="/panel/domains" method="get" className={`enter ${d.search}`} style={{ ['--delay' as string]: '200ms' }} role="search">
-            <Icon name="search" size={18} />
-            <input name="q" placeholder="Search for your name, e.g. yourbrand" aria-label="Domain name" autoComplete="off" required />
-            <button type="submit" className="btn btn--dark btn--sm">Search</button>
-          </form>
+          <PublicSearch initialQuery={q?.slice(0, 100)} />
           {list.length > 0 && (
             <div className={`enter ${d.chips}`} style={{ ['--delay' as string]: '260ms' }}>
               {list.slice(0, 6).map((p) => <span key={p.extension}><strong>{p.extension}</strong> {formatUsd(p.promo ?? p.register)}</span>)}
