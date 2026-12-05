@@ -10,7 +10,7 @@ seoDescription: Set up your own n8n on Launchpad with one click, sign in from yo
 publishedAt: 2026-12-05
 updatedAt: 2026-12-05
 related: [hosting-ai-applications, future-of-cloud-deployment-ai-agents, environment-variables-and-secrets]
-imageAlt: A cream control panel with terracotta switches and connecting cables beside a potted plant
+imageAlt: Three cream blocks linked by terracotta arches, a sand-coloured ball on top, beside a small potted plant
 ---
 
 Most small businesses run on copy and paste. A form comes in, someone types it into a spreadsheet, someone else emails the customer, and a week later a reminder goes out by hand. Each step is small, and together they eat hours.

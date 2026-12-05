@@ -10,7 +10,7 @@ seoDescription: Set up Uptime Kuma on Launchpad with one click, monitor websites
 publishedAt: 2026-12-05
 updatedAt: 2026-12-05
 related: [monitoring-and-uptime, deployments-logs-and-rollbacks, connect-a-custom-domain]
-imageAlt: A cream desk clock with a terracotta dial beside a small potted plant
+imageAlt: A cream desk bell on a terracotta base beside a round lamp glowing terracotta and a small potted plant
 ---
 
 The worst way to learn your website is down is from a customer. The second worst is noticing hours later that sales stopped coming in.
