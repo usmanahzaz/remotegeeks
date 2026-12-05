@@ -35,3 +35,29 @@ test('logs lose secret values and credentials; structured data keeps commit ids'
   assert.ok(forModel({ commit: sha }).includes(sha));
   assert.ok(forModel('x'.repeat(20_000)).length < 12_100);
 });
+
+test('template suggestions: only templates from the gallery, never applied by the model, and each has a guide', async () => {
+  const { TEMPLATE_TOOL, toAccountProposal } = await import('../../lib/launchpad/ai/account-tools');
+  const { TEMPLATES } = await import('../../lib/launchpad/templates');
+  assert.ok(!isLookup(TEMPLATE_TOOL.name), 'a suggestion, not something that runs');
+  assert.deepEqual([...(TEMPLATE_TOOL.input_schema.properties.template as { enum: string[] }).enum].sort(), TEMPLATES.map((t) => t.slug).sort());
+  const auth = { organisationId: 1, scopes: ['read'], tokenId: 0, customerId: 1, name: 'test' } as never;
+  const p = await toAccountProposal(auth, 'deploy_template', { template: 'n8n', reason: 'automate invoices' });
+  assert.equal(p?.tool, 'deploy_template');
+  assert.equal(p?.status, 'proposed');
+  assert.equal(p?.destructive, false);
+  assert.match(p?.summary ?? '', /^Set up n8n/);
+  assert.equal(await toAccountProposal(auth, 'deploy_template', { template: 'not-a-template', reason: 'x' }), null);
+  for (const t of TEMPLATES) {
+    assert.match(t.guide, /^\/(resources|docs)\/[\w-]+$/, `${t.slug} guide`);
+    assert.ok(t.goodFor.length > 10, `${t.slug} says what it's for`);
+  }
+});
+
+test('every template guide that is an article exists', async () => {
+  const fs = await import('fs');
+  const { TEMPLATES } = await import('../../lib/launchpad/templates');
+  for (const t of TEMPLATES.filter((x) => x.guide.startsWith('/resources/'))) {
+    assert.ok(fs.existsSync(`content/articles/${t.guide.split('/').pop()}.md`), `${t.slug}: ${t.guide} is missing`);
+  }
+});

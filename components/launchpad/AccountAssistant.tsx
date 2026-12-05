@@ -9,12 +9,12 @@ import { Bold, Card, type ChatMessage } from './AssistantPanel';
 import s from './assistant.module.css';
 import a from './account-assistant.module.css';
 
-const STARTERS = ['Are all my apps healthy?', 'Why did my last deploy fail?', 'How much of my plan have I used this month?', 'How do I connect my own domain?'];
+const STARTERS = ['Are all my apps healthy?', 'Why did my last deploy fail?', 'What can I set up with one click?', 'How do I connect my own domain?'];
 const ACTIONS = { apply: applyAccountAI, dismiss: dismissAccountAI };
 
-/** Portal paths in answers become links; everything else stays plain text. */
+/** Portal paths, guides and docs in answers become links; everything else stays plain text. */
 function Linked({ text }: { text: string }) {
-  const parts = text.split(/(\/panel(?:\/[\w-]+)*)/g);
+  const parts = text.split(/(\/(?:panel|resources|docs)(?:\/[\w-]+)*)/g);
   return <>{parts.map((part, i) => (i % 2 ? <Link key={i} href={part}>{part}</Link> : <Bold key={i} text={part} />))}</>;
 }
 

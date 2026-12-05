@@ -8,7 +8,7 @@ tags: [wordpress, launchpad, smtp, backups, performance]
 seoTitle: Host WordPress on Launchpad: Setup, Speed and Email
 seoDescription: Launch WordPress from the Launchpad template, then add caching, image tuning, SMTP email with Premium Email, two-factor login, a custom domain and backups.
 publishedAt: 2026-12-04
-updatedAt: 2026-12-04
+updatedAt: 2026-12-05
 related: [connect-a-custom-domain, cloudflare-cdn-dns-ddos, backups-and-disaster-recovery]
 imageAlt: A cream typewriter with terracotta keys beside a mug and a potted plant
 ---
@@ -34,11 +34,9 @@ The template creates a WordPress site together with its own MySQL database, usin
 1. In your dashboard, open **Launchpad** and choose **Start from a template** (or **+ New → Start from a template**).
 2. Click **WordPress**. That one click creates the app and starts its first deployment.
 3. Wait for the status to turn **Live**.
-4. Click **WordPress admin** at the top of the app's page.
-5. Choose your language, name your site and create your WordPress login.
-6. Sign in and start building.
+4. On the app's **Overview** tab, click **Open WordPress admin**. You are signed in to your WordPress dashboard.
 
-Until you finish step 5, nobody else can. The setup screen only opens from the **WordPress admin** button in your dashboard, and visitors see "This site is being set up". That closes the gap where a stranger could find a fresh install and claim it first.
+There is no installer to fill in. The template sets WordPress up on its first start with an admin account made for you, so there is no setup screen for a stranger to find and claim. Your username, email and password are on the app's **Overview** tab (click **Show** to see the password), and the button signs you in without typing it. Each sign-in link works once and only for a couple of minutes.
 
 The full reference is in [Start from a template](/docs/start-from-a-template).
 

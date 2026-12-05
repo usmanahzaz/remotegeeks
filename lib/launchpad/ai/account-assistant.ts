@@ -3,6 +3,8 @@ import { aiConfigured, type Answer, type Turn } from './assistant';
 import { ACCOUNT_TOOLS, forModel, isLookup, lookupContext, runLookup, toAccountProposal, type LookupContext } from './account-tools';
 import * as ops from '../api/ops';
 import { getEntitlements } from '../entitlements';
+import { templateCards } from '../template-deploy';
+import { findTemplate } from '../templates';
 import type { Proposal } from './tools';
 
 /**
@@ -31,7 +33,12 @@ How to help:
 - Check with a lookup instead of guessing. Don't invent log lines, settings or numbers.
 - When a change would fix or improve something, suggest it with a suggestion tool (always give the app's ref). Suggestions only show a card below your answer; the customer clicks Apply. Suggest only what's needed, usually one or two changes; settings and variable changes need a redeploy, so suggest that too when it helps.
 - For secrets, use set_env_var with value null so the customer types the value themselves.
-- Problems in the customer's code (a missing package, a syntax error) can't be fixed from Launchpad: explain the change to make, then commit and push.`;
+- Problems in the customer's code (a missing package, a syntax error) can't be fixed from Launchpad: explain the change to make, then commit and push.
+
+Templates and guides:
+- The account overview lists the one-click templates, what each is good for, its guide, and whether this account can set it up now. When what the customer wants matches one (automating tasks or AI workflows: n8n; checking sites are up: Uptime Kuma; a website or blog: WordPress), say so in a sentence, suggest it with deploy_template, and give the guide's path (e.g. /resources/automate-work-with-n8n) so they can read how it works. Also mention the guide when they ask how to use a template they already have.
+- If the overview says a template isn't available for this account, don't suggest it: say why in plain words (for example, the plan needs more memory or all its apps are in use) and point to Plans (/panel/launchpad/plans).
+- Ready-made apps (WordPress, n8n, Uptime Kuma) set themselves up with an owner account. Its sign-in details are on the app's Overview tab, and the Open … admin button there signs the customer straight in. Never ask for or repeat a password.`;
 
 const OUT_OF_SCOPE = 'I can only help with your Launchpad account: your apps, deployments, logs, domains, databases, backups, plan and usage.';
 
@@ -52,7 +59,7 @@ function historyFor(turns: Turn[]): Anthropic.Beta.BetaMessageParam[] {
 
 /** A short picture of the account so most questions need no lookups at all. */
 export async function accountOverview(c: LookupContext) {
-  const [projects, ent] = await Promise.all([ops.listApps(c.auth).catch(() => []), getEntitlements(c.auth.organisationId)]);
+  const [projects, ent, templates] = await Promise.all([ops.listApps(c.auth).catch(() => []), getEntitlements(c.auth.organisationId), templateCards(c.auth.organisationId).catch(() => [])]);
   const apps = projects.flatMap((p) => p.apps.map((a) => `- ${a.ref} "${a.name}" (project ${p.project}): ${a.status}${a.url ? `, ${a.url}` : ''}${a.framework ? `, ${a.framework}` : ''}${a.repo ? `, ${a.repo}@${a.branch}` : ''}${a.lastDeployedAt ? `, last deployed ${a.lastDeployedAt}` : ''}`));
   return {
     apps: projects.flatMap((p) => p.apps),
@@ -60,6 +67,8 @@ export async function accountOverview(c: LookupContext) {
       `Plan: ${ent.plan} (${ent.state}). The plan allows up to ${ent.maxApps} apps and ${ent.maxDatabases} databases (limits, not what the account has: use list_databases for its databases); backups kept ${ent.backupDays} days`,
       `Apps (${apps.length}):`,
       ...(apps.length ? apps : ['- none yet']),
+      'One-click templates (suggest with deploy_template):',
+      ...templates.map((t) => { const d = findTemplate(t.slug); return `- ${t.slug} "${t.name}": good for ${d?.goodFor ?? t.tagline}; guide ${d?.guide ?? '/docs/start-from-a-template'}; ${t.blocked ? `not available now: ${t.blocked}` : 'available'}`; }),
       `Today: ${new Date().toISOString().slice(0, 10)}`,
     ].join('\n')),
   };

@@ -14,7 +14,8 @@ import { setEnv, updateSettings, ENV_KEY } from '../manage';
 
 export type Proposal = {
   id: string;
-  tool: ToolName;
+  /** deploy_template: account assistant only, sets up a ready-made app (no existing app involved) */
+  tool: ToolName | 'deploy_template';
   input: Record<string, unknown>;
   summary: string;
   destructive: boolean;
@@ -24,6 +25,8 @@ export type Proposal = {
   /** Account assistant only: the ref of the app the change is for (the per-app assistant knows its app). */
   app?: string;
   result?: string;
+  /** After applying: where to see the result (e.g. the new app's page) */
+  link?: string;
   at?: string;
 };
 

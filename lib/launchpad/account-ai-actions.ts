@@ -69,6 +69,21 @@ export async function applyAccountAI(messageId: number, proposalId: string, opts
     if (p.status !== 'proposed') return { ok: false, error: p.status === 'applied' ? 'Already applied.' : 'This suggestion was dismissed.' };
     if (p.destructive && !opts.confirmed) return { ok: false, error: 'Please confirm this change first.' };
     if (p.needsValue && opts.value !== undefined && opts.value.length > 32_000) return { ok: false, error: 'That value is too long (32 KB maximum).' };
+    if (p.tool === 'deploy_template') {
+      // A new app from the template gallery: same checks as the gallery's own button
+      if (!customer._verified) return { ok: false, error: 'Please confirm your email address before your first deployment (check your inbox for the link).' };
+      if (!(await allowed('order', `lpcreate:${organisation.id}`))) return { ok: false, error: TOO_MANY };
+      const { deployTemplate } = await import('./template-deploy');
+      const { findTemplate } = await import('./templates');
+      const t = findTemplate(String(p.input.template ?? ''));
+      if (!t) throw new ProviderError('That template isn’t available any more.');
+      const r = await deployTemplate({ organisationId: organisation.id, slug: t.slug }, { customerId: customer.id, via: 'ai' });
+      Object.assign(p, { status: 'applied', at: new Date().toISOString(), result: `${t.name} is being set up. It’s usually ready in a few minutes.`, link: `/panel/launchpad/apps/${r.ref}`, app: r.ref });
+      await payload.update({ collection: 'launchpad-ai-messages', id: msg.id, overrideAccess: true, data: { proposals } });
+      revalidatePath(PATH);
+      revalidatePath('/panel/launchpad');
+      return { ok: true, result: p.result ?? 'Done.' };
+    }
     // The app is looked up again in the signed-in account: a suggestion can never act on another account's app
     const { docs } = await payload.find({ collection: 'launchpad-apps', where: { and: [{ ref: { equals: String(p.app ?? '') } }, { organisation: { equals: organisation.id } }] }, limit: 1, depth: 0, overrideAccess: true });
     const app = docs[0];

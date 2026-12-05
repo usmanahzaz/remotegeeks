@@ -26,6 +26,10 @@ type Base = {
   logo: string;
   /** Smallest memory per app (MB) it runs well in; plans below that can't deploy it */
   minMemoryMb: number;
+  /** What it's for, in a customer's words: the assistant suggests it when someone asks for this */
+  goodFor: string;
+  /** The how-to guide (a page on the main site) */
+  guide: string;
 };
 
 export type AppTemplate = Base & {
@@ -574,6 +578,7 @@ def hello(name: str):
 export const TEMPLATES: Template[] = [
   {
     kind: 'app', slug: 'wordpress', name: 'WordPress', label: 'WordPress', logo: 'wordpress',
+    goodFor: 'a website, blog or small shop that people edit in the browser', guide: '/resources/host-wordpress-on-launchpad',
     tagline: 'A website or blog you edit in the browser. Comes with its own database.',
     minMemoryMb: 1024, port: 80, healthCheckPath: '/wp-includes/images/blank.gif', database: 'mysql',
     recipe: wordpressRecipe,
@@ -595,6 +600,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     kind: 'app', slug: 'n8n', name: 'n8n', label: 'n8n', logo: 'n8n',
+    goodFor: 'automating work between apps (forms, spreadsheets, email, chat, CRMs), scheduled jobs, webhooks, and AI workflows or AI agents', guide: '/resources/automate-work-with-n8n',
     tagline: 'Automate work between your apps with drag-and-drop workflows.',
     minMemoryMb: 1024, port: 5678, healthCheckPath: '/healthz',
     recipe: n8nRecipe,
@@ -617,6 +623,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     kind: 'app', slug: 'uptime-kuma', name: 'Uptime Kuma', label: 'Uptime Kuma', logo: 'uptimekuma',
+    goodFor: 'checking websites, APIs and services are up, alerts by email, Slack or Telegram when one goes down, and a public status page', guide: '/resources/monitor-websites-with-uptime-kuma',
     tagline: 'Watch your websites and services, and get told the moment one goes down.',
     minMemoryMb: 512, port: 3001, healthCheckPath: '/',
     recipe: kumaRecipe,
@@ -634,6 +641,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     kind: 'starter', slug: 'landing-page', name: 'Landing page', logo: 'html5', minMemoryMb: 128,
+    goodFor: 'a simple one-page website edited as plain HTML files', guide: '/docs/start-from-a-template',
     tagline: 'A one-page site in plain HTML and CSS. Change the words and it’s yours.',
     files: () => [
       { path: 'index.html', content: LANDING_HTML },
@@ -643,6 +651,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     kind: 'starter', slug: 'nextjs-site', name: 'Next.js site', logo: 'next.js', minMemoryMb: 512,
+    goodFor: 'starting a React or Next.js website to build on in code', guide: '/resources/deploy-nodejs-app-to-production',
     tagline: 'A React website with pages and server code, ready to build on.',
     files: () => [
       { path: 'package.json', content: `${JSON.stringify({ name: 'my-site', version: '1.0.0', private: true, scripts: { dev: 'next dev', build: 'next build', start: 'next start' }, dependencies: { next: '~15.4.11', react: '~19.2.9', 'react-dom': '~19.2.9' }, engines: { node: '>=20' } }, null, 2)}\n` },
@@ -655,6 +664,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     kind: 'starter', slug: 'python-api', name: 'Python API', logo: 'python', minMemoryMb: 256,
+    goodFor: 'starting a Python API (FastAPI) to build on in code', guide: '/resources/deploy-python-fastapi-app',
     tagline: 'A FastAPI service with a few example routes and built-in docs.',
     files: () => [
       { path: 'main.py', content: PY_MAIN },

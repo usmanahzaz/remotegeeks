@@ -8,7 +8,7 @@ tags: [monitoring, uptime, alerting, observability, slo]
 seoTitle: Website Monitoring and Uptime: A Practical Guide
 seoDescription: Set up health endpoints, external uptime checks, useful alerts, error tracking and realistic SLOs, so you hear about outages before your customers report them.
 publishedAt: 2026-12-04
-updatedAt: 2026-12-04
+updatedAt: 2026-12-05
 related: [deployments-logs-and-rollbacks, ci-cd-with-github-actions, scaling-web-applications]
 imageAlt: A cream gauge with a terracotta needle beside a potted plant
 ---
@@ -77,6 +77,8 @@ curl -fsS -o /dev/null -w '%{http_code} %{time_total}s\n' https://example.com/re
 ```
 
 `-f` makes curl fail on HTTP errors, and `-w` prints the status code and total time.
+
+Want your own monitor without a monthly subscription? Launchpad's Uptime Kuma template puts one online with one click, with alerts and a status page. [Monitor your websites with Uptime Kuma](/resources/monitor-websites-with-uptime-kuma) walks through it. Keep it on a different provider from the apps it watches, or pair it with an outside check, so one outage can't hide another.
 
 ## Alert on symptoms, not causes
 
@@ -215,6 +217,7 @@ Your platform's status page, your latest deploy, and your error tracker. Most in
 
 Good monitoring is mostly about a few well-chosen checks and alerts that always mean something. Set up the minimum today and refine it after each incident.
 
+- [Monitor your websites with Uptime Kuma](/resources/monitor-websites-with-uptime-kuma)
 - [Deployments, logs and rollbacks](/resources/deployments-logs-and-rollbacks)
 - [CI/CD with GitHub Actions](/resources/ci-cd-with-github-actions)
 - [Scaling a web application](/resources/scaling-web-applications)

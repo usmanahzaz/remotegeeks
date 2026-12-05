@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { applyAI, askAI, dismissAI } from '@/lib/launchpad/ai-actions';
@@ -45,7 +46,7 @@ export function Card({ appRef, msgId, p, canManage, actions }: { appRef?: string
     <div className={`${s.card} ${p.destructive ? s.cardDanger : ''} ${p.status !== 'proposed' ? s.cardDone : ''}`}>
       <span className={s.cardLabel}>{p.status === 'applied' ? '✓ Applied' : p.status === 'dismissed' ? 'Dismissed' : p.status === 'failed' ? 'Failed' : p.destructive ? 'Proposed change · needs confirmation' : 'Proposed change'}</span>
       <code className={s.cardText}>{p.summary}</code>
-      {p.result && <span className={s.cardResult}>{p.result}</span>}
+      {p.result && <span className={s.cardResult}>{p.result}{p.link && <> <Link href={p.link} className="link-inline">Open it</Link></>}</span>}
       {p.status === 'proposed' && canManage && (
         <>
           {p.needsValue && <input className={`input ${s.cardInput}`} type="password" autoComplete="off" placeholder={`Value for ${String(p.input.key)}`} value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Value for ${String(p.input.key)}`} />}

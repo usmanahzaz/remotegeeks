@@ -5,6 +5,7 @@ import type { ApiAuth } from '../api/ops';
 import { ProviderError } from '../provider';
 import { AI_TOOLS, toProposal, type Proposal } from './tools';
 import { scrub } from './context';
+import { TEMPLATES, findTemplate } from '../templates';
 
 /**
  * What the account assistant can look up and suggest. Every lookup runs here, on our server, with the
@@ -48,7 +49,14 @@ export const SUGGEST_TOOLS = AI_TOOLS.map((t) => ({
   input_schema: { ...t.input_schema, properties: { app: appRef, ...t.input_schema.properties }, required: ['app', ...t.input_schema.required] },
 }));
 
-export const ACCOUNT_TOOLS = [...LOOKUP_TOOLS, ...SUGGEST_TOOLS];
+/** Suggest setting up a ready-made app or starter from the template gallery (a card the customer applies). */
+export const TEMPLATE_TOOL = {
+  name: 'deploy_template',
+  description: 'Suggest setting up one of the Launchpad templates for this account (listed in the account overview), when it fits what the customer wants to do. Only suggests: the customer sees a card and decides. Uses one of the plan’s apps; don’t suggest a template the overview marks as unavailable.',
+  input_schema: obj({ template: { type: 'string', enum: TEMPLATES.map((t) => t.slug) }, reason: { type: 'string' } }, ['template', 'reason']),
+};
+
+export const ACCOUNT_TOOLS = [...LOOKUP_TOOLS, ...SUGGEST_TOOLS, TEMPLATE_TOOL];
 const LOOKUPS = new Set<string>(LOOKUP_TOOLS.map((t) => t.name));
 export const isLookup = (name: string) => LOOKUPS.has(name);
 
@@ -175,6 +183,11 @@ export async function runLookup(c: LookupContext, name: string, input: Record<st
 
 /** A suggestion from the model → a proposal card for one of this account's apps, or null if it doesn't hold up. */
 export async function toAccountProposal(auth: ApiAuth, name: string, input: Record<string, unknown>): Promise<Proposal | null> {
+  if (name === TEMPLATE_TOOL.name) {
+    const t = findTemplate(typeof input.template === 'string' ? input.template : '');
+    if (!t) return null;
+    return { id: Math.random().toString(36).slice(2, 10), tool: 'deploy_template', input: { template: t.slug }, summary: `Set up ${t.name} (a new app, ready in a few minutes)`, destructive: false, status: 'proposed' };
+  }
   let ref: string;
   try { ref = refOf(input); await appId(auth, ref); } catch { return null; }
   const { app: _drop, ...rest } = input;
