@@ -56,7 +56,7 @@ export default async function AppOverview({ params, searchParams }: { params: Pr
       {canManage && !running && (await needsRedeploy(app)) && <RedeployBanner appRef={ref} />}
       {admin?.account && (
         <Section title={`${app.build?.framework ?? 'App'} login`}>
-          <TemplateAccount appRef={ref} name={app.build?.framework ?? 'App'} href={admin.href} user={admin.account.user} email={admin.account.email} signInUrl={admin.account.signInUrl} passwordKey={admin.account.passwordKey} live={appLive} />
+          <TemplateAccount appRef={ref} name={app.build?.framework ?? 'App'} href={admin.href} user={admin.account.user} email={admin.account.email} signInUrl={admin.account.signInUrl} passwordKey={admin.account.passwordKey} note={admin.account.note} live={appLive} />
         </Section>
       )}
       <Section title="App">

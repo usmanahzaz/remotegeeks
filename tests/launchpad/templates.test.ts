@@ -57,7 +57,7 @@ test('WordPress recipe: official image, site kept in /data, installer locked, en
 test('WordPress variables come from its database; the admin link carries the setup token', () => {
   const t = findTemplate('wordpress');
   assert.ok(t && t.kind === 'app');
-  const owner = { user: 'sam', password: 'pw', email: 'sam@example.com' };
+  const owner = { user: 'sam', password: 'pw', email: 'sam@example.com', firstName: 'Sam', lastName: 'Lee' };
   const env = Object.fromEntries(t.env({ db: { engine: 'mysql', host: 'db1', port: 3306, user: 'mysql', password: 'p w', database: 'default', url: '', internalUrl: '' }, setupToken: 'tok/1', owner, siteUrl: 'https://wp-1.example.com', title: 'My site', loginKey: 'k' }).map((v) => [v.key, v.value]));
   assert.deepEqual(env, {
     WORDPRESS_DB_HOST: 'db1:3306', WORDPRESS_DB_USER: 'mysql', WORDPRESS_DB_PASSWORD: 'p w', WORDPRESS_DB_NAME: 'default', LAUNCHPAD_SETUP_TOKEN: 'tok/1',

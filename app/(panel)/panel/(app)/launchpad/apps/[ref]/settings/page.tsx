@@ -29,7 +29,7 @@ export default async function AppSettings({ params }: { params: Promise<{ ref: s
       {pending && canManage && <RedeployBanner appRef={ref} />}
       {app.source?.kind === 'template' ? (
         <Section title="Source">
-          <p className="muted" style={{ fontSize: 14, padding: '0 20px 18px', lineHeight: 1.55 }}>This is a ready-made app from a RemoteGeeks template. Its content and everything you install in it are kept in the app’s saved folder and its database. <strong>Redeploy</strong> rebuilds it on the current version of the template; your content stays.</p>
+          <p className="muted" style={{ fontSize: 14, padding: '0 20px 18px', lineHeight: 1.55 }}>This is a ready-made app from a RemoteGeeks template. Its content and everything you install in it are kept in the app’s saved folder (and its database, if it has one). <strong>Redeploy</strong> rebuilds it on the current version of the template; your content stays.</p>
         </Section>
       ) : app.source?.kind === 'upload' ? (
         <Section title="Source">

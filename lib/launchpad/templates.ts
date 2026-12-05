@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { startLine } from './recipe';
 import type { DatabaseConnection, DatabaseEngine } from './provider/types';
 
@@ -43,14 +44,18 @@ export type AppTemplate = Base & {
    * the path of a one-time sign-in link (see `loginToken`). Apps created before this have no such variables and keep
    * the setup-lock link above.
    */
-  account?: { userKey: string; passwordKey: string; emailKey: string; loginKey: string; loginPath: (token: string) => string; signInPath: string };
+  account?: {
+    userKey: string; passwordKey: string; emailKey?: string; loginKey: string; loginPath: (token: string) => string; signInPath: string;
+    /** How the owner changes the password, when it isn't "inside the app" */
+    note?: string;
+  };
 };
 
 export type TemplateEnvContext = {
   db: DatabaseConnection | null;
   setupToken: string;
   /** The owner account the app creates for itself on first start */
-  owner: { user: string; password: string; email: string };
+  owner: { user: string; password: string; email: string; firstName: string; lastName: string };
   siteUrl: string;
   title: string;
   /** Signs the one-click sign-in links from the dashboard */
@@ -61,6 +66,14 @@ export type TemplateEnvContext = {
 export function ownerUsername(email: string): string {
   const base = (email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+|[._-]+$/g, '').slice(0, 40);
   return base.length >= 3 && !['admin', 'administrator', 'root', 'wordpress', 'user', 'test'].includes(base) ? base : 'owner';
+}
+
+/** A random password with capitals, small letters and digits (n8n, for one, refuses passwords without them). */
+export function ownerPassword(): string {
+  for (;;) {
+    const p = randomBytes(18).toString('base64url');
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p) && /\d/.test(p)) return p;
+  }
 }
 
 export type StarterTemplate = Base & { kind: 'starter'; files: () => TemplateFile[] };
@@ -208,6 +221,217 @@ function wordpressRecipe() {
     'EXPOSE 80',
     'ENTRYPOINT []',
     startLine('/usr/local/lib/launchpad/start.sh'),
+    '',
+  ].join('\n');
+}
+
+/* ---------------- n8n ---------------- */
+
+/** Exact version: n8n's owner settings and sign-in code change between releases, so updates are tried first, then pinned here. */
+export const N8N_IMAGE = 'n8nio/n8n:3.4.4';
+export const N8N_SIGN_IN_PATH = '/remotegeeks-sign-in';
+
+/**
+ * One-click sign-in from the dashboard, loaded by n8n as an "external hook" once it is running. Checks the one-time
+ * link (same format as WordPress's, see `loginToken`), then signs the owner in with n8n's own session cookie. Anything
+ * it can't find (a newer n8n that moved things) is logged and skipped: n8n runs as normal and the owner signs in with
+ * the email and password shown in the dashboard. An owner who turned on two-step sign-in is sent to the sign-in page.
+ */
+export const N8N_HOOKS = `'use strict';
+const crypto = require('crypto');
+const N8N = '/usr/local/lib/node_modules/n8n';
+const used = new Map();
+
+function valid(token, key) {
+  const m = /^(\\d{10})\\.([A-Za-z0-9_-]{16,64})\\.([A-Za-z0-9_-]{43})$/.exec(String(token || ''));
+  if (!m) return false;
+  const now = Math.floor(Date.now() / 1000);
+  const exp = Number(m[1]);
+  if (exp < now || exp > now + 600) return false;
+  const want = crypto.createHmac('sha256', key).update(m[1] + '.' + m[2]).digest();
+  const got = Buffer.from(m[3], 'base64url');
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return false;
+  for (const [nonce, until] of used) if (until < now) used.delete(nonce);
+  if (used.has(m[2])) return false;
+  used.set(m[2], exp);
+  return true;
+}
+
+const PAGE = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in link expired</title>'
+  + '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1c1917;line-height:1.5">'
+  + '<h1 style="font-size:1.4rem">This sign-in link has expired or was already used</h1>'
+  + '<p>Open n8n again from your RemoteGeeks dashboard, or <a href="/signin">sign in with your email and password</a>.</p></body></html>';
+
+module.exports = {
+  n8n: {
+    ready: [
+      async function (server) {
+        const key = process.env.LAUNCHPAD_LOGIN_KEY;
+        const email = (process.env.N8N_INSTANCE_OWNER_EMAIL || '').toLowerCase();
+        if (!key || !email) return;
+        try {
+          const need = (m) => require(require.resolve(m, { paths: [N8N] }));
+          const { Container } = need('@n8n/di');
+          const { UserRepository } = need('@n8n/db');
+          const { AuthService } = require(N8N + '/dist/auth/auth.service.js');
+          const app = server.app;
+          app.get('${N8N_SIGN_IN_PATH}', async (req, res) => {
+            res.set('Cache-Control', 'no-store');
+            try {
+              if (!valid(req.query.token, key)) return res.status(403).type('html').send(PAGE);
+              const user = await Container.get(UserRepository).findOne({ where: { email }, relations: ['role'] });
+              if (!user || user.mfaEnabled) return res.redirect(302, '/signin');
+              Container.get(AuthService).issueCookie(res, user, false);
+              return res.redirect(302, '/');
+            } catch (err) {
+              console.error('RemoteGeeks sign-in failed:', err && err.message);
+              return res.redirect(302, '/signin');
+            }
+          });
+          // n8n's own pages answer every other address, so this goes first
+          const stack = app.router.stack;
+          stack.unshift(stack.pop());
+        } catch (err) {
+          console.error('RemoteGeeks sign-in is not available on this n8n version:', err && err.message);
+        }
+      },
+    ],
+  },
+};
+`;
+
+/**
+ * Start: n8n makes the owner account from N8N_INSTANCE_OWNER_* on every start, but wants the password as a bcrypt
+ * hash. It is made here from the readable password variable, so changing that variable and redeploying changes the
+ * password. The readable one is then removed, so workflows can't read it.
+ */
+const N8N_START = `#!/bin/sh
+if [ -n "$N8N_OWNER_PASSWORD" ] && [ -n "$N8N_INSTANCE_OWNER_EMAIL" ]; then
+  N8N_INSTANCE_OWNER_PASSWORD_HASH="$(node -e 'process.stdout.write(require("/usr/local/lib/node_modules/n8n/node_modules/bcryptjs").hashSync(process.env.N8N_OWNER_PASSWORD, 10))')"
+  export N8N_INSTANCE_OWNER_PASSWORD_HASH N8N_INSTANCE_OWNER_MANAGED_BY_ENV=true
+fi
+unset N8N_OWNER_PASSWORD
+exec /docker-entrypoint.sh
+`;
+
+function n8nRecipe() {
+  return [
+    `FROM ${N8N_IMAGE}`,
+    'USER root',
+    write('/usr/local/lib/launchpad/n8n-hooks.js', N8N_HOOKS),
+    write('/usr/local/lib/launchpad/start.sh', N8N_START),
+    // Workflows, credentials and n8n's own database live in /data (the app's saved folder), owned by n8n's user
+    run('chmod 755 /usr/local/lib/launchpad/start.sh && mkdir -p /data && chown node:node /data'),
+    'USER node',
+    'ENV N8N_USER_FOLDER=/data N8N_PORT=5678 N8N_PROTOCOL=https N8N_PROXY_HOPS=1 EXTERNAL_HOOK_FILES=/usr/local/lib/launchpad/n8n-hooks.js N8N_DIAGNOSTICS_ENABLED=false N8N_PERSONALIZATION_ENABLED=false N8N_BLOCK_ENV_ACCESS_IN_NODE=true GENERIC_TIMEZONE=UTC TZ=UTC',
+    'WORKDIR /data',
+    'EXPOSE 5678',
+    'ENTRYPOINT ["tini", "--"]',
+    startLine('/usr/local/lib/launchpad/start.sh'),
+    '',
+  ].join('\n');
+}
+
+/* ---------------- Uptime Kuma ---------------- */
+
+/** Exact version: the hook below uses Uptime Kuma's own code, so updates are tried first, then pinned here. */
+export const KUMA_IMAGE = 'louislam/uptime-kuma:2.5.13';
+export const KUMA_SIGN_IN_PATH = '/remotegeeks-sign-in';
+
+/**
+ * Loaded before Uptime Kuma starts (node --require). Once its database is ready, and before it decides whether to show
+ * its first-run "create admin" screen, it creates the owner account from KUMA_ADMIN_USER / KUMA_ADMIN_PASSWORD (only
+ * when there is no account yet), so that screen is never open to whoever finds the address. It also adds the
+ * dashboard's one-time sign-in link (same format as WordPress's, see `loginToken`): Uptime Kuma keeps its session in
+ * the browser, so the page hands the browser a session made with Kuma's own code and opens the dashboard. If Kuma's
+ * code has moved, it logs that and Kuma starts as normal.
+ */
+export const KUMA_HOOK = `'use strict';
+const crypto = require('crypto');
+const Module = require('module');
+const APP = '/app';
+const used = new Map();
+
+function valid(token, key) {
+  const m = /^(\\d{10})\\.([A-Za-z0-9_-]{16,64})\\.([A-Za-z0-9_-]{43})$/.exec(String(token || ''));
+  if (!m) return false;
+  const now = Math.floor(Date.now() / 1000);
+  const exp = Number(m[1]);
+  if (exp < now || exp > now + 600) return false;
+  const want = crypto.createHmac('sha256', key).update(m[1] + '.' + m[2]).digest();
+  const got = Buffer.from(m[3], 'base64url');
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return false;
+  for (const [nonce, until] of used) if (until < now) used.delete(nonce);
+  if (used.has(m[2])) return false;
+  used.set(m[2], exp);
+  return true;
+}
+
+const EXPIRED = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in link expired</title>'
+  + '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1c1917;line-height:1.5">'
+  + '<h1 style="font-size:1.4rem">This sign-in link has expired or was already used</h1>'
+  + '<p>Open Uptime Kuma again from your RemoteGeeks dashboard, or <a href="/dashboard">sign in with your username and password</a>.</p></body></html>';
+
+async function afterDatabase() {
+  const { R } = require(APP + '/node_modules/redbean-node');
+  const user = process.env.KUMA_ADMIN_USER;
+  const password = process.env.KUMA_ADMIN_PASSWORD;
+  delete process.env.KUMA_ADMIN_PASSWORD;
+  if (user && password && (await R.knex('user').count('id as count').first()).count === 0) {
+    const bean = R.dispense('user');
+    bean.username = user;
+    bean.password = await require(APP + '/server/password-hash').generate(password);
+    await R.store(bean);
+    console.log('RemoteGeeks: owner account created');
+  }
+  const key = process.env.LAUNCHPAD_LOGIN_KEY;
+  if (!key || !user) return;
+  const User = require(APP + '/server/model/user');
+  const { UptimeKumaServer } = require(APP + '/server/uptime-kuma-server');
+  UptimeKumaServer.getInstance().app.get('${KUMA_SIGN_IN_PATH}', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      if (!valid(req.query.token, key)) return res.status(403).type('html').send(EXPIRED);
+      const owner = await R.findOne('user', ' username = ? AND active = 1 ', [user]);
+      const secret = await R.findOne('setting', ' \`key\` = ? ', ['jwtSecret']);
+      if (!owner || owner.twofa_status || !secret) return res.redirect(302, '/dashboard');
+      const session = JSON.stringify(User.createJWT(owner, secret.value)).replace(/</g, '\\\\u003c');
+      return res.type('html').send('<!doctype html><meta charset="utf-8"><title>Signing in</title><script>try{localStorage.remember="1";localStorage.token=' + session + '}catch(e){}location.replace("/dashboard")</script>');
+    } catch (err) {
+      console.error('RemoteGeeks sign-in failed:', err && err.message);
+      return res.redirect(302, '/dashboard');
+    }
+  });
+}
+
+let hooked = false;
+const load = Module._load;
+Module._load = function (request) {
+  const out = load.apply(this, arguments);
+  if (!hooked && typeof out === 'function' && out.name === 'Database' && typeof out.patch === 'function') {
+    hooked = true;
+    const patch = out.patch;
+    out.patch = async function () {
+      const r = await patch.apply(this, arguments);
+      try { await afterDatabase(); } catch (err) { console.error('RemoteGeeks setup skipped:', err && err.message); }
+      return r;
+    };
+  }
+  return out;
+};
+`;
+
+function kumaRecipe() {
+  return [
+    `FROM ${KUMA_IMAGE}`,
+    write('/usr/local/lib/launchpad/kuma-hook.js', KUMA_HOOK),
+    // Its database and settings live in /data (the app's saved folder); SQLite, so there is no database screen to fill in
+    'ENV DATA_DIR=/data/ UPTIME_KUMA_DB_TYPE=sqlite UPTIME_KUMA_PORT=3001',
+    run('mkdir -p /data'),
+    'WORKDIR /app',
+    'EXPOSE 3001',
+    'ENTRYPOINT ["/usr/bin/dumb-init", "--"]',
+    startLine('node --require /usr/local/lib/launchpad/kuma-hook.js server/server.js'),
     '',
   ].join('\n');
 }
@@ -368,6 +592,45 @@ export const TEMPLATES: Template[] = [
     ],
     admin: { label: 'WordPress admin', path: (t) => `/wp-admin/?lp_setup=${encodeURIComponent(t)}` },
     account: { userKey: 'WP_ADMIN_USER', passwordKey: 'WP_ADMIN_PASSWORD', emailKey: 'WP_ADMIN_EMAIL', loginKey: 'LAUNCHPAD_LOGIN_KEY', loginPath: (t) => `/?lp_login=${encodeURIComponent(t)}`, signInPath: '/wp-login.php' },
+  },
+  {
+    kind: 'app', slug: 'n8n', name: 'n8n', label: 'n8n', logo: 'n8n',
+    tagline: 'Automate work between your apps with drag-and-drop workflows.',
+    minMemoryMb: 1024, port: 5678, healthCheckPath: '/healthz',
+    recipe: n8nRecipe,
+    env: ({ owner, siteUrl, loginKey }) => [
+      { key: 'N8N_HOST', value: siteUrl.replace(/^https:\/\//, '') },
+      { key: 'N8N_EDITOR_BASE_URL', value: siteUrl },
+      { key: 'WEBHOOK_URL', value: `${siteUrl}/` },
+      { key: 'N8N_INSTANCE_OWNER_EMAIL', value: owner.email.toLowerCase() },
+      { key: 'N8N_INSTANCE_OWNER_FIRST_NAME', value: owner.firstName },
+      { key: 'N8N_INSTANCE_OWNER_LAST_NAME', value: owner.lastName },
+      { key: 'N8N_OWNER_PASSWORD', value: owner.password },
+      { key: 'LAUNCHPAD_LOGIN_KEY', value: loginKey },
+    ],
+    admin: { label: 'n8n', path: () => '/signin' },
+    account: {
+      userKey: 'N8N_INSTANCE_OWNER_EMAIL', passwordKey: 'N8N_OWNER_PASSWORD', emailKey: 'N8N_INSTANCE_OWNER_EMAIL', loginKey: 'LAUNCHPAD_LOGIN_KEY',
+      loginPath: (t) => `${N8N_SIGN_IN_PATH}?token=${encodeURIComponent(t)}`, signInPath: '/signin',
+      note: 'To change the password, change the N8N_OWNER_PASSWORD variable on the Variables tab and redeploy.',
+    },
+  },
+  {
+    kind: 'app', slug: 'uptime-kuma', name: 'Uptime Kuma', label: 'Uptime Kuma', logo: 'uptimekuma',
+    tagline: 'Watch your websites and services, and get told the moment one goes down.',
+    minMemoryMb: 512, port: 3001, healthCheckPath: '/',
+    recipe: kumaRecipe,
+    env: ({ owner, loginKey }) => [
+      { key: 'KUMA_ADMIN_USER', value: owner.user },
+      { key: 'KUMA_ADMIN_PASSWORD', value: owner.password },
+      { key: 'LAUNCHPAD_LOGIN_KEY', value: loginKey },
+    ],
+    admin: { label: 'Uptime Kuma', path: () => '/dashboard' },
+    account: {
+      userKey: 'KUMA_ADMIN_USER', passwordKey: 'KUMA_ADMIN_PASSWORD', loginKey: 'LAUNCHPAD_LOGIN_KEY',
+      loginPath: (t) => `${KUMA_SIGN_IN_PATH}?token=${encodeURIComponent(t)}`, signInPath: '/dashboard',
+      note: 'if you change the password inside Uptime Kuma, the one shown here stops working (the button still signs you in).',
+    },
   },
   {
     kind: 'starter', slug: 'landing-page', name: 'Landing page', logo: 'html5', minMemoryMb: 128,
