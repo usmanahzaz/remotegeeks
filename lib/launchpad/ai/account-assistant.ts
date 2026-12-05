@@ -82,6 +82,7 @@ async function askClaude(c: LookupContext, overview: string, question: string, t
   ];
   const proposals: Proposal[] = [];
   let text = '';
+  let kept = '';
   let model: string = ACCOUNT_AI_MODEL;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const last = round === MAX_ROUNDS - 1;
@@ -98,12 +99,15 @@ async function askClaude(c: LookupContext, overview: string, question: string, t
     const msg = await stream.finalMessage();
     model = msg.model;
     if (msg.stop_reason === 'refusal') return { text: `I can’t help with that. ${OUT_OF_SCOPE}`, proposals, engine: model };
-    text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
+    // What it wrote alongside a suggestion stays part of the answer (it explains the card); "let me check" lines before a lookup don't
+    const said = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
+    text = said ? (kept ? `${kept}\n\n${said}` : said) : kept;
     const calls = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
     if (msg.stop_reason !== 'tool_use' || !calls.length) {
       if (msg.stop_reason === 'max_tokens' && !text) text = 'That answer got too long. Could you ask about one thing at a time?';
       break;
     }
+    if (calls.some((call) => !isLookup(call.name))) kept = text;
     // The whole assistant turn goes back unchanged (thinking included), then one result per call
     messages.push({ role: 'assistant', content: msg.content as Anthropic.Beta.BetaContentBlockParam[] });
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
