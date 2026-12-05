@@ -49,7 +49,7 @@ test('n8n recipe: pinned image, data in /data as n8n’s user, owner from variab
   assert.equal(env.N8N_HOST, 'flow-ab1.example.app');
   assert.equal(env.N8N_OWNER_PASSWORD, 'Pw1-secret');
   assert.equal(t.port, 5678);
-  assert.equal(t.healthCheckPath, '/healthz/readiness');
+  assert.equal(t.healthCheckPath, '/healthz');
   assert.ok(t.account && !t.database);
 });
 

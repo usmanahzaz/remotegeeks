@@ -596,7 +596,7 @@ export const TEMPLATES: Template[] = [
   {
     kind: 'app', slug: 'n8n', name: 'n8n', label: 'n8n', logo: 'n8n',
     tagline: 'Automate work between your apps with drag-and-drop workflows.',
-    minMemoryMb: 1024, port: 5678, healthCheckPath: '/healthz/readiness',
+    minMemoryMb: 1024, port: 5678, healthCheckPath: '/healthz',
     recipe: n8nRecipe,
     env: ({ owner, siteUrl, loginKey }) => [
       { key: 'N8N_HOST', value: siteUrl.replace(/^https:\/\//, '') },
