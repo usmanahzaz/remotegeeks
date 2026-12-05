@@ -95,6 +95,35 @@ async function releaseSchedule(stripe: Stripe, sub: Stripe.Subscription) {
   if (sched) await stripe.subscriptionSchedules.release(sched).catch(() => undefined);
 }
 
+type NextPhase = { items: Stripe.SubscriptionScheduleUpdateParams.Phase.Item[]; metadata: Record<string, string> };
+
+/** The change already scheduled for the end of the period (a downgrade), so it can be put back if an upgrade fails. */
+async function scheduledPhase(stripe: Stripe, sub: Stripe.Subscription): Promise<NextPhase | null> {
+  const id = typeof sub.schedule === 'string' ? sub.schedule : sub.schedule?.id;
+  if (!id) return null;
+  const sched = await stripe.subscriptionSchedules.retrieve(id).catch(() => null);
+  const last = sched && sched.status === 'active' && sched.phases.length > 1 ? sched.phases[sched.phases.length - 1] : null;
+  if (!last) return null;
+  return {
+    items: last.items.map((i) => ({ price: typeof i.price === 'string' ? i.price : i.price.id, ...(i.quantity != null ? { quantity: i.quantity } : {}) })),
+    metadata: Object.fromEntries(Object.entries(last.metadata ?? {}).map(([k, v]) => [k, String(v)])),
+  };
+}
+
+/** Keep the subscription as it is until the period ends, then switch to `next` (no proration). */
+async function scheduleAtPeriodEnd(stripe: Stripe, subscriptionId: string, next: NextPhase) {
+  const fresh = await stripe.subscriptions.retrieve(subscriptionId);
+  const schedule = await stripe.subscriptionSchedules.create({ from_subscription: fresh.id });
+  const phase = schedule.phases[0];
+  await stripe.subscriptionSchedules.update(schedule.id, {
+    end_behavior: 'release',
+    phases: [
+      { items: phaseItems(fresh), start_date: phase.start_date, end_date: phase.end_date },
+      { items: next.items, proration_behavior: 'none', metadata: next.metadata },
+    ],
+  });
+}
+
 export async function changeLaunchpadPlan(slug: string, interval: 'month' | 'year'): Promise<Result<{ when: 'now' | 'period_end' }>> {
   try {
     if (!launchpadSalesOpen()) return { ok: false, error: SALES_CLOSED };
@@ -113,30 +142,29 @@ export async function changeLaunchpadPlan(slug: string, interval: 'month' | 'yea
 
     const stripe = getStripe();
     const sub = await stripe.subscriptions.retrieve(service.stripeSubscriptionId);
-    await releaseSchedule(stripe, sub); // drop any downgrade already scheduled
+    const scheduled = await scheduledPhase(stripe, sub); // a downgrade already scheduled, kept if this upgrade fails
+    await releaseSchedule(stripe, sub); // the subscription can't be changed while a schedule manages it
     const upgrade = perMonth(next, nextInterval) > perMonth(current, curInterval) || (nextInterval === 'year' && curInterval === 'month');
 
     if (upgrade) {
-      const updated = await stripe.subscriptions.update(sub.id, {
-        items: [...sub.items.data.map((i) => ({ id: i.id, deleted: true as const })), ...items],
-        proration_behavior: 'always_invoice',
-        payment_behavior: 'error_if_incomplete',
-        cancel_at_period_end: false,
-        metadata: { ...sub.metadata, planId: String(next.id), interval: nextInterval },
-      });
+      let updated: Stripe.Subscription;
+      try {
+        updated = await stripe.subscriptions.update(sub.id, {
+          items: [...sub.items.data.map((i) => ({ id: i.id, deleted: true as const })), ...items],
+          proration_behavior: 'always_invoice',
+          payment_behavior: 'error_if_incomplete', // declined: nothing changes and nothing is charged
+          cancel_at_period_end: false,
+          metadata: { ...sub.metadata, planId: String(next.id), interval: nextInterval },
+        });
+      } catch (err) {
+        // Nothing changed, so put back the downgrade that was scheduled (the panel still shows it)
+        if (scheduled) await scheduleAtPeriodEnd(stripe, sub.id, scheduled).catch((e) => console.error('[launchpad] could not restore the scheduled downgrade', e));
+        throw err;
+      }
       await syncSubscription(payload, updated); // apply the new allowance straight away (the webhook repeats it harmlessly)
       await payload.update({ collection: 'services', id: service.id, overrideAccess: true, data: { launchpadBilling: { ...service.launchpadBilling, pendingPlan: null } } });
     } else {
-      const fresh = await stripe.subscriptions.retrieve(sub.id);
-      const schedule = await stripe.subscriptionSchedules.create({ from_subscription: fresh.id });
-      const phase = schedule.phases[0];
-      await stripe.subscriptionSchedules.update(schedule.id, {
-        end_behavior: 'release',
-        phases: [
-          { items: phaseItems(fresh), start_date: phase.start_date, end_date: phase.end_date },
-          { items, proration_behavior: 'none', metadata: { planId: String(next.id), interval: nextInterval } },
-        ],
-      });
+      await scheduleAtPeriodEnd(stripe, sub.id, { items, metadata: { planId: String(next.id), interval: nextInterval } });
       await payload.update({ collection: 'services', id: service.id, overrideAccess: true, data: { launchpadBilling: { ...service.launchpadBilling, pendingPlan: next.id } } });
     }
     await audit(payload, { action: upgrade ? 'launchpad.plan_upgraded' : 'launchpad.plan_downgrade_scheduled', actorType: 'customer', actorId: String(c.customer.id), entity: 'services', entityId: String(service.id), meta: { from: current.slug, to: next.slug, interval: nextInterval } });
