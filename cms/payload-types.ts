@@ -3420,6 +3420,7 @@ export interface SiteSetting {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           text?: string | null;
@@ -3474,283 +3475,92 @@ export interface Home {
       label?: string | null;
       href?: string | null;
     };
-  };
-  dashboard?: {
-    services?:
-      | {
-          name?: string | null;
-          meta?: string | null;
-          status?: string | null;
-          live?: boolean | null;
-          id?: string | null;
-        }[]
-      | null;
-    /**
-     * Advanced: structured data (JSON).
-     */
-    bars?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-    log?:
-      | {
-          time?: string | null;
-          tag?: string | null;
-          text?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-    website?: {
-      domain?: string | null;
-      meta?: string | null;
-      stats?:
-        | {
-            label?: string | null;
-            value?: string | null;
-            sub?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      tools?:
-        | {
-            icon?:
-              | (
-                  | 'check'
-                  | 'arrow'
-                  | 'chevron'
-                  | 'menu'
-                  | 'close'
-                  | 'plus'
-                  | 'globe'
-                  | 'cloud'
-                  | 'code'
-                  | 'headset'
-                  | 'layout'
-                  | 'mail'
-                  | 'database'
-                  | 'file'
-                  | 'backup'
-                  | 'shield'
-                  | 'sliders'
-                  | 'briefcase'
-                  | 'bolt'
-                  | 'drive'
-                  | 'lock'
-                  | 'search'
-                  | 'rocket'
-                  | 'layers'
-                  | 'sparkle'
-                  | 'server'
-                  | 'pin'
-                  | 'migrate'
-                  | 'branch'
-                  | 'box'
-                  | 'trend'
-                )
-              | null;
-            label?: string | null;
-            id?: string | null;
-          }[]
-        | null;
+    image?: {
+      src?: (number | null) | Media;
+      alt?: string | null;
     };
-  };
-  stack?: {
-    label?: string | null;
-    items?:
-      | {
-          value?: string | null;
-          id?: string | null;
-        }[]
-      | null;
   };
   products?: {
     eyebrow?: string | null;
     title?: string | null;
     lead?: string | null;
-    web?: {
-      label?: string | null;
-      title?: string | null;
-      text?: string | null;
-      features?:
-        | {
-            value?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      link?: {
-        label?: string | null;
-        href?: string | null;
-      };
-      chips?:
-        | {
-            value?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-    };
-    cloud?: {
-      label?: string | null;
-      title?: string | null;
-      text?: string | null;
-      features?:
-        | {
-            value?: string | null;
-            id?: string | null;
-          }[]
-        | null;
-      link?: {
-        label?: string | null;
-        href?: string | null;
-      };
-      command?: string | null;
-      result?: string | null;
-    };
-  };
-  customers?: {
-    eyebrow?: string | null;
-    title?: string | null;
     items?:
       | {
-          icon?:
-            | (
-                | 'check'
-                | 'arrow'
-                | 'chevron'
-                | 'menu'
-                | 'close'
-                | 'plus'
-                | 'globe'
-                | 'cloud'
-                | 'code'
-                | 'headset'
-                | 'layout'
-                | 'mail'
-                | 'database'
-                | 'file'
-                | 'backup'
-                | 'shield'
-                | 'sliders'
-                | 'briefcase'
-                | 'bolt'
-                | 'drive'
-                | 'lock'
-                | 'search'
-                | 'rocket'
-                | 'layers'
-                | 'sparkle'
-                | 'server'
-                | 'pin'
-                | 'migrate'
-                | 'branch'
-                | 'box'
-                | 'trend'
-              )
-            | null;
+          kind?: ('launchpad' | 'domains' | 'email' | 'workspace') | null;
+          name?: string | null;
           title?: string | null;
           text?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  deploy?: {
-    eyebrow?: string | null;
-    title?: string | null;
-    steps?:
-      | {
-          title?: string | null;
-          text?: string | null;
-          file?: string | null;
-          log?:
+          features?:
             | {
-                text?: string | null;
-                tone?: ('muted' | 'green' | 'plain' | 'accent' | 'amber') | null;
+                value?: string | null;
                 id?: string | null;
               }[]
             | null;
+          price?: string | null;
+          image?: {
+            src?: (number | null) | Media;
+            alt?: string | null;
+          };
+          link?: {
+            label?: string | null;
+            href?: string | null;
+          };
           id?: string | null;
         }[]
       | null;
   };
-  ai?: {
+  templates?: {
+    eyebrow?: string | null;
+    title?: string | null;
+    lead?: string | null;
+    guideLabel?: string | null;
+    link?: {
+      label?: string | null;
+      href?: string | null;
+    };
+  };
+  assistant?: {
     eyebrow?: string | null;
     title?: string | null;
     text?: string | null;
-    features?:
+    points?:
       | {
           value?: string | null;
           id?: string | null;
         }[]
       | null;
+    image?: {
+      src?: (number | null) | Media;
+      alt?: string | null;
+    };
     link?: {
       label?: string | null;
       href?: string | null;
     };
-    domain?: string | null;
   };
-  infrastructure?: {
+  latest?: {
     eyebrow?: string | null;
     title?: string | null;
     lead?: string | null;
-    items?:
-      | {
-          icon?:
-            | (
-                | 'check'
-                | 'arrow'
-                | 'chevron'
-                | 'menu'
-                | 'close'
-                | 'plus'
-                | 'globe'
-                | 'cloud'
-                | 'code'
-                | 'headset'
-                | 'layout'
-                | 'mail'
-                | 'database'
-                | 'file'
-                | 'backup'
-                | 'shield'
-                | 'sliders'
-                | 'briefcase'
-                | 'bolt'
-                | 'drive'
-                | 'lock'
-                | 'search'
-                | 'rocket'
-                | 'layers'
-                | 'sparkle'
-                | 'server'
-                | 'pin'
-                | 'migrate'
-                | 'branch'
-                | 'box'
-                | 'trend'
-              )
-            | null;
-          title?: string | null;
-          text?: string | null;
-          id?: string | null;
-        }[]
-      | null;
+    count?: number | null;
+    minRead?: string | null;
+    link?: {
+      label?: string | null;
+      href?: string | null;
+    };
   };
   pricing?: {
     eyebrow?: string | null;
     title?: string | null;
     lead?: string | null;
-    tabs?:
+    link?: {
+      label?: string | null;
+      href?: string | null;
+    };
+    others?:
       | {
-          value?: string | null;
           label?: string | null;
-          link?: {
-            label?: string | null;
-            href?: string | null;
-          };
+          href?: string | null;
           id?: string | null;
         }[]
       | null;
@@ -3881,6 +3691,7 @@ export interface PremiumEmail {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -3928,6 +3739,7 @@ export interface PremiumEmail {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -3975,6 +3787,7 @@ export interface PremiumEmail {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -4135,6 +3948,7 @@ export interface CloudHosting {
           | 'branch'
           | 'box'
           | 'trend'
+          | 'mic'
         )
       | null;
     label?: string | null;
@@ -4182,6 +3996,7 @@ export interface CloudHosting {
           | 'branch'
           | 'box'
           | 'trend'
+          | 'mic'
         )
       | null;
     label?: string | null;
@@ -4233,6 +4048,7 @@ export interface CloudHosting {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -4373,6 +4189,7 @@ export interface Launchpad {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           label?: string | null;
@@ -4426,6 +4243,7 @@ export interface Launchpad {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -4510,6 +4328,7 @@ export interface Launchpad {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -4557,6 +4376,7 @@ export interface Launchpad {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -4744,6 +4564,7 @@ export interface Resource {
               | 'branch'
               | 'box'
               | 'trend'
+              | 'mic'
             )
           | null;
         title?: string | null;
@@ -4919,6 +4740,7 @@ export interface About {
                 | 'branch'
                 | 'box'
                 | 'trend'
+                | 'mic'
               )
             | null;
           title?: string | null;
@@ -4996,6 +4818,7 @@ export interface Contact {
               | 'branch'
               | 'box'
               | 'trend'
+              | 'mic'
             )
           | null;
         title?: string | null;
@@ -5105,6 +4928,7 @@ export interface Contact {
           | 'branch'
           | 'box'
           | 'trend'
+          | 'mic'
         )
       | null;
     title?: string | null;
@@ -5367,59 +5191,11 @@ export interface HomeSelect<T extends boolean = true> {
               label?: T;
               href?: T;
             };
-      };
-  dashboard?:
-    | T
-    | {
-        services?:
+        image?:
           | T
           | {
-              name?: T;
-              meta?: T;
-              status?: T;
-              live?: T;
-              id?: T;
-            };
-        bars?: T;
-        log?:
-          | T
-          | {
-              time?: T;
-              tag?: T;
-              text?: T;
-              id?: T;
-            };
-        website?:
-          | T
-          | {
-              domain?: T;
-              meta?: T;
-              stats?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    sub?: T;
-                    id?: T;
-                  };
-              tools?:
-                | T
-                | {
-                    icon?: T;
-                    label?: T;
-                    id?: T;
-                  };
-            };
-      };
-  stack?:
-    | T
-    | {
-        label?: T;
-        items?:
-          | T
-          | {
-              value?: T;
-              id?: T;
+              src?: T;
+              alt?: T;
             };
       };
   products?:
@@ -5428,99 +5204,66 @@ export interface HomeSelect<T extends boolean = true> {
         eyebrow?: T;
         title?: T;
         lead?: T;
-        web?:
-          | T
-          | {
-              label?: T;
-              title?: T;
-              text?: T;
-              features?:
-                | T
-                | {
-                    value?: T;
-                    id?: T;
-                  };
-              link?:
-                | T
-                | {
-                    label?: T;
-                    href?: T;
-                  };
-              chips?:
-                | T
-                | {
-                    value?: T;
-                    id?: T;
-                  };
-            };
-        cloud?:
-          | T
-          | {
-              label?: T;
-              title?: T;
-              text?: T;
-              features?:
-                | T
-                | {
-                    value?: T;
-                    id?: T;
-                  };
-              link?:
-                | T
-                | {
-                    label?: T;
-                    href?: T;
-                  };
-              command?: T;
-              result?: T;
-            };
-      };
-  customers?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
         items?:
           | T
           | {
-              icon?: T;
+              kind?: T;
+              name?: T;
               title?: T;
               text?: T;
-              id?: T;
-            };
-      };
-  deploy?:
-    | T
-    | {
-        eyebrow?: T;
-        title?: T;
-        steps?:
-          | T
-          | {
-              title?: T;
-              text?: T;
-              file?: T;
-              log?:
+              features?:
                 | T
                 | {
-                    text?: T;
-                    tone?: T;
+                    value?: T;
                     id?: T;
+                  };
+              price?: T;
+              image?:
+                | T
+                | {
+                    src?: T;
+                    alt?: T;
+                  };
+              link?:
+                | T
+                | {
+                    label?: T;
+                    href?: T;
                   };
               id?: T;
             };
       };
-  ai?:
+  templates?:
+    | T
+    | {
+        eyebrow?: T;
+        title?: T;
+        lead?: T;
+        guideLabel?: T;
+        link?:
+          | T
+          | {
+              label?: T;
+              href?: T;
+            };
+      };
+  assistant?:
     | T
     | {
         eyebrow?: T;
         title?: T;
         text?: T;
-        features?:
+        points?:
           | T
           | {
               value?: T;
               id?: T;
+            };
+        image?:
+          | T
+          | {
+              src?: T;
+              alt?: T;
             };
         link?:
           | T
@@ -5528,21 +5271,20 @@ export interface HomeSelect<T extends boolean = true> {
               label?: T;
               href?: T;
             };
-        domain?: T;
       };
-  infrastructure?:
+  latest?:
     | T
     | {
         eyebrow?: T;
         title?: T;
         lead?: T;
-        items?:
+        count?: T;
+        minRead?: T;
+        link?:
           | T
           | {
-              icon?: T;
-              title?: T;
-              text?: T;
-              id?: T;
+              label?: T;
+              href?: T;
             };
       };
   pricing?:
@@ -5551,17 +5293,17 @@ export interface HomeSelect<T extends boolean = true> {
         eyebrow?: T;
         title?: T;
         lead?: T;
-        tabs?:
+        link?:
           | T
           | {
-              value?: T;
               label?: T;
-              link?:
-                | T
-                | {
-                    label?: T;
-                    href?: T;
-                  };
+              href?: T;
+            };
+        others?:
+          | T
+          | {
+              label?: T;
+              href?: T;
               id?: T;
             };
       };

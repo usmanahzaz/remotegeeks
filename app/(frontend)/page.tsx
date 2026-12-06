@@ -1,12 +1,17 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { getContent } from '@/lib/cms/get-content';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
-import { SectionHead, FeatureGrid, CheckList, ArrowLink, ButtonLink, CtaBanner } from '@/components/ui';
-import { Faq, TabbedPricing } from '@/components/interactive';
-import { HeroDashboard } from '@/components/home/HeroDashboard';
-import { plansFor, toDisplay } from '@/lib/billing/catalog';
-import { DeploySteps } from '@/components/home/DeploySteps';
+import { SectionHead, CheckList, ArrowLink, ButtonLink, CtaBanner } from '@/components/ui';
+import { Faq, PlanGrid } from '@/components/interactive';
+import { BrandLogo } from '@/components/launchpad/BrandLogo';
+import { ArticleCard, toCard } from '@/components/resources/ArticleCard';
+import { plansFor, toDisplay, type CatalogPlan } from '@/lib/billing/catalog';
+import { getDomainPrices, getEmailPlanPrices, getWorkspacePlanPrices } from '@/lib/pricing/catalog';
+import { formatUsd } from '@/lib/pricing/rules';
+import { getArticles } from '@/lib/resources/articles';
+import { TEMPLATES } from '@/lib/launchpad/templates';
 import s from '@/components/home/home.module.css';
 import { faqLd, organizationLd, pageMeta, websiteLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
@@ -17,17 +22,47 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMeta({ title: `${site.name}: App Hosting, Domains and Business Email`, description: site.description, path: '/', absoluteTitle: true });
 }
 
+/** A price source that can't be read hides its price line instead of breaking the page. */
+async function safe<T>(label: string, load: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await load();
+  } catch (err) {
+    console.error(`[home] ${label} unavailable`, err);
+    return fallback;
+  }
+}
+
+const lowest = (values: number[]) => (values.length ? Math.min(...values) : null);
+
 export default async function HomePage() {
-  const site = await getContent('site-settings');
-  const home = await getContent('home');
-  const { hero, stack, products, customers, ai, infrastructure, pricing, faq, cta } = home;
-  const pricingTabs = await Promise.all(
-    pricing.tabs.map(async (t) => ({ ...t, plans: (await plansFor(t.value as 'launchpad' | 'cloud')).map((p) => toDisplay(p, 'month')) })),
-  ).then((tabs) => tabs.filter((t) => t.plans.length > 0)); // a product with nothing on sale gets no tab
+  const [site, home, launchpadPlans, domainPrices, emailPlans, workspacePlans, articles] = await Promise.all([
+    getContent('site-settings'),
+    getContent('home'),
+    safe('Launchpad plans', () => plansFor('launchpad'), [] as CatalogPlan[]),
+    safe('domain prices', getDomainPrices, []),
+    safe('email prices', getEmailPlanPrices, []),
+    safe('Google Workspace prices', getWorkspacePlanPrices, []),
+    safe('articles', getArticles, []),
+  ]);
+  const { hero, products, templates, assistant, latest, pricing, faq, cta } = home;
+
+  // "From" prices, each from the same place its own page reads it
+  const com = domainPrices.find((d) => d.extension === '.com');
+  const from: Record<string, number | null> = {
+    launchpad: lowest(launchpadPlans.map((p) => p.monthlyPrice)),
+    domains: com ? com.promo ?? com.register : null,
+    email: lowest(emailPlans.map((p) => p.monthly)),
+    workspace: lowest(workspacePlans.map((p) => p.monthly)),
+  };
+  const priceLine = (kind: string, text: string) => (from[kind] != null && text.includes('{price}') ? text.replace('{price}', formatUsd(from[kind])) : null);
+
+  const plans = launchpadPlans.map((p) => toDisplay(p, 'month'));
+  const posts = articles.slice(0, Math.max(1, latest.count || 3)).map(toCard);
 
   return (
     <>
       <JsonLd items={[organizationLd(site.description), websiteLd(), faqLd(faq.items)]} />
+
       {/* ---------- Hero ---------- */}
       <section className={s.hero}>
         <div className={`wrap ${s.heroText}`}>
@@ -54,19 +89,9 @@ export default async function HomePage() {
               <img className="pan" src="/images/hero-bg.jpg" alt="" />
             </div>
             <div className={`enter ${s.stageInner}`} style={{ ['--delay' as string]: '260ms' }}>
-              <HeroDashboard dashboard={home.dashboard} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- Stack ---------- */}
-      <section aria-label="Supported technologies" className={s.stack}>
-        <div className={`wrap ${s.stackInner}`}>
-          <span className={s.stackLabel}>{stack.label}</span>
-          <div className="marquee" style={{ width: '100%' }}>
-            <div className={`marquee__track ${s.stackTrack}`}>
-              {[...stack.items, ...stack.items].map((t, i) => <span key={i} aria-hidden={i >= stack.items.length}>{t}</span>)}
+              <div className={s.shot}>
+                <Image src={hero.image.src} alt={hero.image.alt} width={2880} height={1800} sizes="(max-width: 1240px) 100vw, 1100px" priority />
+              </div>
             </div>
           </div>
         </div>
@@ -77,57 +102,59 @@ export default async function HomePage() {
         <div className="wrap stack" style={{ gap: 48 }}>
           <SectionHead eyebrow={products.eyebrow} title={products.title} lead={products.lead} />
           <Reveal stagger className={s.productGrid}>
-            {[products.web, products.cloud].map((p, i) => (
-              <article key={p.label} className={`card card--hover ${s.product}`}>
-                <div className={s.productMedia}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={i === 0 ? '/images/product-web.jpg' : '/images/product-cloud.jpg'} alt="" loading="lazy" />
-                </div>
-                <div className={s.productBody}>
-                  <span className={s.productLabel}>
-                    <span className="icon-tile icon-tile--accent icon-tile--md"><Icon name={i === 0 ? 'globe' : 'cloud'} stroke="var(--accent)" /></span>
-                    {p.label}
-                  </span>
-                  <h3 className="h3">{p.title}</h3>
-                  <p className="muted" style={{ lineHeight: 1.55 }}>{p.text}</p>
-                  <CheckList items={p.features} grid />
-                  <div style={{ marginTop: 6 }}><ArrowLink href={p.link.href}>{p.link.label}</ArrowLink></div>
-                </div>
-                <div className={s.productFoot}>
-                  {'chips' in p ? (
-                    <div className={s.chips}>
-                      {p.chips.map((c) => <span key={c} className="pill"><span className="dot" />{c}</span>)}
-                    </div>
-                  ) : (
-                    <div className={s.cmd}>
-                      <span className="muted">$</span> {products.cloud.command}<br />
-                      <span style={{ color: 'var(--green)' }}>✓</span> Built and deployed to <b style={{ fontWeight: 500, color: 'var(--ink)' }}>{products.cloud.result}</b>
-                    </div>
-                  )}
-                </div>
-              </article>
-            ))}
+            {products.items.map((p) => {
+              const price = priceLine(p.kind, p.price);
+              return (
+                <article key={p.name} className={`card card--hover ${s.product}`}>
+                  <div className={s.productMedia}>
+                    <Image src={p.image.src} alt={p.image.alt} fill sizes="(max-width: 1000px) 100vw, 560px" />
+                  </div>
+                  <div className={s.productBody}>
+                    <span className={s.productLabel}>{p.name}</span>
+                    <h3 className="h3">{p.title}</h3>
+                    <p className="muted" style={{ lineHeight: 1.55 }}>{p.text}</p>
+                    <CheckList items={p.features} />
+                  </div>
+                  <div className={s.productFoot}>
+                    {price ? <span className={s.price}>{price}</span> : <span />}
+                    <ArrowLink href={p.link.href}>{p.link.label}</ArrowLink>
+                  </div>
+                </article>
+              );
+            })}
           </Reveal>
         </div>
       </section>
 
-      {/* ---------- Customers ---------- */}
-      <section className="section section--tint" style={{ padding: '96px 0' }}>
-        <div className="wrap stack" style={{ gap: 44 }}>
-          <SectionHead eyebrow={customers.eyebrow} title={customers.title} />
-          <FeatureGrid items={customers.items} min={200} />
+      {/* ---------- Launchpad templates (from the catalogue the portal uses) ---------- */}
+      <section className="section section--tint" aria-labelledby="templates-title">
+        <div className="wrap stack" style={{ gap: 40 }}>
+          <Reveal className="section-head">
+            <span className="eyebrow">{templates.eyebrow}</span>
+            <h2 id="templates-title" className="h2">{templates.title}</h2>
+            <p className="lead">{templates.lead}</p>
+          </Reveal>
+          <Reveal stagger className={s.templateGrid}>
+            {TEMPLATES.map((t) => (
+              <Link key={t.slug} href={t.guide} className={`card card--hover ${s.template}`}>
+                <span className={s.templateLogo}><BrandLogo name={t.logo} size={26} /></span>
+                <span className={s.templateText}>
+                  <h3 className={s.templateName}>{t.name}</h3>
+                  <span className="muted">{t.tagline}</span>
+                </span>
+                <span className={s.templateMore}>
+                  {templates.guideLabel}
+                  <Icon name="arrow" size={14} strokeWidth={2} />
+                </span>
+              </Link>
+            ))}
+          </Reveal>
+          <div><ArrowLink href={templates.link.href}>{templates.link.label}</ArrowLink></div>
         </div>
       </section>
 
-      {/* ---------- Deploy steps ---------- */}
+      {/* ---------- AI assistant ---------- */}
       <section className="section">
-        <div className="wrap">
-          <Reveal><DeploySteps deploy={home.deploy} /></Reveal>
-        </div>
-      </section>
-
-      {/* ---------- AI ---------- */}
-      <section className="section section--flush-top">
         <div className="wrap">
           <Reveal className={s.ai}>
             <div aria-hidden="true" className={s.aiBg}>
@@ -135,45 +162,47 @@ export default async function HomePage() {
               <img className="pan" src="/images/hero-bg.jpg" alt="" />
             </div>
             <div className={s.aiText}>
-              <span className="eyebrow" style={{ color: 'var(--peach)' }}>{ai.eyebrow}</span>
-              <h2>{ai.title}</h2>
-              <p>{ai.text}</p>
-              <div style={{ marginTop: 6 }}><CheckList items={ai.features} color="var(--peach)" /></div>
-              <ButtonLink href={ai.link.href} variant="white" arrow className={s.aiBtn}>{ai.link.label}</ButtonLink>
+              <span className="eyebrow" style={{ color: 'var(--peach)' }}>{assistant.eyebrow}</span>
+              <h2>{assistant.title}</h2>
+              <p>{assistant.text}</p>
+              <div style={{ marginTop: 6 }}><CheckList items={assistant.points} color="var(--peach)" /></div>
+              <ButtonLink href={assistant.link.href} variant="white" arrow className={s.aiBtn}>{assistant.link.label}</ButtonLink>
             </div>
-            <div className={s.aiCode}>
-              <div className={`float ${s.codeWin}`}>
-                <div className={s.codeHead}>app.py</div>
-                <pre><code>
-<span style={{ color: '#F9D58B' }}>from</span> fastapi <span style={{ color: '#F9D58B' }}>import</span> FastAPI{'\n'}
-<span style={{ color: '#F9D58B' }}>import</span> os{'\n\n'}
-app = FastAPI(){'\n'}
-db_url = os.environ[<span style={{ color: '#A8C686' }}>&quot;DATABASE_URL&quot;</span>]{'\n\n'}
-<span style={{ color: '#87867F' }}>@app.post(&quot;/ask&quot;)</span>{'\n'}
-<span style={{ color: '#F9D58B' }}>async def</span> <span style={{ color: '#9CB8D9' }}>ask</span>(q: str):{'\n'}
-{'    '}<span style={{ color: '#87867F' }}># call your model here</span>{'\n'}
-{'    '}<span style={{ color: '#F9D58B' }}>return</span> {'{'}<span style={{ color: '#A8C686' }}>&quot;answer&quot;</span>: ...{'}'}
-                </code></pre>
-                <div className={s.codeFoot}><span>{ai.domain}</span><span style={{ color: 'var(--green-light)' }}>● live</span></div>
-              </div>
+            <div className={s.aiShot}>
+              <Image src={assistant.image.src} alt={assistant.image.alt} width={2080} height={1300} sizes="(max-width: 900px) 100vw, 560px" />
             </div>
           </Reveal>
         </div>
       </section>
 
-      {/* ---------- Infrastructure ---------- */}
-      <section className="section section--flush-top">
-        <div className="wrap stack" style={{ gap: 44 }}>
-          <SectionHead eyebrow={infrastructure.eyebrow} title={infrastructure.title} lead={infrastructure.lead} />
-          <FeatureGrid items={infrastructure.items} />
-        </div>
-      </section>
+      {/* ---------- Latest articles from Resources ---------- */}
+      {posts.length > 0 && (
+        <section className="section section--flush-top" aria-labelledby="latest-title">
+          <div className="wrap stack" style={{ gap: 40 }}>
+            <div className={s.latestHead}>
+              <Reveal className="section-head">
+                <span className="eyebrow">{latest.eyebrow}</span>
+                <h2 id="latest-title" className="h2">{latest.title}</h2>
+                <p className="lead">{latest.lead}</p>
+              </Reveal>
+              <ButtonLink href={latest.link.href} variant="light" arrow>{latest.link.label}</ButtonLink>
+            </div>
+            <Reveal stagger className={s.latestGrid}>
+              {posts.map((a) => <ArticleCard key={a.slug} article={a} minRead={latest.minRead} />)}
+            </Reveal>
+          </div>
+        </section>
+      )}
 
-      {/* ---------- Pricing ---------- */}
+      {/* ---------- Pricing (the site menu links here) ---------- */}
       <section id="pricing" className="section section--tint" style={{ borderBottom: 0 }}>
         <div className="wrap stack" style={{ gap: 36, alignItems: 'center' }}>
           <SectionHead center eyebrow={pricing.eyebrow} title={pricing.title} lead={pricing.lead} />
-          {pricingTabs.length > 0 && <TabbedPricing tabs={pricingTabs} />}
+          {plans.length > 0 && <PlanGrid plans={plans} />}
+          <ArrowLink href={pricing.link.href}>{pricing.link.label}</ArrowLink>
+          <nav aria-label="Other prices" className={s.otherPrices}>
+            {pricing.others.map((l) => <Link key={l.href} href={l.href} className="link-inline">{l.label}</Link>)}
+          </nav>
         </div>
       </section>
 

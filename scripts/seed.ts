@@ -412,6 +412,21 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   payload.logger.info(`Resources articles: ${created} added, ${refreshed} refreshed from their files, ${kept} kept as edited in the admin, ${files.length} in total`);
 }
 
+// 2m. Home page rework (December 2026): the home page now lists only products that can be ordered online (Launchpad,
+// Domains, Premium Email, Google Workspace), the Launchpad templates and assistant, and the latest Resources articles.
+// The old sections (sample dashboard, customers, deploy steps, Cloud Hosting AI band and pricing tab) are gone. A home
+// page saved before this has no product list yet; it is written once from the current defaults. Checked on live first:
+// the saved home page matched the old defaults word for word, so nobody's edits are lost. Runs once: afterwards the
+// product list is there.
+{
+  const doc = (await payload.findGlobal({ slug: 'home', depth: 0 })) as unknown as { updatedAt?: string; products?: { items?: unknown[] } };
+  if (doc?.updatedAt && !doc.products?.items?.length) {
+    const defaults = PAGES.home.defaults as unknown as Record<string, unknown>;
+    await payload.updateGlobal({ slug: 'home', data: toCms(defaults, defaults, (p) => mediaIds.get(p)) as never });
+    payload.logger.info('Rewrote the home page from the current content (products on sale, templates, latest articles)');
+  }
+}
+
 // 3. Plans: only added when the catalogue is empty (never overwrites prices set in the admin)
 const existingPlans = await payload.count({ collection: 'plans', overrideAccess: true });
 if (existingPlans.totalDocs === 0) {
