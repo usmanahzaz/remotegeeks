@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { applyAccountAI, askAccountAI, dismissAccountAI } from '@/lib/launchpad/account-ai-actions';
 import { Bold, Card, type ChatMessage } from './AssistantPanel';
+import { AssistantComposer } from './AssistantComposer';
 import s from './assistant.module.css';
 import a from './account-assistant.module.css';
 
@@ -20,7 +21,6 @@ function Linked({ text }: { text: string }) {
 
 export function AccountAssistant({ messages, canManage, usage, offline }: { messages: ChatMessage[]; canManage: boolean; usage: { used: number; max: number }; offline: boolean }) {
   const router = useRouter();
-  const [q, setQ] = useState('');
   const [optimistic, setOptimistic] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -28,17 +28,19 @@ export function AccountAssistant({ messages, canManage, usage, offline }: { mess
 
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [messages.length, optimistic]);
 
-  const send = (text: string) => {
+  /** Resolves false when the question wasn't accepted (the composer then puts it back in the box). */
+  const send = (text: string, spoken = false) => new Promise<boolean>((done) => {
     const t = text.trim();
-    if (!t || pending) return;
-    setQ(''); setError(null); setOptimistic(t);
+    if (!t || pending) return done(false);
+    setError(null); setOptimistic(t);
     start(async () => {
-      const r = await askAccountAI(t);
-      if (!r.ok) { setError(r.error); setQ(t); }
+      const r = await askAccountAI(t, { spoken });
+      if (!r.ok) setError(r.error);
       setOptimistic(null);
       router.refresh();
+      done(r.ok);
     });
-  };
+  });
 
   return (
     <section className={a.box} aria-label="Launchpad assistant">
@@ -49,9 +51,9 @@ export function AccountAssistant({ messages, canManage, usage, offline }: { mess
       <div ref={list} className={`${s.list} ${a.list}`} aria-live="polite">
         {messages.length === 0 && !optimistic && (
           <div className={`${s.intro} ${a.intro}`}>
-            <p>Ask me anything about your Launchpad account: your apps, deployments, logs, domains, databases, backups, plan and usage. I look things up in your account only, never see your secret values, and suggest fixes as cards. Nothing changes until you click Apply.</p>
+            <p>Ask me anything about your Launchpad account: your apps, deployments, logs, domains, databases, backups, plan and usage. I look things up in your account only, never see your secret values, and suggest fixes as cards. Nothing changes until you click Apply. You can type or speak your question; payments are only ever made by you, in checkout.</p>
             {offline && <p className={s.note}>Running a basic summary for now. Full answers switch on when the AI service is connected.</p>}
-            {canManage && <div className={`${s.starters} ${a.starters}`}>{STARTERS.map((st) => <button key={st} type="button" onClick={() => send(st)} disabled={pending}>{st}</button>)}</div>}
+            {canManage && <div className={`${s.starters} ${a.starters}`}>{STARTERS.map((st) => <button key={st} type="button" onClick={() => void send(st)} disabled={pending}>{st}</button>)}</div>}
           </div>
         )}
         {messages.map((m) => (
@@ -64,11 +66,7 @@ export function AccountAssistant({ messages, canManage, usage, offline }: { mess
       </div>
       {error && <div className={s.error} role="alert" style={{ margin: '0 14px 8px' }}>{error}</div>}
       {canManage ? (
-        <form className={s.form} onSubmit={(e) => { e.preventDefault(); send(q); }}>
-          <textarea className={s.input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your apps, domains, databases, backups or plan…" rows={2} maxLength={2000} aria-label="Ask the assistant"
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(q); } }} />
-          <button type="submit" className={s.send} disabled={pending || !q.trim()} aria-label="Send"><Icon name="arrow" size={16} /></button>
-        </form>
+        <AssistantComposer onSend={send} pending={pending} placeholder="Ask about your apps, domains, databases, backups or plan, or tap the microphone…" />
       ) : <p className={s.note} style={{ padding: '0 14px 14px' }}>Account owners and developers can use the assistant.</p>}
     </section>
   );

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { LaunchpadApp } from '@/cms/payload-types';
 import { buildAppContext, type AppContext } from './context';
 import { AI_TOOLS, toProposal, type Proposal } from './tools';
+import { NO_PAYMENTS_RULE } from './confirm-policy';
 
 /**
  * The per-app assistant. With ANTHROPIC_API_KEY set it uses Claude (Messages API with tool calling:
@@ -26,7 +27,8 @@ How to help:
 - Never ask for or repeat secret values. For secrets (API keys, passwords, tokens, connection strings) use set_env_var with value null so the customer types it themselves.
 - Code problems (a missing package, a syntax error) can't be fixed from Launchpad: explain the fix to make in the code, then commit and push.
 - If you're not sure, say what you'd check and why. Don't invent log lines or settings that aren't in the context.
-- Don't discuss other customers, Launchpad internals, or anything unrelated to this app and its hosting.`;
+- Don't discuss other customers, Launchpad internals, or anything unrelated to this app and its hosting.
+${NO_PAYMENTS_RULE}`;
 
 function historyFor(turns: Turn[]): Anthropic.MessageParam[] {
   // Earlier turns as plain text (proposals summarised), so no tool_use/tool_result pairing is needed

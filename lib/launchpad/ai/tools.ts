@@ -22,6 +22,8 @@ export type Proposal = {
   /** set_env_var without a value: the customer types it when applying (the AI never sees secrets). */
   needsValue?: boolean;
   status: 'proposed' | 'applied' | 'dismissed' | 'failed';
+  /** Suggested in answer to a spoken question: always needs the card's second confirmation step. */
+  spoken?: boolean;
   /** Account assistant only: the ref of the app the change is for (the per-app assistant knows its app). */
   app?: string;
   result?: string;

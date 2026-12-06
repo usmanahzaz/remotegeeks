@@ -37,6 +37,7 @@ const ICONS = {
   branch: (<><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10M18 10c0 4-6 3-12 7" /></>),
   box: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9" />,
   trend: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
+  mic: (<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>),
 } satisfies Record<IconName, ReactNode>;
 
 export type { IconName };

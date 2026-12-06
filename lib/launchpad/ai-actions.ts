@@ -7,6 +7,7 @@ import { ProviderError } from './provider';
 import { getEntitlements } from './entitlements';
 import { askAssistant, type Turn } from './ai/assistant';
 import { applyProposal, type Proposal } from './ai/tools';
+import { applyRefusal, markSpoken, withSpokenNote } from './ai/confirm-policy';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const MANAGE = ['owner', 'developer'];
@@ -35,7 +36,8 @@ export async function aiUsage(organisationId: number) {
   return used.totalDocs;
 }
 
-export async function askAI(ref: string, question: string): Promise<Result> {
+/** `spoken`: the question came from the microphone. Its suggestions then always need the card's second confirmation. */
+export async function askAI(ref: string, question: string, opts: { spoken?: boolean } = {}): Promise<Result> {
   try {
     const q = question.trim().slice(0, 2000);
     if (!q) return { ok: false, error: 'Type a question first.' };
@@ -48,8 +50,8 @@ export async function askAI(ref: string, question: string): Promise<Result> {
     const prev = await payload.find({ collection: 'launchpad-ai-messages', where: { app: { equals: app.id } }, sort: '-createdAt', limit: 12, depth: 0, overrideAccess: true });
     const turns: Turn[] = prev.docs.reverse().map((m) => ({ role: m.role, text: m.text, proposals: (m.proposals as Proposal[] | null) ?? null }));
     await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, thread: 'app', role: 'user', text: q, author: customer.id } });
-    const answer = await askAssistant(app, q, turns);
-    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, thread: 'app', role: 'assistant', text: answer.text.slice(0, 20_000), proposals: answer.proposals, engine: answer.engine } });
+    const answer = await askAssistant(app, opts.spoken ? withSpokenNote(q) : q, turns);
+    await payload.create({ collection: 'launchpad-ai-messages', overrideAccess: true, data: { organisation: organisation.id, app: app.id, thread: 'app', role: 'assistant', text: answer.text.slice(0, 20_000), proposals: markSpoken(answer.proposals, opts.spoken === true), engine: answer.engine } });
     revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
     return { ok: true };
   } catch (err) { return fail(err); }
@@ -69,8 +71,9 @@ async function findProposal(ref: string, messageId: number, proposalId: string) 
 export async function applyAI(ref: string, messageId: number, proposalId: string, opts: { value?: string; confirmed?: boolean } = {}): Promise<Result<{ result: string }>> {
   try {
     const { app, customer, payload, msg, proposals, p } = await findProposal(ref, messageId, proposalId);
-    if (p.status !== 'proposed') return { ok: false, error: p.status === 'applied' ? 'Already applied.' : 'This suggestion was dismissed.' };
-    if (p.destructive && !opts.confirmed) return { ok: false, error: 'Please confirm this change first.' };
+    // Only a click on the card gets here; spoken and risky suggestions also need its "Yes, apply" step
+    const refused = applyRefusal(p, opts);
+    if (refused) return { ok: false, error: refused };
     if (p.needsValue && opts.value !== undefined && opts.value.length > 32_000) return { ok: false, error: 'That value is too long (32 KB maximum).' };
     try {
       p.result = await applyProposal(app, p, { customerId: customer.id, via: 'ai' }, opts.value);

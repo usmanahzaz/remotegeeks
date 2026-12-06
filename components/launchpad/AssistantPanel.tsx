@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { applyAI, askAI, dismissAI } from '@/lib/launchpad/ai-actions';
 import type { Proposal } from '@/lib/launchpad/ai/tools';
+import { needsConfirmStep } from '@/lib/launchpad/ai/confirm-policy';
+import { AssistantComposer } from './AssistantComposer';
 import s from './assistant.module.css';
 
 export type ChatMessage = { id: number; role: 'user' | 'assistant'; text: string; proposals: Proposal[]; at: string };
@@ -36,23 +38,23 @@ export function Card({ appRef, msgId, p, canManage, actions }: { appRef?: string
   const [confirming, setConfirming] = useState(false);
   const apply = () => start(async () => {
     setError(null);
-    if (p.destructive && !confirming) return setConfirming(true);
-    const r = await act.apply(msgId, p.id, { value: p.needsValue ? value : undefined, confirmed: p.destructive ? true : undefined });
+    if (needsConfirmStep(p) && !confirming) return setConfirming(true);
+    const r = await act.apply(msgId, p.id, { value: p.needsValue ? value : undefined, confirmed: needsConfirmStep(p) ? true : undefined });
     if (!r.ok) setError(r.error);
     setConfirming(false);
     router.refresh();
   });
   return (
     <div className={`${s.card} ${p.destructive ? s.cardDanger : ''} ${p.status !== 'proposed' ? s.cardDone : ''}`}>
-      <span className={s.cardLabel}>{p.status === 'applied' ? '✓ Applied' : p.status === 'dismissed' ? 'Dismissed' : p.status === 'failed' ? 'Failed' : p.destructive ? 'Proposed change · needs confirmation' : 'Proposed change'}</span>
+      <span className={s.cardLabel}>{p.status === 'applied' ? '✓ Applied' : p.status === 'dismissed' ? 'Dismissed' : p.status === 'failed' ? 'Failed' : p.spoken ? 'Proposed change · by voice · needs confirmation' : p.destructive ? 'Proposed change · needs confirmation' : 'Proposed change'}</span>
       <code className={s.cardText}>{p.summary}</code>
       {p.result && <span className={s.cardResult}>{p.result}{p.link && <> <Link href={p.link} className="link-inline">Open it</Link></>}</span>}
       {p.status === 'proposed' && canManage && (
         <>
           {p.needsValue && <input className={`input ${s.cardInput}`} type="password" autoComplete="off" placeholder={`Value for ${String(p.input.key)}`} value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Value for ${String(p.input.key)}`} />}
-          {confirming && <span className={s.confirmText}>This affects your live app. Are you sure?</span>}
+          {confirming && <span className={s.confirmText}>{p.destructive ? 'This affects your live app. Are you sure?' : 'You asked for this by voice. Is this what you meant?'}</span>}
           <span className={s.cardBtns}>
-            <button type="button" className={`btn btn--sm ${p.destructive ? s.btnDanger : 'btn--dark'}`} disabled={pending || (p.needsValue && !value)} onClick={apply}>{pending ? 'Applying…' : confirming ? 'Yes, apply' : 'Apply'}</button>
+            <button type="button" className={`btn btn--sm ${p.destructive ? s.btnDanger : 'btn--dark'}`} disabled={pending || (p.needsValue && !value)} onClick={(e) => { if (e.isTrusted) apply(); }}>{pending ? 'Applying…' : confirming ? 'Yes, apply' : 'Apply'}</button>
             <button type="button" className="btn btn--light btn--sm" disabled={pending} onClick={() => (confirming ? setConfirming(false) : start(async () => { await act.dismiss(msgId, p.id); router.refresh(); }))}>{confirming ? 'Cancel' : 'Dismiss'}</button>
           </span>
         </>
@@ -67,7 +69,6 @@ export function AssistantPanel({ appRef, appName, messages, canManage, usage, of
   const router = useRouter();
   const [open, setOpen] = useState(true);
   const [drawer, setDrawer] = useState(false);
-  const [q, setQ] = useState('');
   const [optimistic, setOptimistic] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -77,17 +78,19 @@ export function AssistantPanel({ appRef, appName, messages, canManage, usage, of
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [messages.length, optimistic]);
   const toggle = (v: boolean) => { setOpen(v); try { localStorage.setItem('lp-assistant', v ? 'open' : 'closed'); } catch { /* ignore */ } };
 
-  const send = (text: string) => {
+  /** Resolves false when the question wasn't accepted (the composer then puts it back in the box). */
+  const send = (text: string, spoken = false) => new Promise<boolean>((done) => {
     const t = text.trim();
-    if (!t || pending) return;
-    setQ(''); setError(null); setOptimistic(t);
+    if (!t || pending) return done(false);
+    setError(null); setOptimistic(t);
     start(async () => {
-      const r = await askAI(appRef, t);
-      if (!r.ok) { setError(r.error); setQ(t); }
+      const r = await askAI(appRef, t, { spoken });
+      if (!r.ok) setError(r.error);
       setOptimistic(null);
       router.refresh();
+      done(r.ok);
     });
-  };
+  });
 
   const body = (
     <>
@@ -99,9 +102,9 @@ export function AssistantPanel({ appRef, appName, messages, canManage, usage, of
       <div ref={list} className={s.list} aria-live="polite">
         {messages.length === 0 && !optimistic && (
           <div className={s.intro}>
-            <p>I know {appName}’s settings, recent deploys and logs (but never your secret values). Ask me why something failed or what to change. I’ll propose fixes; nothing changes until you click Apply.</p>
+            <p>I know {appName}’s settings, recent deploys and logs (but never your secret values). Ask me why something failed or what to change. I’ll propose fixes; nothing changes until you click Apply. You can type or speak your question.</p>
             {offline && <p className={s.note}>Running the built-in troubleshooter. Full AI answers switch on when the AI service is connected.</p>}
-            {canManage && <div className={s.starters}>{STARTERS.map((st) => <button key={st} type="button" onClick={() => send(st)} disabled={pending}>{st}</button>)}</div>}
+            {canManage && <div className={s.starters}>{STARTERS.map((st) => <button key={st} type="button" onClick={() => void send(st)} disabled={pending}>{st}</button>)}</div>}
           </div>
         )}
         {messages.map((m) => (
@@ -114,11 +117,7 @@ export function AssistantPanel({ appRef, appName, messages, canManage, usage, of
       </div>
       {error && <div className={s.error} role="alert" style={{ margin: '0 14px 8px' }}>{error}</div>}
       {canManage ? (
-        <form className={s.form} onSubmit={(e) => { e.preventDefault(); send(q); }}>
-          <textarea className={s.input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Ask about ${appName}…`} rows={2} maxLength={2000} aria-label="Ask the assistant"
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(q); } }} />
-          <button type="submit" className={s.send} disabled={pending || !q.trim()} aria-label="Send"><Icon name="arrow" size={16} /></button>
-        </form>
+        <AssistantComposer onSend={send} pending={pending} placeholder={`Ask about ${appName}, or tap the microphone…`} />
       ) : <p className={s.note} style={{ padding: '0 14px 14px' }}>Owners and developers can ask the assistant to change this app.</p>}
     </>
   );
