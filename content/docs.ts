@@ -303,6 +303,37 @@ const pages: DocPage[] = [
     h('cancel', 'Cancelling'),
     p('Use **Request cancellation** on the Workspace page and our team completes it with you. Export anything you need first: Google removes the data after a Workspace account is cancelled.'),
   ]),
+
+  /* ---------------- Account ---------------- */
+  guide('two-step-sign-in', 'Account', 'Turn on two-step sign-in', 'Ask for a code as well as your password, so a stolen password isn’t enough to get into your account.', [
+    h('choose', 'Choose how to get codes'),
+    p('Open **Account Settings** in your dashboard and find **Two-step sign-in**. There are two ways to get your code:'),
+    steps(
+      '**Authenticator app** (recommended): a free app on your phone shows a new 6-digit code every 30 seconds. Google Authenticator, Microsoft Authenticator, 1Password and similar apps all work, even without signal.',
+      '**Email codes**: we email you a 6-digit code each time you sign in. Easier to set up, but only as safe as your email account.',
+    ),
+    h('app', 'Set up an authenticator app'),
+    steps(
+      'Click **Set up app**. A QR code appears.',
+      'In your authenticator app, add an account and scan the QR code. Can’t scan it? Type the key shown next to it instead.',
+      'Enter the 6-digit code the app shows and click **Turn on**.',
+    ),
+    h('email', 'Use email codes'),
+    steps(
+      'Click **Use email codes**. We send a code to your account’s email address.',
+      'Enter the code and click **Turn on**.',
+    ),
+    h('recovery', 'Save your recovery codes'),
+    p('When two-step sign-in turns on, you get 10 recovery codes. Each one lets you sign in once if you lose your phone or can’t get your code. Copy or download them and keep them somewhere safe, such as a password manager. You won’t see them again.'),
+    p('Ran out, or think someone saw them? Click **New recovery codes**. The old ones stop working.'),
+    tip('Turning two-step sign-in on signs you out on every other device. Sign in there again with your password and a code.'),
+    h('sign-in', 'Signing in'),
+    p('Sign in with your email and password as usual. Then enter the code from your app or from the email. Codes work once. After 5 wrong codes, wait 15 minutes before trying again.'),
+    p('Lost your phone? Choose **Use a recovery code** on the code screen.'),
+    h('turn-off', 'Turn it off'),
+    p('Click **Turn off** and enter a current code or a recovery code. We email you whenever two-step sign-in is turned on or off, or a recovery code is used.'),
+    tip('Lost your phone and your recovery codes? [Contact support](/contact). We check who you are before we turn two-step sign-in off for you.', 'Locked out?'),
+  ]),
 ];
 
 export const docs = {
@@ -346,6 +377,12 @@ export const docs = {
       items: [
         { label: 'Premium Email', page: 'premium-email' },
         { label: 'Google Workspace', page: 'google-workspace' },
+      ],
+    },
+    {
+      name: 'Account',
+      items: [
+        { label: 'Two-step sign-in', page: 'two-step-sign-in' },
       ],
     },
   ] satisfies DocNavGroup[],

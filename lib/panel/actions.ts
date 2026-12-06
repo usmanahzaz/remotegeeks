@@ -8,7 +8,9 @@ import { currentOrigin } from './url';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
 import { verifyEmailHtml } from '@/cms/emails';
-import { clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof } from './session';
+import { clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof, setTwoFactorPending } from './session';
+import { isTwoFactorRequired } from '@/lib/auth/two-factor-error';
+import { revokeTokenSession, sendEmailCode } from '@/lib/auth/two-factor-server';
 
 /**
  * Customer account actions, called from the panel's forms.
@@ -101,6 +103,7 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
 
   const payload = await getPayloadClient();
   const meta = await requestMeta();
+  let twoStep: { id: number; method: string } | undefined;
   try {
     const result = await payload.login({ collection: 'customers', data: { email, password } });
     if (!result.token || !result.user) throw new Error('no token');
@@ -108,16 +111,27 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
     await payload.update({ collection: 'customers', id: result.user.id, data: { lastLoginAt: new Date().toISOString() }, overrideAccess: true, context: { skipAudit: true } });
     await audit(payload, { action: 'auth.login', actorType: 'customer', actorId: String(result.user.id), actorEmail: email, entity: 'customers', entityId: String(result.user.id), ...meta });
   } catch (err) {
-    if (err instanceof UnverifiedEmail) {
-      return { code: 'unverified', message: 'Please confirm your email first. We can send the link again.', values: { email } };
+    if (isTwoFactorRequired(err)) {
+      // Right password, two-step sign-in on: no session yet, just a short-lived pass to the code screen
+      const { docs } = await payload.find({ collection: 'customers', where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true });
+      const c = docs[0] as ((typeof docs)[number] & { twoFactorMethod?: string | null }) | undefined;
+      if (c) twoStep = { id: c.id, method: c.twoFactorMethod ?? 'off' };
     }
-    if (err instanceof LockedAuth) {
+    if (twoStep) {
+      await setTwoFactorPending(twoStep.id);
+      if (twoStep.method === 'email') await sendEmailCode(payload, twoStep.id, 'signin').catch((e: unknown) => payload.logger.error({ err: e }, 'two-step email code failed'));
+      await audit(payload, { action: 'auth.password_ok_two_step', actorType: 'anonymous', actorEmail: email, entity: 'customers', entityId: String(twoStep.id), ...meta });
+    } else if (err instanceof UnverifiedEmail) {
+      return { code: 'unverified', message: 'Please confirm your email first. We can send the link again.', values: { email } };
+    } else if (err instanceof LockedAuth) {
       await audit(payload, { action: 'auth.locked', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
       return { code: 'locked', message: 'Too many attempts. Your account is locked for 15 minutes — or reset your password.', values: { email } };
+    } else {
+      await audit(payload, { action: 'auth.login_failed', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
+      return { message: 'That email and password don’t match.', values: { email } };
     }
-    await audit(payload, { action: 'auth.login_failed', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
-    return { message: 'That email and password don’t match.', values: { email } };
   }
+  if (twoStep) redirect(next !== '/panel' ? `/panel/two-step?next=${encodeURIComponent(next)}` : '/panel/two-step');
   await clearResume();
   redirect(next);
 }
@@ -179,13 +193,20 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   if (!(await allowed('reset'))) return { message: TOO_MANY };
 
   const payload = await getPayloadClient();
+  let twoStep = false;
   try {
-    const result = await payload.resetPassword({ collection: 'customers', data: { token, password }, overrideAccess: true });
-    if (result.token) await setSessionCookie(result.token);
+    // twoFactorDone lets Payload finish the reset; for a two-step account we then throw its token away
+    const result = await payload.resetPassword({ collection: 'customers', data: { token, password }, overrideAccess: true, context: { twoFactorDone: true } });
+    const user = result.user as { id?: number; twoFactorMethod?: string | null } | undefined;
+    twoStep = !!user?.twoFactorMethod && user.twoFactorMethod !== 'off';
+    if (twoStep && user?.id) await revokeTokenSession(payload, user.id, result.token);
+    else if (result.token) await setSessionCookie(result.token);
     await audit(payload, { action: 'auth.password_reset', actorType: 'customer', actorId: String(result.user?.id ?? ''), entity: 'customers', entityId: String(result.user?.id ?? ''), ...(await requestMeta()) });
   } catch {
     return { message: 'This reset link is invalid or has expired. Request a new one.' };
   }
+  // A reset link alone never gets past two-step sign-in: sign in with the new password and a code
+  if (twoStep) redirect('/panel/login?password-reset=1');
   redirect('/panel?welcome=password-reset');
 }
 
@@ -243,13 +264,13 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
 
   const payload = await getPayloadClient();
   try {
-    await payload.login({ collection: 'customers', data: { email: customer.email, password: current } });
+    await payload.login({ collection: 'customers', data: { email: customer.email, password: current }, context: { twoFactorDone: true } }); // already signed in (both steps)
   } catch {
     return { errors: { current: 'That isn’t your current password.' } };
   }
   await payload.update({ collection: 'customers', id: customer.id, data: { password }, user: customer, overrideAccess: false, context: { passwordChange: true } });
   // Fresh session after a password change
-  const result = await payload.login({ collection: 'customers', data: { email: customer.email, password } });
+  const result = await payload.login({ collection: 'customers', data: { email: customer.email, password }, context: { twoFactorDone: true } });
   if (result.token) await setSessionCookie(result.token);
   await audit(payload, { action: 'auth.password_changed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'customers', entityId: String(customer.id), ...(await requestMeta()) });
   return { ok: true, message: 'Password changed.' };

@@ -270,6 +270,19 @@ export interface Customer {
   name: string;
   lastLoginAt?: string | null;
   /**
+   * To help a customer who lost their phone and recovery codes: confirm who they are, then set this to Off.
+   */
+  twoFactorMethod?: ('off' | 'app' | 'email') | null;
+  twoFactor?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
    * Organisations this customer belongs to.
    */
   memberships?: {
@@ -2154,6 +2167,8 @@ export interface PayloadMigration {
 export interface CustomersSelect<T extends boolean = true> {
   name?: T;
   lastLoginAt?: T;
+  twoFactorMethod?: T;
+  twoFactor?: T;
   memberships?: T;
   updatedAt?: T;
   createdAt?: T;

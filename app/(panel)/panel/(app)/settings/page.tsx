@@ -1,23 +1,30 @@
 import { OrganisationForm, PasswordForm, ProfileForm } from '@/components/panel/forms';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { CloudflareConnections, CloudflareTokenForm } from '@/components/domains/cloudflare';
+import { SecuritySettings } from '@/components/panel/TwoFactor';
+import { loadTwoFactor } from '@/lib/auth/two-factor-server';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Account Settings' };
 
-export default async function SettingsPage() {
+type Props = { searchParams: Promise<Record<string, string | undefined>> };
+
+export default async function SettingsPage({ searchParams }: Props) {
+  const sp = await searchParams;
   const { customer, organisation, role } = await requirePanel();
   const a = organisation.billingAddress ?? {};
   const payload = await getPayloadClient();
   const { docs: cf } = await payload.find({ collection: 'cloudflare-connections', where: { organisation: { equals: organisation.id } }, limit: 20, depth: 0, overrideAccess: true });
   const cfUsage = await Promise.all(cf.map((c) => payload.count({ collection: 'domains', where: { 'cloudflare.connection': { equals: c.id }, dnsMode: { equals: 'cloudflare' } }, overrideAccess: true }).then((r) => r.totalDocs)));
   const canConnect = role === 'owner' || role === 'developer';
+  const twoStep = await loadTwoFactor(payload, customer.id);
+  const recoveryLeft = twoStep?.state.recovery?.length ?? 0;
   return (
     <>
       <div className={`enter ${s.pageHead}`}>
         <div>
           <h1 className={s.pageTitle}>Account Settings</h1>
-          <p className={s.pageLead}>Your profile, password, organisation and connected accounts.</p>
+          <p className={s.pageLead}>Your profile, password, two-step sign-in, organisation and connected accounts.</p>
         </div>
       </div>
 
@@ -29,6 +36,17 @@ export default async function SettingsPage() {
         <section className={`enter ${s.settingsGrid}`} style={{ ['--delay' as string]: '120ms' }}>
           <div className={s.settingsIntro}><h2>Password</h2><p>Use at least 10 characters. Changing it keeps you signed in here.</p></div>
           <div className={`card ${s.settingsCard}`}><PasswordForm /></div>
+        </section>
+        <section id="security" className={`enter ${s.settingsGrid}`} style={{ ['--delay' as string]: '150ms' }}>
+          <div className={s.settingsIntro}><h2>Two-step sign-in</h2><p>Ask for a code as well as your password when you sign in. Recommended for every account.</p></div>
+          <div className={`card ${s.settingsCard}`}>
+            <SecuritySettings
+              method={twoStep?.method ?? 'off'}
+              recoveryLeft={recoveryLeft}
+              enabledOn={twoStep?.state.enabledAt ? new Date(twoStep.state.enabledAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : undefined}
+              notice={sp['recovery-used'] && twoStep?.method !== 'off' ? `You signed in with a recovery code. ${recoveryLeft} left${recoveryLeft <= 3 ? ', so create new codes soon' : ''}.` : undefined}
+            />
+          </div>
         </section>
         <section id="organisation" className={`enter ${s.settingsGrid}`} style={{ ['--delay' as string]: '180ms' }}>
           <div className={s.settingsIntro}><h2>Organisation</h2><p>Billing name and address shown on invoices.</p></div>

@@ -33,6 +33,7 @@ import * as migration_20261203_205324_launchpad_backups from './20261203_205324_
 import * as migration_20261203_231503_resources_hub from './20261203_231503_resources_hub';
 import * as migration_20261204_112347_account_assistant from './20261204_112347_account_assistant';
 import * as migration_20261204_180307_seo_settings from './20261204_180307_seo_settings';
+import * as migration_20261206_060848_two_factor from './20261206_060848_two_factor';
 
 export const migrations = [
   {
@@ -208,6 +209,11 @@ export const migrations = [
   {
     up: migration_20261204_180307_seo_settings.up,
     down: migration_20261204_180307_seo_settings.down,
-    name: '20261204_180307_seo_settings'
+    name: '20261204_180307_seo_settings',
+  },
+  {
+    up: migration_20261206_060848_two_factor.up,
+    down: migration_20261206_060848_two_factor.down,
+    name: '20261206_060848_two_factor'
   },
 ];

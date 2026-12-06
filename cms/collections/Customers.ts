@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, ownerOrAdmin, staff } from '../access';
+import { anyStaff, isCustomerUser, nobody, ownerOrAdmin, staff, staffField } from '../access';
+import { TwoFactorRequired } from '../../lib/auth/two-factor-error';
 import { auditHooks } from '../audit';
 import { resetPasswordHtml, verifyEmailHtml } from '../emails';
 
@@ -39,6 +40,14 @@ export const Customers: CollectionConfig = {
   },
   hooks: {
     ...auditHooks('customers'), // logins are audited (with IP) in lib/panel/actions.ts
+    // Two-step sign-in: the password alone gets no token (see lib/auth/two-factor-error.ts)
+    beforeLogin: [
+      ({ user, context }) => {
+        const method = (user as { twoFactorMethod?: string | null }).twoFactorMethod;
+        if (method && method !== 'off' && !context?.twoFactorDone) throw new TwoFactorRequired();
+        return user;
+      },
+    ],
     // Runs before Payload processes the password (beforeChange is too late for that)
     beforeOperation: [
       ({ args, operation, req, context }) => {
@@ -55,10 +64,37 @@ export const Customers: CollectionConfig = {
         return data;
       },
     ],
+    // Staff turning two-step sign-in off (a customer who lost their phone and codes) also clears the stored secrets
+    beforeChange: [
+      ({ data, originalDoc, operation }) => {
+        if (operation === 'update' && data?.twoFactorMethod === 'off' && originalDoc?.twoFactorMethod && originalDoc.twoFactorMethod !== 'off') data.twoFactor = null;
+        return data;
+      },
+    ],
   },
   fields: [
     { name: 'name', type: 'text', required: true },
     { name: 'lastLoginAt', type: 'date', admin: { readOnly: true, position: 'sidebar' } },
+    {
+      // Customers change this only through the portal's Security settings (which ask for a code); staff can only turn it off
+      name: 'twoFactorMethod',
+      label: 'Two-step sign-in',
+      type: 'select',
+      defaultValue: 'off',
+      options: [{ label: 'Off', value: 'off' }, { label: 'Authenticator app', value: 'app' }, { label: 'Email codes', value: 'email' }],
+      access: { create: () => false, update: staffField('support', 'admin') },
+      // The portal writes it directly (payload.db) after checking a code; through the API it can only be turned off
+      validate: (value: unknown, { previousValue }: { previousValue?: unknown }) =>
+        value === previousValue || value === 'off' || 'Staff can only turn two-step sign-in off. Customers turn it on in Security settings.',
+      admin: { position: 'sidebar', description: 'To help a customer who lost their phone and recovery codes: confirm who they are, then set this to Off.' },
+    },
+    {
+      // Encrypted app secret, hashed email/recovery codes, wrong-code counter (lib/auth/two-factor.ts). Never sent out.
+      name: 'twoFactor',
+      type: 'json',
+      hidden: true,
+      access: { read: () => false, create: () => false, update: () => false },
+    },
     {
       name: 'memberships',
       type: 'join',

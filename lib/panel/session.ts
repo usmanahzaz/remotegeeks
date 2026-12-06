@@ -8,6 +8,7 @@ import config from '@payload-config';
 import type { Customer, Organisation, Membership } from '@/cms/payload-types';
 import { ipFrom } from '@/lib/rate-limit';
 import { SIGNUP_PROOF_COOKIE, SIGNUP_PROOF_TTL_MS, makeSignupProof, readSignupProof } from './signup-proof';
+import { PENDING_COOKIE, PENDING_TTL_MS, makePending, readPending } from '@/lib/auth/two-factor';
 
 export const getPayloadClient = () => getPayload({ config });
 
@@ -40,15 +41,28 @@ export async function clearSignupProof() {
   (await cookies()).delete(SIGNUP_PROOF_COOKIE);
 }
 
+/** Two-step sign-in: the password was right, the code is still to come (see lib/auth/two-factor.ts). */
+export async function setTwoFactorPending(customerId: number) {
+  (await cookies()).set(PENDING_COOKIE, makePending(process.env.PAYLOAD_SECRET ?? '', customerId), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: PENDING_TTL_MS / 1000 });
+}
+export async function twoFactorPendingCustomer() {
+  return readPending(process.env.PAYLOAD_SECRET ?? '', (await cookies()).get(PENDING_COOKIE)?.value);
+}
+export async function clearTwoFactorPending() {
+  (await cookies()).delete(PENDING_COOKIE);
+}
+
 /**
  * Signs a customer in without their password: only for the email-confirmation link opened in the browser that created
- * the account. Does what Payload's own login does after checking the password: a session on the customer, a signed token.
+ * the account, and after the second step of two-step sign-in. Does what Payload's own login does after checking the password: a session on the customer, a signed token.
  */
-export async function startCustomerSession(payload: Payload, customerId: number) {
+export async function startCustomerSession(payload: Payload, customerId: number, opts: { twoFactorPassed?: boolean } = {}) {
   const collectionConfig = payload.collections.customers.config;
-  type Raw = { id: number; email: string; _verified?: boolean; lockUntil?: string | null; sessions?: { id: string; createdAt?: string | Date; expiresAt: string | Date }[] };
+  type Raw = { id: number; email: string; _verified?: boolean; lockUntil?: string | null; twoFactorMethod?: string | null; sessions?: { id: string; createdAt?: string | Date; expiresAt: string | Date }[] };
   const user = (await payload.db.findOne({ collection: 'customers', where: { id: { equals: customerId } } })) as Raw | null;
   if (!user || !user._verified || (user.lockUntil && new Date(user.lockUntil) > new Date())) return false;
+  // Accounts with two-step sign-in only get a session here once the code has been checked (lib/panel/two-factor-actions.ts)
+  if (user.twoFactorMethod && user.twoFactorMethod !== 'off' && !opts.twoFactorPassed) return false;
   let sid: string | undefined;
   if (collectionConfig.auth.useSessions) {
     sid = crypto.randomUUID();

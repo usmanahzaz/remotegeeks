@@ -18,6 +18,8 @@ export default async function LoginPage({ searchParams }: Props) {
     sp['signed-out'] ? { tone: 'info' as const, text: 'You’ve been signed out.' }
     : sp.verified ? { tone: 'ok' as const, text: next ? 'Email confirmed. Sign in and we’ll take you back to your order.' : 'Email confirmed. Sign in to continue.' }
     : sp.error === 'no-organisation' ? { tone: 'error' as const, text: 'Your account isn’t linked to an organisation. Please contact support.' }
+    : sp['password-reset'] ? { tone: 'ok' as const, text: 'Password saved. Sign in with your new password and your two-step code.' }
+    : sp['two-step-expired'] ? { tone: 'info' as const, text: 'Your sign-in timed out. Please sign in again.' }
     : undefined;
   return (
     <>
