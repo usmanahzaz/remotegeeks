@@ -5,6 +5,7 @@ import config from '@payload-config';
 import { audit } from '@/cms/audit';
 import { fulfilCheckoutSession, syncSubscription, upsertInvoice } from '@/lib/billing/fulfil';
 import { getStripe, isStripeConfigured } from '@/lib/billing/stripe';
+import { claimStripeEvent } from '@/lib/billing/webhook-claim';
 
 /**
  * Stripe webhooks. Verifies the signature, handles each event exactly once
@@ -26,13 +27,16 @@ export async function POST(req: Request) {
 
   const payload = await getPayload({ config });
 
-  // Claim the event; a duplicate delivery hits the unique index and is acknowledged without reprocessing
+  // Claim the event; a duplicate delivery finds the existing claim and is acknowledged without reprocessing.
+  // Any other failure (database unavailable) answers 500 so Stripe retries instead of the event being lost.
   let claimId: number | string;
   try {
-    const claim = await payload.create({ collection: 'stripe-events', overrideAccess: true, data: { eventId: event.id, type: event.type } });
+    const claim = await claimStripeEvent(payload as never, event);
+    if (claim.status === 'duplicate') return NextResponse.json({ received: true, duplicate: true });
     claimId = claim.id;
-  } catch {
-    return NextResponse.json({ received: true, duplicate: true });
+  } catch (err) {
+    payload.logger.error({ err, type: event.type, id: event.id }, 'stripe webhook: could not record the event');
+    return NextResponse.json({ error: 'could not record event' }, { status: 500 });
   }
 
   try {

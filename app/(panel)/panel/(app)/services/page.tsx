@@ -34,7 +34,7 @@ export default async function ServicesPage() {
       <PageHead title="My services" lead="Everything you have with RemoteGeeks, in one list." />
       <Section title="Active" delay={60}>
         {live.length ? list(live) : (
-          <EmptyState icon="layers" title="Nothing here yet" text="Your domains, email plans and, later, hosting will all be listed here with their status and renewal date.">
+          <EmptyState icon="layers" title="Nothing here yet" text="Your domains, email plans and Launchpad hosting will all be listed here with their status and renewal date.">
             <Link href="/panel/domains" className="btn btn--light btn--sm">Find a domain</Link>
             <Link href="/panel/email" className="btn btn--light btn--sm">Premium Email</Link>
           </EmptyState>

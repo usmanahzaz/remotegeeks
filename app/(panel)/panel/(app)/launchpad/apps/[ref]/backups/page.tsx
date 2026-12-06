@@ -7,7 +7,7 @@ import { backupsFor } from '@/lib/launchpad/backups';
 import { ago } from '@/components/launchpad/bits';
 import s from '@/components/launchpad/portal.module.css';
 
-export const metadata = { title: 'Backups' };
+export const metadata = { title: 'Backups · Launchpad' };
 
 export default async function AppBackups({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
