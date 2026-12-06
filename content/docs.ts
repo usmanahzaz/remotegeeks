@@ -329,10 +329,29 @@ const pages: DocPage[] = [
     tip('Turning two-step sign-in on signs you out on every other device. Sign in there again with your password and a code.'),
     h('sign-in', 'Signing in'),
     p('Sign in with your email and password as usual. Then enter the code from your app or from the email. Codes work once. After 5 wrong codes, wait 15 minutes before trying again.'),
+    p('Even quicker: [add a passkey](/docs/sign-in-with-a-passkey) and sign in with your fingerprint or face, with no password or code.'),
     p('Lost your phone? Choose **Use a recovery code** on the code screen.'),
     h('turn-off', 'Turn it off'),
     p('Click **Turn off** and enter a current code or a recovery code. We email you whenever two-step sign-in is turned on or off, or a recovery code is used.'),
     tip('Lost your phone and your recovery codes? [Contact support](/contact). We check who you are before we turn two-step sign-in off for you.', 'Locked out?'),
+  ]),
+  guide('sign-in-with-a-passkey', 'Account', 'Sign in with a passkey', 'Use your fingerprint, face or phone screen lock instead of a password and a code.', [
+    h('what', 'What a passkey is'),
+    p('A passkey is a sign-in key that lives on your phone, computer or password manager. You unlock it the way you unlock your device. There is nothing to type, nothing to remember, and a fake website can’t steal it.'),
+    p('Passkeys work on iPhone, iPad and Mac (saved in iCloud Keychain), Android and Chrome (saved in Google Password Manager), Windows Hello, and password managers such as 1Password.'),
+    h('add', 'Add a passkey'),
+    steps(
+      'Open **Account Settings** in your dashboard and find **Passkeys**.',
+      'Click **Add a passkey** and enter your password to confirm it’s you.',
+      'Your browser asks you to use your fingerprint, face or screen lock. Follow its steps.',
+    ),
+    p('The passkey appears in the list with the device it was made on. We email you whenever a passkey is added.'),
+    tip('Add a passkey on each device you use, or keep it in a password manager that syncs, so you’re never left without one.'),
+    h('sign-in', 'Sign in with it'),
+    p('On the sign-in page, choose **Sign in with a passkey** and unlock it when your device asks. You don’t need your password or a two-step code: the passkey already proves both.'),
+    p('If two-step sign-in is on and you signed in with your password, you can also choose **Use a passkey** on the code screen instead of entering a code.'),
+    h('remove', 'Remove a passkey'),
+    p('Lost a device or don’t use one any more? Click **Remove** next to its passkey in **Account Settings**. It stops working straight away. If you can’t sign in at all, [contact support](/contact).'),
   ]),
 ];
 
@@ -383,6 +402,7 @@ export const docs = {
       name: 'Account',
       items: [
         { label: 'Two-step sign-in', page: 'two-step-sign-in' },
+        { label: 'Sign in with a passkey', page: 'sign-in-with-a-passkey' },
       ],
     },
   ] satisfies DocNavGroup[],

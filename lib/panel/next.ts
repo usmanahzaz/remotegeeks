@@ -15,7 +15,8 @@ export function isSafeNext(v: unknown): v is string {
 export function isOwnOrigin(origin: string, siteUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000') {
   let o: URL; let site: URL;
   try { o = new URL(origin); site = new URL(siteUrl); } catch { return false; }
-  if (o.origin !== origin || (o.protocol !== 'https:' && o.hostname !== 'localhost')) return false;
+  const local = (h: string) => h === 'localhost' || h.endsWith('.localhost'); // loopback only (portal.localhost in development)
+  if (o.origin !== origin || (o.protocol !== 'https:' && !local(o.hostname))) return false;
   const base = site.hostname.replace(/^www\./, '');
-  return o.hostname === base || o.hostname.endsWith(`.${base}`) || (o.hostname === 'localhost' && site.hostname === 'localhost');
+  return o.hostname === base || o.hostname.endsWith(`.${base}`) || (local(o.hostname) && site.hostname === 'localhost');
 }

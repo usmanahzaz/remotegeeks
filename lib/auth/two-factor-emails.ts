@@ -31,3 +31,8 @@ export const recoveryUsedEmail = (left: number) => ({
   subject: 'A recovery code was used',
   html: layout('A recovery code was used', `<p>Someone signed in to your RemoteGeeks account with one of your recovery codes. You have ${left} left.</p><p>${left <= 3 ? 'You’re running low. Create new codes in Account Settings. ' : ''}If this wasn’t you, change your password and contact support straight away.</p>`, { label: 'View security settings', href: security() }),
 });
+
+export const passkeyAddedEmail = (name: string) => ({
+  subject: 'A passkey was added to your account',
+  html: layout('New passkey added', `<p>A passkey (“${name.replace(/[&<>"']/g, '')}”) was added to your RemoteGeeks account. It can be used to sign in without your password.</p><p>If this wasn’t you, remove it in Account Settings, change your password and contact support straight away.</p>`, { label: 'View security settings', href: `${base()}/panel/settings#passkeys` }),
+});

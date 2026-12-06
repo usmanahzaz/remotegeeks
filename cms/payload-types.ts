@@ -69,6 +69,7 @@ export interface Config {
   blocks: {};
   collections: {
     customers: Customer;
+    passkeys: Passkey;
     organisations: Organisation;
     memberships: Membership;
     services: Service;
@@ -134,6 +135,7 @@ export interface Config {
   };
   collectionsSelect: {
     customers: CustomersSelect<false> | CustomersSelect<true>;
+    passkeys: PasskeysSelect<false> | PasskeysSelect<true>;
     organisations: OrganisationsSelect<false> | OrganisationsSelect<true>;
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
     services: ServicesSelect<false> | ServicesSelect<true>;
@@ -1024,6 +1026,31 @@ export interface TicketFile {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "passkeys".
+ */
+export interface Passkey {
+  id: number;
+  customer: number | Customer;
+  name: string;
+  credentialId: string;
+  publicKey: string;
+  counter?: number | null;
+  transports?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  synced?: boolean | null;
+  lastUsedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Discount codes. Customers enter them on the payment page under “Add promotion code”.
@@ -1949,6 +1976,10 @@ export interface PayloadLockedDocument {
         value: number | Customer;
       } | null)
     | ({
+        relationTo: 'passkeys';
+        value: number | Passkey;
+      } | null)
+    | ({
         relationTo: 'organisations';
         value: number | Organisation;
       } | null)
@@ -2189,6 +2220,22 @@ export interface CustomersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "passkeys_select".
+ */
+export interface PasskeysSelect<T extends boolean = true> {
+  customer?: T;
+  name?: T;
+  credentialId?: T;
+  publicKey?: T;
+  counter?: T;
+  transports?: T;
+  synced?: T;
+  lastUsedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

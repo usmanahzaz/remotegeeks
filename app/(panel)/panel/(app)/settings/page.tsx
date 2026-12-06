@@ -3,6 +3,8 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { CloudflareConnections, CloudflareTokenForm } from '@/components/domains/cloudflare';
 import { SecuritySettings } from '@/components/panel/TwoFactor';
 import { loadTwoFactor } from '@/lib/auth/two-factor-server';
+import { listPasskeys } from '@/lib/auth/passkeys';
+import { PasskeySettings } from '@/components/panel/Passkeys';
 import s from '@/components/panel/panel.module.css';
 
 export const metadata = { title: 'Account Settings' };
@@ -19,12 +21,14 @@ export default async function SettingsPage({ searchParams }: Props) {
   const canConnect = role === 'owner' || role === 'developer';
   const twoStep = await loadTwoFactor(payload, customer.id);
   const recoveryLeft = twoStep?.state.recovery?.length ?? 0;
+  const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : undefined);
+  const passkeys = (await listPasskeys(payload, customer.id)).map((p) => ({ id: p.id, name: p.name, added: day(p.createdAt) ?? '', lastUsed: day(p.lastUsedAt), synced: !!p.synced }));
   return (
     <>
       <div className={`enter ${s.pageHead}`}>
         <div>
           <h1 className={s.pageTitle}>Account Settings</h1>
-          <p className={s.pageLead}>Your profile, password, two-step sign-in, organisation and connected accounts.</p>
+          <p className={s.pageLead}>Your profile, password, two-step sign-in, passkeys, organisation and connected accounts.</p>
         </div>
       </div>
 
@@ -47,6 +51,10 @@ export default async function SettingsPage({ searchParams }: Props) {
               notice={sp['recovery-used'] && twoStep?.method !== 'off' ? `You signed in with a recovery code. ${recoveryLeft} left${recoveryLeft <= 3 ? ', so create new codes soon' : ''}.` : undefined}
             />
           </div>
+        </section>
+        <section id="passkeys" className={`enter ${s.settingsGrid}`} style={{ ['--delay' as string]: '165ms' }}>
+          <div className={s.settingsIntro}><h2>Passkeys</h2><p>The quickest and safest way to sign in: no password or code to type, and nothing a fake site can steal.</p></div>
+          <div className={`card ${s.settingsCard}`}><PasskeySettings passkeys={passkeys} /></div>
         </section>
         <section id="organisation" className={`enter ${s.settingsGrid}`} style={{ ['--delay' as string]: '180ms' }}>
           <div className={s.settingsIntro}><h2>Organisation</h2><p>Billing name and address shown on invoices.</p></div>

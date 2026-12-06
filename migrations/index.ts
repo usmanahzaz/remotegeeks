@@ -34,6 +34,7 @@ import * as migration_20261203_231503_resources_hub from './20261203_231503_reso
 import * as migration_20261204_112347_account_assistant from './20261204_112347_account_assistant';
 import * as migration_20261204_180307_seo_settings from './20261204_180307_seo_settings';
 import * as migration_20261206_060848_two_factor from './20261206_060848_two_factor';
+import * as migration_20261206_064225_passkeys from './20261206_064225_passkeys';
 
 export const migrations = [
   {
@@ -214,6 +215,11 @@ export const migrations = [
   {
     up: migration_20261206_060848_two_factor.up,
     down: migration_20261206_060848_two_factor.down,
-    name: '20261206_060848_two_factor'
+    name: '20261206_060848_two_factor',
+  },
+  {
+    up: migration_20261206_064225_passkeys.up,
+    down: migration_20261206_064225_passkeys.down,
+    name: '20261206_064225_passkeys'
   },
 ];

@@ -3,7 +3,9 @@ import { redirect } from 'next/navigation';
 import { isSafeNext } from '@/lib/panel/next';
 import { LoginForm } from '@/components/panel/forms';
 import { getCustomer, getResume } from '@/lib/panel/session';
+import { PasskeySignIn } from '@/components/panel/Passkeys';
 import s from '@/components/panel/panel.module.css';
+import t from '@/components/panel/two-factor.module.css';
 
 export const metadata = { title: 'Sign in' };
 
@@ -26,6 +28,8 @@ export default async function LoginPage({ searchParams }: Props) {
       <h1 className={s.authTitle}>Welcome back.</h1>
       <p className={s.authLead}>Sign in to manage your hosting, apps and billing.</p>
       <LoginForm next={next} notice={notice} email={sp.email?.slice(0, 200) ?? resume.email} />
+      <div className={t.or}>or</div>
+      <PasskeySignIn next={next} />
       <p className={s.authFoot}>New to RemoteGeeks? <Link href={next ? `/panel/signup?next=${encodeURIComponent(next)}` : '/panel/signup'} className="link-inline">Create an account</Link></p>
     </>
   );

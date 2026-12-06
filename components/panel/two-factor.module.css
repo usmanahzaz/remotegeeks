@@ -30,3 +30,11 @@
 .inline { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .inline > label { flex: 1; min-width: 180px; }
 .small { font-size: 13px; color: var(--muted); }
+
+/* Passkeys */
+.keyList { list-style: none; margin: 18px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.keyList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
+.keyList li + li { border-top: 1px solid var(--line); }
+.keyList li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.or { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }

@@ -296,21 +296,26 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
-// 2k. Two-step sign-in (December 2026): the docs get the "Two-step sign-in" guide in an "Account" group, appended to what
-// is saved (edits made in the admin stay).
+// 2k. Two-step sign-in and passkeys (December 2026): the docs get the "Two-step sign-in" and "Sign in with a passkey"
+// guides in an "Account" group, appended to what is saved (edits made in the admin stay).
 {
   const docsDefaults = PAGES.docs.defaults as unknown as Record<string, unknown>;
   const doc = (await payload.findGlobal({ slug: 'docs', depth: 0 })) as unknown as Record<string, unknown>;
   if (doc?.updatedAt) {
     const saved = fromCms(docsDefaults, doc) as unknown as { pages: { slug: string }[]; nav: { name: string; items: { label: string; page: string }[] }[] };
-    const want = (PAGES.docs.defaults as unknown as { pages: { slug: string }[] }).pages.find((p) => p.slug === 'two-step-sign-in');
-    if (want && !saved.pages.some((p) => p.slug === want.slug)) {
+    const added: string[] = [];
+    for (const [slug, label] of [['two-step-sign-in', 'Two-step sign-in'], ['sign-in-with-a-passkey', 'Sign in with a passkey']] as const) {
+      const want = (PAGES.docs.defaults as unknown as { pages: { slug: string }[] }).pages.find((p) => p.slug === slug);
+      if (!want || saved.pages.some((p) => p.slug === slug)) continue;
       saved.pages.push(want);
       let group = saved.nav.find((g) => g.name === 'Account');
       if (!group) { group = { name: 'Account', items: [] }; saved.nav.push(group); }
-      group.items.push({ label: 'Two-step sign-in', page: want.slug });
+      group.items.push({ label, page: slug });
+      added.push(label);
+    }
+    if (added.length) {
       await payload.updateGlobal({ slug: 'docs', data: toCms(docsDefaults, saved as unknown as Record<string, unknown>, (p) => mediaIds.get(p)) as never });
-      payload.logger.info('Added the "Two-step sign-in" guide to the docs');
+      payload.logger.info(`Added docs guide(s): ${added.join(', ')}`);
     }
   }
 }

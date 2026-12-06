@@ -19,6 +19,8 @@ export const LIMITS = {
   twofactor: { max: 20, windowMs: 10 * 60_000 },
   twofactormail: { max: 6, windowMs: 15 * 60_000 },
   twofactorsetup: { max: 10, windowMs: 60 * 60_000 },
+  // Passkey prompts and checks (each sign-in or setup takes two)
+  passkey: { max: 40, windowMs: 10 * 60_000 },
   search: { max: 60, windowMs: 60_000 },
   // The public Domains page: per visitor, and for everyone together (each search asks the registrar)
   publicsearch: { max: 20, windowMs: 60_000 },
