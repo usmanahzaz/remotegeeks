@@ -28,6 +28,12 @@ export const TicketFiles: CollectionConfig = {
     staticDir: path.resolve(dirname, '../../media/ticket-files'),
     mimeTypes: TICKET_FILE_TYPES,
     filesRequiredOnCreate: true,
+    // Private: never kept by the CDN or a shared cache, and downloaded rather than opened in the page
+    modifyResponseHeaders: ({ headers }) => {
+      headers.set('Cache-Control', 'private, no-store, max-age=0');
+      headers.set('X-Content-Type-Options', 'nosniff');
+      return headers;
+    },
   },
   fields: [
     { name: 'organisation', type: 'relationship', relationTo: 'organisations', required: true, index: true },
