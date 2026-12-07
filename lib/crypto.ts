@@ -26,8 +26,10 @@ export function encrypt(plain: string): string {
 export function decrypt(payload: string): string {
   const [version, iv, tag, data] = payload.split(':');
   if (version !== PREFIX || !iv || !tag || data === undefined) throw new Error('Unrecognised encrypted value');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64url'));
-  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+  const tagBytes = Buffer.from(tag, 'base64url');
+  if (tagBytes.length !== 16) throw new Error('Unrecognised encrypted value'); // full-length tags only (no shortened forgeries)
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64url'), { authTagLength: 16 });
+  decipher.setAuthTag(tagBytes);
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8');
 }
 

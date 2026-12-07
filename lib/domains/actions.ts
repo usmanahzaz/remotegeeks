@@ -170,7 +170,10 @@ export async function updateNameservers(_: ManageState, fd: FormData): Promise<M
 
 export async function toggleDomainSetting(_: ManageState, fd: FormData): Promise<ManageState> {
   const name = String(fd.get('domain'));
-  const setting = String(fd.get('setting')) as 'locked' | 'privacy' | 'autoRenew';
+  const raw = String(fd.get('setting'));
+  // Only these three switches exist; anything else (another field name) is refused before anything is written
+  if (raw !== 'locked' && raw !== 'privacy' && raw !== 'autoRenew') return { error: 'That setting can’t be changed here.' };
+  const setting = raw;
   const value = fd.get('value') === 'on';
   const r = await ownedDomain(name);
   if (setting === 'autoRenew') {

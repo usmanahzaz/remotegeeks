@@ -61,6 +61,8 @@ export const Organisations: CollectionConfig = {
       fields: [
         { name: 'customerId', type: 'text', admin: { readOnly: true } },
         { name: 'contactId', type: 'text', label: 'Default contact ID', admin: { readOnly: true } },
+        // Which owner details that contact holds: a different set at checkout gets its own contact
+        { name: 'contactKey', type: 'text', admin: { hidden: true } },
       ],
     },
     { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user), create: ({ req }) => !isCustomerUser(req.user), update: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },

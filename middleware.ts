@@ -94,6 +94,10 @@ function handlePanel(req: NextRequest, rewriteTo: URL | null, portal: boolean) {
   const internalPath = rewriteTo?.pathname ?? req.nextUrl.pathname;
   const headers = new Headers(req.headers);
   headers.set('x-url', internalPath + req.nextUrl.search);
+  // Browsers without Fetch Metadata (Safari before 16.4) send neither Origin nor Sec-Fetch-Site on a normal page
+  // load, and the CMS then ignores the sign-in cookie. A GET page load changes nothing, so it is marked same-site here;
+  // anything that changes data is a POST, which always carries Origin and is checked as before.
+  if ((req.method === 'GET' || req.method === 'HEAD') && !req.headers.get('sec-fetch-site') && !req.headers.get('origin')) headers.set('sec-fetch-site', 'same-origin');
   if (portal) headers.set('x-portal', '1');
 
   if (internalPath === '/panel/checkout' && !req.cookies.get('rg-token')) {

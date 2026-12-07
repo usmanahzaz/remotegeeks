@@ -48,7 +48,9 @@ export class ResellerClubRegistrar implements Registrar {
         const domain = `${name}.${tld}`;
         const hit = r?.[domain];
         const s = String(hit?.status ?? '').toLowerCase();
-        out.push({ domain, status: s === 'available' ? 'available' : s.startsWith('regthrough') ? 'taken' : 'unknown', productKey: hit?.classkey });
+        // Premium names cost far more than the extension's price we show: never offered at the standard price
+        const premium = !!hit && ((hit as { premium?: unknown }).premium === true || String((hit as { premium?: unknown }).premium ?? '').toLowerCase() === 'true' || /premium/i.test(String(hit.classkey ?? '')));
+        out.push({ domain, status: premium ? 'unknown' : s === 'available' ? 'available' : s.startsWith('regthrough') ? 'taken' : 'unknown', productKey: hit?.classkey });
       }
     }
     return out;
@@ -114,7 +116,9 @@ export class ResellerClubRegistrar implements Registrar {
     try {
       d = await this.rc.call<Record<string, unknown>>('GET', 'domains/details-by-name.json', { 'domain-name': domain, options: 'All' }, 'domains.details');
     } catch (err) {
-      if (err instanceof SupplierError && err.kind === 'fatal') return null; // not in our account
+      // Only ResellerClub's own "no such domain in your account" answer means it isn't ours; any other error is thrown,
+      // so a supplier hiccup never makes a live domain look gone
+      if (err instanceof SupplierError && err.kind === 'fatal' && /not\s*found|does\s*n[o']?t\s*exist|no\s+(such|entity|order)|invalid\s+(domain|order)|not\s+(registered|in\s+your)/i.test(err.message)) return null;
       throw err;
     }
     if (!d?.orderid) return null;

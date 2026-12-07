@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { sameSecret } from '@/lib/launchpad/storage';
 import { NextResponse } from 'next/server';
 import { PREVIEW_COOKIE, previewToken } from '@/lib/coming-soon';
 
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
   const key = process.env.PREVIEW_KEY;
   const given = url.searchParams.get('key') ?? '';
   const token = previewToken();
-  const ok = !!key && !!token && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+  const ok = !!key && !!token && sameSecret(given, key);
   if (!ok) return NextResponse.redirect(new URL('/coming-soon', origin));
   const res = NextResponse.redirect(home);
   res.cookies.set(PREVIEW_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: proto === 'https', path: '/', maxAge: 7 * 24 * 3600 });

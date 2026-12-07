@@ -1,19 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@payload-config';
-import { headers } from 'next/headers';
+import { allowed, clientIp, hit } from '@/lib/rate-limit';
 
-// A few answers per visitor per article is all that's useful (kept in this server's memory)
-const seen = new Map<string, number>();
+// One answer per visitor per article per hour, and a cap per visitor overall (shared, bounded limiter)
 async function firstAnswer(slug: string) {
-  const h = await headers();
-  const ip = h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-  const key = `${ip}:${slug}`;
-  const now = Date.now();
-  if (seen.size > 5000) for (const [k, t] of seen) if (now - t > 3_600_000) seen.delete(k);
-  if (now - (seen.get(key) ?? 0) < 3_600_000) return false;
-  seen.set(key, now);
-  return true;
+  if (!(await allowed('form'))) return false;
+  return hit('feedback', `${await clientIp()}:${slug}`);
 }
 
 /** “Was this article helpful?” Adds one to the article's Found it helpful / Not helpful count. */

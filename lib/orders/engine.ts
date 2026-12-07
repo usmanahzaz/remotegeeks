@@ -109,9 +109,12 @@ async function supplierAccount(payload: Payload, org: Organisation, details: Det
   if (!customerId && contact) {
     customerId = await r.ensureCustomer({ reference: String(org.id), email: org.billingEmail || contact.email, name: contact.name, company: org.name, contact });
   }
+  // The owner details entered at checkout are the registrant: a new contact when they differ from the last one used
+  const key = contact ? JSON.stringify([contact.name, contact.email, contact.company ?? '', contact.address1, contact.city, contact.zipcode, contact.country, contact.phoneCc, contact.phone]).toLowerCase() : null;
+  if (contact && contactId && key && (org.supplier as { contactKey?: string } | null)?.contactKey !== key) contactId = null;
   if (!contactId && contact) contactId = await r.createContact(customerId!, contact);
-  if (customerId !== org.supplier?.customerId || contactId !== org.supplier?.contactId) {
-    await payload.update({ collection: 'organisations', id: org.id, data: { supplier: { customerId, contactId } }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  if (customerId !== org.supplier?.customerId || contactId !== org.supplier?.contactId || (key && key !== (org.supplier as { contactKey?: string } | null)?.contactKey)) {
+    await payload.update({ collection: 'organisations', id: org.id, data: { supplier: { customerId, contactId, ...(key ? { contactKey: key } : {}) } } as never, overrideAccess: true, depth: 0, context: { skipAudit: true } });
   }
   return { customerId: customerId!, contactId: contactId! };
 }
@@ -151,6 +154,8 @@ async function doTransfer(payload: Payload, item: OrderItem, org: Organisation, 
   const existing = await r.findDomain(domain);
   if (existing && (existing.customerId === customerId || existing.orderId === item.supplierOrderId)) {
     if (existing.status === 'active') return finishDomain(payload, item, existing, mode);
+    // Transfers normally finish in 5–7 days; one still pending after 14 (rejected, or never approved) goes to staff
+    if (Date.now() - new Date(item.createdAt).getTime() > 14 * 86_400_000) throw new SupplierError('fatal', `The transfer of ${domain} hasn't completed after 14 days (status: ${existing.supplierStatus ?? existing.status})`);
     await upsertDomain(payload, item, existing, mode);
     await update(payload, item.id, { status: 'waiting_customer', statusNote: 'Transfer in progress — approve the email from the registry if you receive one', nextAttemptAt: minutesFromNow(60) });
     return;
@@ -328,8 +333,13 @@ async function upsertDomain(payload: Payload, item: OrderItem, info: DomainInfo,
   const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: data.name } }, limit: 1, depth: 0, overrideAccess: true });
   // New domains: our DNS unless the customer chose their own nameservers at checkout
   const chosen = ((item.details ?? {}) as Details).nameservers ?? [];
+  // The domain moving to another account (it lapsed and was bought again): nothing of the previous owner's carries over
+  const prevOwner = docs[0] ? (typeof docs[0].organisation === 'object' && docs[0].organisation ? docs[0].organisation.id : docs[0].organisation) : null;
+  const reset = docs[0] && prevOwner !== data.organisation
+    ? { dnsMode: chosen.length ? ('custom' as const) : ('supplier' as const), cloudflare: { connection: null, zoneId: null, status: null, nameservers: null, connectedAt: null, checkedAt: null }, service: null, remindersSent: [], autoRenew: true }
+    : {};
   return docs[0]
-    ? payload.update({ collection: 'domains', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
+    ? payload.update({ collection: 'domains', id: docs[0].id, data: { ...data, ...reset } as never, overrideAccess: true, depth: 0, context: { skipAudit: true } })
     : payload.create({ collection: 'domains', data: { ...data, dnsMode: chosen.length ? 'custom' : 'supplier' }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
 }
 
@@ -365,6 +375,11 @@ async function handleError(payload: Payload, item: OrderItem, err: unknown) {
   if (e.kind === 'funds') {
     if (item.status !== 'waiting_funds') await notifyStaff(payload, 'ResellerClub balance too low', `An order for ${item.label} is waiting because the ResellerClub balance is too low. Add funds; it will continue automatically.`, { item: item.id });
     await update(payload, item.id, { status: 'waiting_funds', lastError: e.message, statusNote: 'Setting up', nextAttemptAt: minutesFromNow(15) });
+  } else if (e.kind === 'auth' && attempts >= MAX_ATTEMPTS * 4) {
+    // Still refused after many tries: not an access problem we can wait out (or a misread error). Stop and hand to staff.
+    await notifyStaff(payload, `Order item stuck: ${item.label}`, `${item.label} has been refused by ResellerClub ${attempts} times: ${e.message}. The customer paid and has been told. Review it in Orders.`, { item: item.id });
+    await update(payload, item.id, { status: 'failed', lastError: e.message, statusNote: 'We hit a problem and our team has been told', nextAttemptAt: null });
+    await afterPaidItemFailed(payload, item).catch((err) => payload.logger.error({ err, item: item.id }, 'failed-item follow-up failed'));
   } else if (e.kind === 'auth') {
     if (item.status !== 'waiting_supplier') await notifyStaff(payload, 'ResellerClub refused our API access', `Orders are waiting: ${e.message}. Check the reseller ID, API key and IP whitelist.`, { item: item.id });
     await update(payload, item.id, { status: 'waiting_supplier', lastError: e.message, statusNote: 'Setting up', nextAttemptAt: minutesFromNow(15) });

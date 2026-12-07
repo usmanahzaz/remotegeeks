@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { sameSecret } from '@/lib/launchpad/storage';
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@payload-config';
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 function authorised(req: Request) {
   const key = process.env.OPS_KEY;
   const given = req.headers.get('x-ops-key') ?? '';
-  return !!key && key.length >= 24 && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+  return !!key && key.length >= 24 && sameSecret(given, key);
 }
 const no = () => NextResponse.json({ error: 'not found' }, { status: 404 });
 

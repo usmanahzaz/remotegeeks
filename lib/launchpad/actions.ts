@@ -324,7 +324,8 @@ export async function rollbackTo(ref: string, deploymentId: number): Promise<Res
     const payload = await getPayloadClient();
     const dep = await payload.findByID({ collection: 'launchpad-deployments', id: deploymentId, depth: 0, overrideAccess: true });
     if (idOf(dep.app) !== app.id) throw new ProviderError('That deployment belongs to another app.');
-    if (!['live', 'superseded'].includes(dep.status)) throw new ProviderError('You can only roll back to a deployment that went live.');
+    // A replaced deployment counts only if it finished and went live first (one replaced mid-build has no duration)
+    if (!(dep.status === 'live' || (dep.status === 'superseded' && dep.durationSec))) throw new ProviderError('You can only roll back to a deployment that went live.');
     await startDeployment(app.id, actor, { rollbackOf: dep });
     revalidatePath(`/panel/launchpad/apps/${ref}`, 'layout');
     return { ok: true };

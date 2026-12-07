@@ -296,5 +296,8 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
   const result = await payload.login({ collection: 'customers', data: { email: customer.email, password }, context: { twoFactorDone: true } });
   if (result.token) await setSessionCookie(result.token);
   await audit(payload, { action: 'auth.password_changed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'customers', entityId: String(customer.id), ...(await requestMeta()) });
+  // Tell the account owner, so a change they didn't make is noticed
+  const { layout } = await import('@/cms/emails');
+  await payload.sendEmail({ to: customer.email, subject: 'Your RemoteGeeks password was changed', html: layout('Your password was changed', '<p>The password for your RemoteGeeks account was just changed. If this was you, there’s nothing to do.</p><p>If it wasn’t, reset your password now and contact us.</p>', { label: 'Reset password', href: `${process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'}/panel/forgot-password` }) }).catch((err: unknown) => payload.logger.warn({ err }, 'password-changed email not sent'));
   return { ok: true, message: 'Password changed.' };
 }

@@ -178,6 +178,8 @@ export async function syncDomains(payload: Payload) {
       const now = iso();
       if (!info) {
         await payload.update({ collection: 'domains', id: d.id, data: { status: 'gone', lastSyncedAt: now }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+        // A domain leaving our account is rare and important: staff check it (a transfer away, or a supplier mistake)
+        await notifyStaff(payload, `Domain no longer in our account: ${d.name}`, `${d.name} was ${d.status} but ResellerClub says it is no longer in our account, so it is now marked gone. If that's wrong, set it back in Domains.`, { domain: d.id }).catch(() => undefined);
         continue;
       }
       const status = info.status === 'active' ? 'active' : info.status === 'pending_transfer' ? 'pending_transfer' : info.status === 'expired' ? 'expired' : info.status === 'suspended' ? 'suspended' : info.status === 'deleted' ? 'gone' : d.status;

@@ -45,12 +45,14 @@ export async function carryBuildMinutes(payload: Payload, app: { id: number; org
   await payload.update({ collection: 'services', id: service.id, overrideAccess: true, context: { skipAudit: true }, data: { launchpadBilling: { ...lb, metering: { ...m, carried: { periodKey, buildMinutes: round(before + minutes, 10) } } } } });
 }
 
-export async function usageThisMonth(payload: Payload, orgId: number): Promise<Usage> {
-  const start = monthStart();
+/** Usage in the calendar month containing `at` (this month by default). */
+export async function usageThisMonth(payload: Payload, orgId: number, at = new Date()): Promise<Usage> {
+  const start = monthStart(at);
   const since = start.toISOString();
+  const until = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1)).toISOString();
   const [deps, ai, apps] = await Promise.all([
-    payload.find({ collection: 'launchpad-deployments', where: { and: [{ organisation: { equals: orgId } }, { createdAt: { greater_than_equal: since } }] }, limit: 5000, depth: 0, overrideAccess: true }),
-    payload.count({ collection: 'launchpad-ai-messages', where: { and: [{ organisation: { equals: orgId } }, { role: { equals: 'user' } }, { createdAt: { greater_than_equal: since } }] }, overrideAccess: true }),
+    payload.find({ collection: 'launchpad-deployments', where: { and: [{ organisation: { equals: orgId } }, { createdAt: { greater_than_equal: since } }, { createdAt: { less_than: until } }] }, limit: 5000, depth: 0, overrideAccess: true }),
+    payload.count({ collection: 'launchpad-ai-messages', where: { and: [{ organisation: { equals: orgId } }, { role: { equals: 'user' } }, { createdAt: { greater_than_equal: since } }, { createdAt: { less_than: until } }] }, overrideAccess: true }),
     payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: orgId } }, limit: 500, depth: 0, overrideAccess: true }),
   ]);
   // Every build counts, including cancelled and replaced ones (they used the builder too), plus time carried over
@@ -95,7 +97,11 @@ export async function meterOrganisation(payload: Payload, orgId: number) {
   const u = await usageThisMonth(payload, orgId);
   const lb = service.launchpadBilling ?? {};
   let state = (lb.metering ?? {}) as MeterState;
-  if (state.periodKey !== u.periodKey) state = { periodKey: u.periodKey, reported: {}, warned: {} };
+  if (state.periodKey && state.periodKey !== u.periodKey) {
+    // A new month: first bill what the last hour(s) of the previous month added, dated inside that month
+    await finishMonth(payload, orgId, service.id, ent, state).catch((err) => console.error('[launchpad] closing the month failed', orgId, err));
+  }
+  if (state.periodKey !== u.periodKey) state = { periodKey: u.periodKey, reported: {}, warned: {}, ...(((lb.metering ?? {}) as { carried?: unknown }).carried ? { carried: ((lb.metering ?? {}) as { carried?: unknown }).carried } : {}) } as MeterState;
   const items = [
     { key: 'buildMinutes' as const, used: u.buildMinutes, included: ent.buildMinutes, label: 'build minutes' },
     { key: 'aiRequests' as const, used: u.aiRequests, included: ent.aiRequestsPerMonth, label: 'assistant requests' },
@@ -148,6 +154,30 @@ export async function meterOrganisation(payload: Payload, orgId: number) {
     }
   }
   await save();
+}
+
+/** The previous month's final overage (build minutes and assistant requests), reported once at the month change. */
+async function finishMonth(payload: Payload, orgId: number, serviceId: number, ent: Entitlements, state: MeterState) {
+  const { isStripeConfigured, getStripe } = await import('@/lib/billing/stripe');
+  if (!ent.allowOverage || ent.interval !== 'month' || !isStripeConfigured() || !state.periodKey) return;
+  const org = await payload.findByID({ collection: 'organisations', id: orgId, depth: 0, overrideAccess: true });
+  if (!org.stripeCustomerId) return;
+  const at = new Date(`${state.periodKey}-15T00:00:00Z`);
+  const u = await usageThisMonth(payload, orgId, at);
+  const lastSecond = Math.floor(new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)).getTime() / 1000) - 1;
+  const { METERS } = await import('./stripe-meters');
+  for (const it of [{ key: 'buildMinutes' as const, used: u.buildMinutes, included: ent.buildMinutes }, { key: 'aiRequests' as const, used: u.aiRequests, included: ent.aiRequestsPerMonth }]) {
+    const over = Math.max(0, it.used - it.included);
+    const already = state.reported?.[it.key] ?? 0;
+    const delta = round(over - already, 1000);
+    if (delta <= 0) continue;
+    await getStripe().billing.meterEvents.create({
+      event_name: METERS[it.key].event,
+      timestamp: lastSecond,
+      payload: { stripe_customer_id: org.stripeCustomerId, value: String(delta) },
+      identifier: `lp-${serviceId}-${it.key}-${state.periodKey}-${Math.round(already * 1000)}-${Math.round(over * 1000)}`,
+    });
+  }
 }
 
 export async function meterAll(payload: Payload) {

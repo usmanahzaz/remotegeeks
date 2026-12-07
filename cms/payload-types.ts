@@ -357,6 +357,7 @@ export interface Organisation {
   supplier?: {
     customerId?: string | null;
     contactId?: string | null;
+    contactKey?: string | null;
   };
   staffNotes?: string | null;
   members?: {
@@ -2261,6 +2262,7 @@ export interface OrganisationsSelect<T extends boolean = true> {
     | {
         customerId?: T;
         contactId?: T;
+        contactKey?: T;
       };
   staffNotes?: T;
   members?: T;

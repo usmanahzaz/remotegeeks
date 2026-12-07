@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres';
 import crypto from 'crypto';
 import type { Payload } from 'payload';
 import { getPayload } from 'payload';
@@ -129,8 +130,16 @@ export async function saveJobUpdate(payload: Payload, r: { job: number; status: 
   return true;
 }
 
+/**
+ * Records that the backup agent checked in. Written straight to the database at most every 5 minutes: a normal settings
+ * save on every poll (every 20 seconds) added an audit entry and re-rendered the site each time.
+ */
 export async function agentSeen(payload: Payload) {
-  await payload.updateGlobal({ slug: 'launchpad-settings', overrideAccess: true, data: { backupAgentSeenAt: new Date().toISOString() } as never }).catch(() => undefined);
+  const g = globalThis as { __lpAgentSeenAt?: number };
+  if (g.__lpAgentSeenAt && Date.now() - g.__lpAgentSeenAt < 5 * 60_000) return;
+  g.__lpAgentSeenAt = Date.now();
+  const db = (payload.db as unknown as { drizzle: { execute: (q: unknown) => Promise<unknown> } }).drizzle;
+  await db.execute(sql`UPDATE launchpad_settings SET backup_agent_seen_at = now()`).catch((err) => console.error('[launchpad] agent check-in not recorded', err));
 }
 
 /** Restores never queue twice for one app, and a failed or finished one can be followed by another. */

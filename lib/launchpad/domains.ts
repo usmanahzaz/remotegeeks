@@ -74,6 +74,28 @@ export async function addAppDomain(app: LaunchpadApp, input: string, actor: { cu
     await audit(payload, { action: 'launchpad.domain_claim_released', actorType: 'system', entity: 'launchpad-app-domains', entityId: String(prior.id), meta: { host, fromOrg: idOf(prior.organisation), toApp: app.ref } });
     taken.docs.shift();
   }
+  // A domain another account proved long ago may have changed hands: if its DNS no longer shows that account's proof
+  // and no longer points at that app, the old claim is released so the domain's new owner can connect it
+  const held = taken.docs[0];
+  if (held && idOf(held.app) !== app.id && held.verifiedAt) {
+    const other = await payload.findByID({ collection: 'launchpad-apps', id: idOf(held.app), depth: 0, overrideAccess: true }).catch(() => null);
+    const verdict = evaluateDns(
+      { host, token: held.verifyToken ?? '', apex: isApex(host), cnameTarget: other?.network?.defaultHost ?? '', serverIp: appServerIp(), serverIpv6: process.env.LAUNCHPAD_APP_SERVER_IPV6 || null },
+      await gatherDns(host),
+    );
+    if (!verdict.txtOk && !verdict.routeOk) {
+      if (other?.providerRef && !held.disabledReason) await getProvider().removeDomain(other.providerRef, host).catch((err) => console.error('[launchpad] stale domain detach failed', host, err));
+      await payload.delete({ collection: 'launchpad-app-domains', id: held.id, overrideAccess: true });
+      await audit(payload, { action: 'launchpad.domain_claim_released', actorType: 'system', entity: 'launchpad-app-domains', entityId: String(held.id), meta: { host, fromOrg: idOf(held.organisation), toApp: app.ref, reason: 'DNS no longer points to the old app' } });
+      await notifyDomain(payload, idOf(held.organisation), `${host} was removed from ${other?.name ?? 'your app'}`, `${host} no longer points to ${other?.name ?? 'your app'} and another account has connected it, so it was removed from your app.`).catch(() => undefined);
+      taken.docs.shift();
+    }
+  }
+  // Unproven claims: an account can hold only a few at a time (they block other accounts for 72 hours)
+  if (!taken.docs[0]) {
+    const pending = await payload.count({ collection: 'launchpad-app-domains', where: { and: [{ organisation: { equals: idOf(app.organisation) } }, { verifiedAt: { exists: false } }] }, overrideAccess: true });
+    if (pending.totalDocs >= 20) throw new ProviderError('You have 20 domains waiting for their DNS records. Finish or remove some of those first.');
+  }
   if (taken.docs[0]) {
     if (idOf(taken.docs[0].app) !== app.id && !taken.docs[0].verifiedAt) throw new ProviderError('Another Launchpad account has started connecting this domain but hasn’t proved it owns it yet. If it’s yours, try again in 72 hours or contact support.');
     throw new ProviderError(idOf(taken.docs[0].app) === app.id ? 'This domain is already on this app.' : 'This domain is already connected to another Launchpad app. Remove it there first.');

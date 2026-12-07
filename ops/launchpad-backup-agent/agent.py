@@ -196,10 +196,17 @@ DUMP = {
     'mysql': 'D=$(command -v mysqldump || command -v mariadb-dump); exec "$D" -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --quick --routines --triggers --events --add-drop-database --databases "$MYSQL_DATABASE"',
 }
 LOAD = {
-    # The database is emptied first, so tables created after the backup don't linger next to the restored ones
-    'postgresql': 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "${POSTGRES_DB:-$POSTGRES_USER}" -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" && exec psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "${POSTGRES_DB:-$POSTGRES_USER}"',
+    # One transaction: every schema the app made is emptied (so tables created after the backup don't linger), then the
+    # backup is loaded. If anything fails, PostgreSQL rolls it all back and the database is exactly as it was before.
+    'postgresql': '{ printf "%s\\n" "$PG_RESET"; sed "s/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/"; } | exec psql --single-transaction -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "${POSTGRES_DB:-$POSTGRES_USER}"',
     'mysql': 'M=$(command -v mysql || command -v mariadb); exec "$M" -uroot -p"$MYSQL_ROOT_PASSWORD"',
 }
+
+
+# Drops every schema except PostgreSQL's own, then recreates public (passed to the container as PG_RESET)
+PG_RESET = ("DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' "
+            "AND nspname <> 'information_schema' LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$; "
+            "CREATE SCHEMA IF NOT EXISTS public;")
 
 
 def dump_databases(ref, dbs):
@@ -418,7 +425,8 @@ def restore(name, env_name, acct, app, job):
                 replace_folder(stage + folder_in, live_folder)
             for dref, engine, path in dump_files:
                 with open(path, 'rb') as f:
-                    rr = run(['docker', 'exec', '-i', dref, 'sh', '-c', LOAD[engine]], stdin=f, stdout=subprocess.DEVNULL, timeout=4 * 3600)
+                    extra = ['-e', f'PG_RESET={PG_RESET}'] if engine == 'postgresql' else []
+                    rr = run(['docker', 'exec', '-i', *extra, dref, 'sh', '-c', LOAD[engine]], stdin=f, stdout=subprocess.DEVNULL, timeout=4 * 3600)
                 if rr.returncode != 0:
                     raise RuntimeError(f'loading {dref} failed: {rr.stderr.decode(errors="replace").strip()[-300:]}')
         finally:

@@ -24,7 +24,9 @@ export const templateDbName = (appRef: string) => `${appRef}-db`.slice(0, 40);
 
 export const slugify = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'app';
-const shortId = () => crypto.randomBytes(4).readUInt32BE(0).toString(36).slice(0, 3).padStart(3, '0');
+// 5 evenly spread base-36 characters (60 million combinations): a new app practically never gets an address that a
+// deleted app (and its visitors, links and webhooks) used before
+const shortId = () => Array.from(crypto.randomBytes(5), (b) => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
 
 // No 'server-only' here: the background worker (instrumentation) imports this module too.
 const getPayloadClient = () => getPayload({ config });
