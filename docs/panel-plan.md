@@ -18,7 +18,7 @@ catalogue and Stripe billing) are done and are reused as they are.
 | **Customer portal** | `portal.remotegeeks.com` | Customers and their team members | Custom UI, same design system as the site |
 | **Admin** | `remotegeeks.com/admin` | Staff (owner, admin, support, billing) | Payload admin + custom dashboards and views |
 
-`portal.remotegeeks.com` is served by the same app: middleware maps the `portal.` host to the existing
+`portal.remotegeeks.com` is served by the same app: the proxy (`proxy.ts`) maps the `portal.` host to the existing
 `/panel` routes, so links stay short (`portal.remotegeeks.com/domains`). The portal is open on live even
 while the website shows coming soon, once we decide to let customers in.
 

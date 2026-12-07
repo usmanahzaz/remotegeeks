@@ -1,6 +1,6 @@
 # RemoteGeeks
 
-Website, CMS and customer panel in one Next.js 15 + Payload 3 app, on PostgreSQL.
+Website, CMS and customer panel in one Next.js 16 + Payload 3 app, on PostgreSQL.
 
 | Area | URL | Who |
 | --- | --- | --- |

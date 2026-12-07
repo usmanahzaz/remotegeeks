@@ -7,7 +7,7 @@ import s from './portal.module.css';
 
 export type NavTab = { href: string; label: string; soon?: boolean; exact?: boolean };
 
-/** On portal.remotegeeks.com the browser path has no /panel prefix; links keep it (the middleware shortens them). */
+/** On portal.remotegeeks.com the browser path has no /panel prefix; links keep it (the proxy shortens them). */
 const toPanelPath = (p: string) => (p.startsWith('/panel') ? p : `/panel${p === '/' ? '' : p}`);
 
 /** Tab strip that highlights the current section, for layouts (which don't re-render on navigation). */

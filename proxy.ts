@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
- * Routing helpers (cheap checks only — real auth happens server-side):
+ * Routing helpers, run before every request (Next 16 "proxy", formerly middleware; always on the Node.js runtime).
+ * Cheap checks only — real auth happens server-side:
  *  - mail.<domain> serves the branded webmail sign-in (/webmail)
  *  - portal.<domain> serves the customer portal at the root: portal.remotegeeks.com/domains → /panel/domains.
  *    The app's own links use /panel/…, which on the portal host are redirected to the short form.
@@ -27,7 +28,7 @@ const isPage = (path: string) => !/^\/(api|_next)(\/|$)/.test(path) && !/\.[a-z0
 // Addresses people type that the portal doesn't have: the main site's pages
 const PORTAL_TO_SITE = /^\/(contact|about|pricing|premium-email|google-workspace|docs|resources|legal)(\/|$)/;
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const res = route(req);
   if (isPage(req.nextUrl.pathname) && !res.headers.get('location')) res.headers.set('Cache-Control', PAGE_CACHE);
   return res;

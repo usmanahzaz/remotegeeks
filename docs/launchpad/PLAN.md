@@ -10,10 +10,10 @@ Source brief: `LAUNCHPAD_CLAUDE_CODE_PROMPT.md` (Desktop).
 ### Stack
 | Area | What we have |
 | --- | --- |
-| App | One Next.js 15.4 app (React 19.2) serving the website, the portal and `/admin` |
+| App | One Next.js 16.5 app (React 19.2) serving the website, the portal and `/admin` |
 | Backend | Payload 3.94 (auth, data, access control, admin UI) on Postgres, with additive migrations (`migrations/`, `push: false`) |
 | Hosting | Railway: `staging` branch → staging, `main` → live. Single `app` replica. Service settings now live in Railway (no `railway.json`) |
-| Portal host | `middleware.ts` maps `portal.remotegeeks.com/*` to `/panel/*`, so portal URLs stay short (`portal.remotegeeks.com/domains`) |
+| Portal host | `proxy.ts` maps `portal.remotegeeks.com/*` to `/panel/*`, so portal URLs stay short (`portal.remotegeeks.com/domains`) |
 | Background work | In-process worker started from `instrumentation-node.ts` (`lib/orders/worker.ts`), ticking every minute: order engine, renewals, supplier sync, email DNS follow-ups. `WORKER=off` turns it off |
 | Rate limits | `lib/rate-limit.ts`, in memory with named buckets. Fine while there's one replica |
 | Secrets | `lib/crypto.ts`, AES-256-GCM `encrypt` / `decrypt` / `mask`, already used for ResellerClub and Cloudflare tokens |
