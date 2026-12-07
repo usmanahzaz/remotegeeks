@@ -13,6 +13,8 @@ const store: Map<string, Hits> = (g.__rgRate ??= new Map<string, Hits>());
 export const LIMITS = {
   login: { max: 10, windowMs: 10 * 60_000 },
   signup: { max: 5, windowMs: 60 * 60_000 },
+  // All sign-ups together, from every address: far above a busy launch day, low enough to stop a bot run
+  signupall: { max: 300, windowMs: 60 * 60_000 },
   reset: { max: 5, windowMs: 60 * 60_000 },
   verify: { max: 5, windowMs: 60 * 60_000 },
   // Two-step sign-in: code checks per IP (the account itself locks after 5 wrong codes), emailed codes, app setups

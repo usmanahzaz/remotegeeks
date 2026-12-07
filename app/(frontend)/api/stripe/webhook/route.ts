@@ -120,6 +120,10 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
       if (pi.metadata?.orderId) {
         const { markOrderPaid } = await import('@/lib/orders/engine');
         await markOrderPaid(payload, Number(pi.metadata.orderId), { paymentIntentId: pi.id });
+        if (pi.metadata.taxCalculation) {
+          // A renewal the bank confirmed later: record its tax (a repeat of one already recorded is refused, which is fine)
+          await getStripe().tax.transactions.createFromCalculation({ calculation: pi.metadata.taxCalculation, reference: `renewal-order-${pi.metadata.orderId}` }).catch(() => undefined);
+        }
       }
       break;
     }

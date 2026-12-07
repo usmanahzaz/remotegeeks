@@ -187,6 +187,10 @@ export function SignupForm({ next }: { next?: string } = {}) {
         <Field name="name" label="Your name" autoComplete="name" defaultValue={state.values?.name} error={e.name} required autoFocus />
         <Field name="email" label="Work email" type="email" autoComplete="email" defaultValue={state.values?.email} error={e.email} required />
         <Field name="company" label="Company or project" hint="Optional" autoComplete="organization" defaultValue={state.values?.company} />
+        {/* Bot trap: hidden from people and screen readers; only form-filling bots put something in it */}
+        <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+          <label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></label>
+        </div>
         <PasswordField name="password" label="Password" autoComplete="new-password" hint="10+ characters" error={e.password} meter />
         <Submit pendingLabel="Creating account…">Create account</Submit>
         <LegalNote action="creating an account" />

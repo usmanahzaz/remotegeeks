@@ -9,8 +9,8 @@ import type { FormState } from '@/lib/panel/actions';
 import { ensureStripeCustomer } from './fulfil';
 import { automaticTax, getStripe, isStripeConfigured } from './stripe';
 import { portalConfigurationId, type PortalScope } from './sync';
+import { currentOrigin } from '@/lib/panel/url';
 
-const BASE = () => process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000';
 const DOMAIN_RE = /^(?=.{3,253}$)(?!-)([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/i;
 const canPay = (role: string) => role === 'owner' || role === 'billing';
 
@@ -62,8 +62,8 @@ export async function startCheckout(_: FormState, fd: FormData): Promise<FormSta
       customer_update: { address: 'auto', name: 'auto' },
       tax_id_collection: { enabled: true },
       automatic_tax: { enabled: automaticTax() },
-      success_url: `${BASE()}/panel/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${BASE()}/panel/checkout?plan=${encodeURIComponent(plan.slug)}&interval=${interval}&cancelled=1`,
+      success_url: `${await currentOrigin()}/panel/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${await currentOrigin()}/panel/checkout?plan=${encodeURIComponent(plan.slug)}&interval=${interval}&cancelled=1`,
     };
     const session = await stripe.checkout.sessions.create(params, { idempotencyKey: `checkout-${ctx.organisation.id}-${plan.id}-${interval}-${encodeURIComponent(metadata.label).slice(0, 80)}-${Math.floor(Date.now() / 15000)}` });
     url = session.url;
@@ -93,22 +93,25 @@ export async function openBillingPortal(fd: FormData) {
   const payload = await getPayloadClient();
   const stripe = getStripe();
 
+  const back = `${await currentOrigin()}/panel/billing`; // the address the customer is on (portal or main site), so they come back signed in
   let scope: PortalScope = 'general';
   let flow: Stripe.BillingPortal.SessionCreateParams.FlowData | undefined;
   if (serviceId && action !== 'general') {
     // Access-checked as the customer: only services of their organisation are found
     const service = await payload.findByID({ collection: 'services', id: serviceId, user: ctx.customer, overrideAccess: false }).catch(() => null);
     if (!service?.stripeSubscriptionId) redirect('/panel/billing?portal=unavailable');
-    scope = service.product === 'web' || service.product === 'cloud' ? service.product : 'general'; // domain & email plan changes come with their own billing (milestone 7)
+    scope = service.product === 'web' || service.product === 'cloud' ? service.product : 'general';
+    // Only web and cloud hosting switch plans in Stripe's portal; the others are changed on their own pages
+    if (action === 'change' && scope === 'general') redirect(service.product === 'launchpad' ? '/panel/launchpad/plans' : service.domain && (service.product === 'email' || service.product === 'workspace') ? `/panel/${service.product}/${encodeURIComponent(service.domain)}` : '/panel/billing');
     flow =
       action === 'cancel'
-        ? { type: 'subscription_cancel', subscription_cancel: { subscription: service.stripeSubscriptionId }, after_completion: { type: 'redirect', redirect: { return_url: `${BASE()}/panel/billing?updated=1` } } }
-        : { type: 'subscription_update', subscription_update: { subscription: service.stripeSubscriptionId }, after_completion: { type: 'redirect', redirect: { return_url: `${BASE()}/panel/billing?updated=1` } } };
+        ? { type: 'subscription_cancel', subscription_cancel: { subscription: service.stripeSubscriptionId }, after_completion: { type: 'redirect', redirect: { return_url: `${back}?updated=1` } } }
+        : { type: 'subscription_update', subscription_update: { subscription: service.stripeSubscriptionId }, after_completion: { type: 'redirect', redirect: { return_url: `${back}?updated=1` } } };
   }
 
   const session = await stripe.billingPortal.sessions.create({
     customer: ctx.organisation.stripeCustomerId,
-    return_url: `${BASE()}/panel/billing`,
+    return_url: back,
     configuration: (await portalConfigurationId(scope)) ?? undefined,
     ...(flow ? { flow_data: flow } : {}),
   });

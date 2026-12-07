@@ -2,13 +2,13 @@
 
 import { cookies } from 'next/headers';
 import crypto from 'crypto';
-import { allowed, TOO_MANY } from '@/lib/rate-limit';
+import { allowed, hit, TOO_MANY } from '@/lib/rate-limit';
 import { redirect } from 'next/navigation';
 import { isOwnOrigin, isSafeNext } from './next';
 import { currentOrigin } from './url';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
-import { verifyEmailHtml } from '@/cms/emails';
+import { layout, verifyEmailHtml } from '@/cms/emails';
 import { SESSION_COOKIE, clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof, setTwoFactorPending } from './session';
 import { isTwoFactorRequired } from '@/lib/auth/two-factor-error';
 import { revokeTokenSession, sendEmailCode } from '@/lib/auth/two-factor-server';
@@ -47,19 +47,36 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   if (pwErr) errors.password = pwErr;
   if (Object.keys(errors).length) return { errors, values };
   if (!(await allowed('signup'))) return { message: TOO_MANY, values };
+  const next = safeNext(str(fd, 'next'));
+  const checkEmail = `/panel/check-email?email=${encodeURIComponent(values.email)}${next !== '/panel' ? `&next=${encodeURIComponent(next)}` : ''}`;
+  // Bots: a hidden field people never see or fill in. Answered like a normal sign-up so the bot learns nothing.
+  if (str(fd, 'website')) redirect(checkEmail);
+  // Everyone together: a burst of sign-ups from many addresses at once is a bot run, not customers
+  if (!hit('signupall', 'all')) return { message: TOO_MANY, values };
 
   const payload = await getPayloadClient();
   const meta = await requestMeta();
+  const origin = await currentOrigin();
+  const here = isOwnOrigin(origin) ? origin : undefined;
 
   const existing = await payload.count({ collection: 'customers', where: { email: { equals: values.email } }, overrideAccess: true });
   if (existing.totalDocs > 0) {
-    // Don't reveal more than necessary; point them to sign-in / reset.
-    return { errors: { email: 'An account with this email already exists. Try signing in or resetting your password.' }, values };
+    // Never say on screen that an address has an account (anyone could check who's a customer). The owner of the
+    // address gets an email with sign-in and reset links instead, and the page looks the same as a new sign-up.
+    if (hit('verify', `exists|${values.email}`)) {
+      const site = here ?? (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000');
+      await payload
+        .sendEmail({
+          to: values.email,
+          subject: 'You already have a RemoteGeeks account',
+          html: layout('You already have an account', `<p>Someone, probably you, tried to create a RemoteGeeks account with this email address. You already have one, so nothing was changed.</p><p>Sign in below. If you've forgotten your password, <a href="${site}/panel/forgot-password">reset it here</a>.</p>`, { label: 'Sign in', href: `${site}/panel/login${next !== '/panel' ? `?next=${encodeURIComponent(next)}` : ''}` }),
+        })
+        .catch((err: unknown) => payload.logger.warn({ err }, 'already-registered email not sent'));
+    }
+    await setResume(next, values.email);
+    redirect(checkEmail);
   }
 
-  const next = safeNext(str(fd, 'next'));
-  const origin = await currentOrigin();
-  const here = isOwnOrigin(origin) ? origin : undefined;
   let customerId: number | undefined;
   try {
     // Creating the customer sends the verification email (auth.verify)
@@ -91,7 +108,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
 
   await setResume(next, values.email);
   if (customerId) await setSignupProof(customerId);
-  redirect(`/panel/check-email?email=${encodeURIComponent(values.email)}${next !== '/panel' ? `&next=${encodeURIComponent(next)}` : ''}`);
+  redirect(checkEmail);
 }
 
 /* ---------------- Log in / out ---------------- */

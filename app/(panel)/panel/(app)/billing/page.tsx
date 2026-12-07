@@ -15,6 +15,13 @@ export const metadata = { title: 'Billing & Payments' };
 
 const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
+/** Where each product's plan or mailbox count is changed (Stripe's own plan switcher only covers web and cloud hosting). */
+function manageHref(svc: { product: string; domain?: string | null }) {
+  if (svc.product === 'launchpad') return '/panel/launchpad/plans';
+  if ((svc.product === 'email' || svc.product === 'workspace') && svc.domain) return `/panel/${svc.product}/${encodeURIComponent(svc.domain)}`;
+  return null;
+}
+
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ portal?: string; updated?: string }> }) {
   const sp = await searchParams;
   const { customer, organisation, role } = await requirePanel();
@@ -86,7 +93,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <StatusPill status={svc.status} />
                   {live && portalReady && (
                     <span className={s.rowActions}>
-                      <form action={openBillingPortal}><input type="hidden" name="action" value="change" /><input type="hidden" name="service" value={svc.id} /><button className="btn btn--light btn--sm" type="submit">Change plan</button></form>
+                      {svc.product === 'web' || svc.product === 'cloud' ? (
+                        <form action={openBillingPortal}><input type="hidden" name="action" value="change" /><input type="hidden" name="service" value={svc.id} /><button className="btn btn--light btn--sm" type="submit">Change plan</button></form>
+                      ) : manageHref(svc) ? (
+                        <Link href={manageHref(svc)!} className="btn btn--light btn--sm">{svc.product === 'launchpad' ? 'Change plan' : 'Manage'}</Link>
+                      ) : null}
                       {!svc.cancelAtPeriodEnd && <form action={openBillingPortal}><input type="hidden" name="action" value="cancel" /><input type="hidden" name="service" value={svc.id} /><button className="btn btn--light btn--sm" type="submit" style={{ color: '#a1281f' }}>Cancel</button></form>}
                     </span>
                   )}

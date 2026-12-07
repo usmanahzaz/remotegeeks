@@ -27,9 +27,8 @@ export default async function AppNetworking({ params }: { params: Promise<{ ref:
       <Section title="Addresses" delay={60}>
         <div className={s.facts}>
           <div className={s.fact}><span>Public</span><strong className={s.host}>https://{app.network?.defaultHost}</strong></div>
-          <div className={s.fact}><span>Private (other apps in this project)</span><strong className={s.host}>http://{app.ref}:{port}</strong></div>
         </div>
-        <p className="muted" style={{ fontSize: 13, padding: '0 20px 18px' }}>Apps in the same project can reach each other on the private address without going over the internet. Add your own domains under Domains.</p>
+        <p className="muted" style={{ fontSize: 13, padding: '0 20px 18px' }}>Other apps reach this one on its public address. Add your own domains under Domains.</p>
       </Section>
     </>
   );

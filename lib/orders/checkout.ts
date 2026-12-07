@@ -98,12 +98,30 @@ export async function chargeSavedCard(payload: Payload, order: Order, org: Organ
   const dpm = cust.invoice_settings?.default_payment_method;
   const pm = (typeof dpm === 'string' ? dpm : dpm?.id) ?? (await stripe.paymentMethods.list({ customer: org.stripeCustomerId, type: 'card', limit: 1 })).data[0]?.id;
   if (!pm) return { failed: 'No saved card' };
+  // Tax, the same way checkout adds it: Stripe Tax works it out from the customer's saved billing address
+  const net = toCents(order.total);
+  const taxed = await renewalTax(stripe, payload, order, org.stripeCustomerId, net);
   try {
     const pi = await stripe.paymentIntents.create(
-      { amount: toCents(order.total), currency: CURRENCY, customer: org.stripeCustomerId, payment_method: pm, off_session: true, confirm: true, description: `Renewal — order ${order.reference}`, metadata: { orderId: String(order.id) } },
-      { idempotencyKey: `renewal-${order.id}` }, // never charged twice for the same order
+      {
+        amount: taxed?.total ?? net,
+        currency: CURRENCY,
+        customer: org.stripeCustomerId,
+        payment_method: pm,
+        off_session: true,
+        confirm: true,
+        description: `Renewal — order ${order.reference}`,
+        metadata: { orderId: String(order.id), ...(taxed ? { tax: String(taxed.tax), taxCalculation: taxed.id } : {}) },
+      },
+      { idempotencyKey: `renewal-${order.id}-${taxed?.total ?? net}` }, // never charged twice for the same order and amount
     );
     if (pi.status === 'succeeded') {
+      if (taxed) {
+        // Recorded with Stripe Tax so it appears in the tax reports (a repeat for the same order is refused, which is fine)
+        await stripe.tax.transactions
+          .createFromCalculation({ calculation: taxed.id, reference: `renewal-order-${order.id}`, metadata: { orderId: String(order.id), paymentIntent: pi.id } })
+          .catch((err) => payload.logger.warn({ err, order: order.reference }, 'renewal: could not record the tax transaction'));
+      }
       await markOrderPaid(payload, order.id, { paymentIntentId: pi.id });
       return 'paid';
     }
@@ -111,6 +129,27 @@ export async function chargeSavedCard(payload: Payload, order: Order, org: Organ
   } catch (err) {
     const e = err as { code?: string; message?: string };
     return { failed: e.code === 'authentication_required' ? 'Your bank needs you to confirm this payment' : e.message ?? 'Card was declined' };
+  }
+}
+
+/**
+ * The tax on a renewal, from Stripe Tax and the customer's saved billing address. Null when automatic tax is off,
+ * or when it can't be worked out (no address on file, Stripe Tax unavailable): the renewal is then charged without
+ * tax rather than failing, and the reason is logged for staff.
+ */
+async function renewalTax(stripe: Stripe, payload: Payload, order: Order, customer: string, net: number): Promise<{ id: string; tax: number; total: number } | null> {
+  if (!automaticTax() || net <= 0) return null;
+  try {
+    const calc = await stripe.tax.calculations.create({
+      currency: CURRENCY,
+      customer,
+      line_items: [{ amount: net, reference: `order-${order.reference}`, tax_behavior: 'exclusive', tax_code: 'txcd_10000000' }],
+    });
+    if (!calc.id) return null;
+    return { id: calc.id, tax: calc.tax_amount_exclusive, total: calc.amount_total };
+  } catch (err) {
+    payload.logger.warn({ err, order: order.reference }, 'renewal: tax could not be calculated; charging without tax');
+    return null;
   }
 }
 
