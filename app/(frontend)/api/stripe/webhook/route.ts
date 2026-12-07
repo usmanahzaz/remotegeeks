@@ -33,6 +33,7 @@ export async function POST(req: Request) {
   try {
     const claim = await claimStripeEvent(payload as never, event);
     if (claim.status === 'duplicate') return NextResponse.json({ received: true, duplicate: true });
+    if (claim.status === 'busy') return NextResponse.json({ error: 'already being handled' }, { status: 409 }); // Stripe retries later
     claimId = claim.id;
   } catch (err) {
     payload.logger.error({ err, type: event.type, id: event.id }, 'stripe webhook: could not record the event');
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
     await payload.delete({ collection: 'stripe-events', id: claimId, overrideAccess: true }).catch(() => {}); // let Stripe retry
     return NextResponse.json({ error: 'handler failed' }, { status: 500 });
   }
+  await payload.update({ collection: 'stripe-events', id: claimId, overrideAccess: true, data: { handledAt: new Date().toISOString() } as never }).catch((err) => payload.logger.error({ err, id: event.id }, 'stripe webhook: could not mark event handled'));
   return NextResponse.json({ received: true });
 }
 
@@ -71,9 +73,16 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
     case 'customer.subscription.paused':
-    case 'customer.subscription.resumed':
-      await syncSubscription(payload, event.data.object as Stripe.Subscription);
+    case 'customer.subscription.resumed': {
+      // Events can arrive late or out of order: always apply the subscription as it is now, not as the event saw it
+      const seen = event.data.object as Stripe.Subscription;
+      const current = await getStripe().subscriptions.retrieve(seen.id).catch((err) => {
+        if ((err as { code?: string }).code === 'resource_missing') return seen; // deleted for good: the event is the last word
+        throw err; // Stripe unreachable: let Stripe retry the event
+      });
+      await syncSubscription(payload, current);
       break;
+    }
     case 'invoice.created':
     case 'invoice.finalized':
     case 'invoice.updated':
@@ -81,7 +90,9 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
     case 'invoice.payment_failed':
     case 'invoice.voided':
     case 'invoice.marked_uncollectible': {
-      const inv = event.data.object as Stripe.Invoice;
+      const seenInv = event.data.object as Stripe.Invoice;
+      // The invoice as it is now (a late "created" event must not turn a paid invoice back into a draft)
+      const inv = seenInv.id ? await getStripe().invoices.retrieve(seenInv.id) : seenInv;
       await upsertInvoice(payload, inv);
       const subId = (inv as unknown as { subscription?: string | { id: string } | null; parent?: { subscription_details?: { subscription?: string } } }).subscription;
       const subscription = typeof subId === 'string' ? subId : subId?.id ?? (inv as unknown as { parent?: { subscription_details?: { subscription?: string } } }).parent?.subscription_details?.subscription;

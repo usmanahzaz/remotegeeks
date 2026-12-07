@@ -80,3 +80,12 @@ test('paused subscription suspends without scheduling deletion', () => {
   assert.deepEqual(r.actions, ['suspend', 'warnSuspended']);
   assert.equal(r.patch.deleteAfter, undefined);
 });
+
+test('a new subscription after an old one ended starts the paused apps again (and says so)', () => {
+  const r = billingDecision(s({ prevStatus: null, orgSuspended: true }), NOW, cfg);
+  assert.deepEqual(r.actions, ['resume', 'warnResumed', 'applyLimits']);
+});
+
+test('an active account with nothing paused does nothing extra', () => {
+  assert.deepEqual(billingDecision(s({ orgSuspended: false }), NOW, cfg).actions, []);
+});

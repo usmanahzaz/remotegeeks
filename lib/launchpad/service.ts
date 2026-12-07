@@ -6,6 +6,7 @@ import { decrypt, encrypt } from '@/lib/crypto';
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import { getProvider, ProviderError, type AppSpec, type BuildPack, type DeployStatus } from './provider';
+import { oneAtATime, isGone } from '@/lib/db-lock';
 import { getEntitlements } from './entitlements';
 import { findTemplate } from './templates';
 
@@ -96,7 +97,12 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
   let ref = `${base}-${shortId()}`;
   for (let i = 0; i < 5 && (await payload.count({ collection: 'launchpad-apps', where: { ref: { equals: ref } }, overrideAccess: true })).totalDocs; i++) ref = `${base}-${shortId()}`;
 
-  const app = await payload.create({
+  // The limit is checked again and the app row created one request at a time per account, so parallel requests can't
+  // both see room for "one more"
+  const app = await oneAtATime(payload, `lp-apps:${input.organisationId}`, async () => {
+    const now = await payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: input.organisationId } }, overrideAccess: true });
+    if (now.totalDocs >= ent.maxApps) throw new ProviderError(`Your plan allows ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'}. Delete an app or upgrade to add more.`);
+    return payload.create({
     collection: 'launchpad-apps',
     overrideAccess: true,
     data: {
@@ -116,6 +122,7 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
       limits: { cpus: ent.cpus, memoryMb: ent.memoryMb },
       createdBy: actor.customerId,
     },
+  });
   });
 
   // Saved first, so a failed setup can be finished later by Redeploy with the same variables
@@ -311,7 +318,10 @@ export async function cancelDeployment(depId: number, actor: Actor) {
 export async function deleteApp(appId: number, actor: Actor) {
   const payload = await getPayloadClient();
   const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true });
-  if (app.providerRef) await getProvider().deleteApplication(app.providerRef);
+  // Already gone from the engine (removed by hand, or a half-finished setup): deleting it here is still fine
+  if (app.providerRef) await getProvider().deleteApplication(app.providerRef).catch((err) => { if (!isGone(err)) throw err; });
+  // This month's build time stays counted after the app (and its deployment history) is deleted
+  await (await import('./metering')).carryBuildMinutes(payload, app).catch((err) => console.error('[launchpad] carrying build minutes failed', err));
   for (const c of ['launchpad-env-vars', 'launchpad-app-domains', 'launchpad-deployments'] as const) {
     await payload.delete({ collection: c, where: { app: { equals: appId } }, overrideAccess: true });
   }

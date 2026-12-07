@@ -59,6 +59,9 @@ export const expiredHtml = (domain: string) =>
 export const paymentFailedHtml = (what: string, payUrl?: string | null) =>
   layout('Payment failed', `<p>We couldn’t take the payment for <strong>${esc(what)}</strong>. Your bank declined it or the card has expired.</p><p>Please update your card to avoid any interruption. We’ll try again automatically.</p>`, { label: payUrl ? 'Pay invoice' : 'Update payment details', href: payUrl || panel('/billing') });
 
+export const orderFailedHtml = (what: string, orderRef: string) =>
+  layout(`We couldn’t set up ${what}`, `<p>Your payment went through, but we couldn’t finish setting up <strong>${esc(what)}</strong>. Our team has been told and will either complete it or refund you in full. You won’t be charged again for it in the meantime.</p><p>You don’t need to do anything; reply to this email if you have questions.</p>`, { label: 'View the order', href: panel(`/orders/${orderRef}`) });
+
 export const refundHtml = (what: string, amount: number) =>
   layout('Refund issued', `<p>We’ve refunded <strong>${usd(amount)}</strong> for <strong>${esc(what)}</strong>. It usually appears on your statement within 5–10 business days.</p>`, { label: 'View billing', href: panel('/billing') });
 

@@ -29,6 +29,8 @@ export async function startCheckout(_: FormState, fd: FormData): Promise<FormSta
   const { docs } = await payload.find({ collection: 'plans', where: { slug: { equals: slug }, active: { equals: true } }, limit: 1, overrideAccess: true });
   const plan = docs[0];
   if (!plan || plan.product === 'launchpad') return { message: 'That plan isn’t available any more.', values };
+  // Web and Cloud Hosting are set up by hand: nothing would provision them after an online payment
+  if (plan.product === 'web' || plan.product === 'cloud') return { message: 'This plan is set up by our team. Please contact us and we’ll get it ready for you.', values };
   const priceId = interval === 'year' ? plan.stripeYearlyPriceId : plan.stripeMonthlyPriceId;
   if (!priceId) return { message: 'This plan isn’t ready for online payment yet. Please contact our team.', values };
 

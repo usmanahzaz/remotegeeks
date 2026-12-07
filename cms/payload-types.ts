@@ -1142,6 +1142,7 @@ export interface StripeEvent {
   id: number;
   eventId: string;
   type?: string | null;
+  handledAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2557,6 +2558,7 @@ export interface InvoicesSelect<T extends boolean = true> {
 export interface StripeEventsSelect<T extends boolean = true> {
   eventId?: T;
   type?: T;
+  handledAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

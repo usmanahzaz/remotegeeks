@@ -16,6 +16,9 @@ export async function fulfilOrderSession(payload: Payload, sessionId: string) {
   const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
   // Email plans are subscriptions: remember it so the service can follow renewals and cancellations
   const sub = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
-  if (sub && order.stripeSubscriptionId !== sub) await payload.update({ collection: 'orders', id: orderId, data: { stripeSubscriptionId: sub }, overrideAccess: true, depth: 0 });
+  // ...and the invoice that paid this order, so a refund goes back to this payment (not a later renewal's)
+  const invoice = typeof session.invoice === 'string' ? session.invoice : session.invoice?.id;
+  const link = { ...(sub && order.stripeSubscriptionId !== sub ? { stripeSubscriptionId: sub } : {}), ...(sub && invoice && !order.stripeInvoiceId ? { stripeInvoiceId: invoice } : {}) };
+  if (Object.keys(link).length) await payload.update({ collection: 'orders', id: orderId, data: link, overrideAccess: true, depth: 0 });
   return markOrderPaid(payload, orderId, { sessionId, paymentIntentId: pi });
 }

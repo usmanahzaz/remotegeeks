@@ -16,6 +16,35 @@ export type Usage = { buildMinutes: number; aiRequests: number; bandwidthGb: num
 const monthStart = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 const round = (n: number, p = 1000) => Math.round(n * p) / p;
 
+/** Seconds a deployment used the builder: its recorded duration, or start to finish for cancelled/replaced ones. */
+export function buildSeconds(d: { durationSec?: number | null; startedAt?: string | null; finishedAt?: string | null; createdAt?: string | null }) {
+  if (d.durationSec) return d.durationSec;
+  const start = d.startedAt ?? d.createdAt;
+  if (!start || !d.finishedAt) return 0;
+  return Math.max(0, Math.min(3 * 3600, (new Date(d.finishedAt).getTime() - new Date(start).getTime()) / 1000));
+}
+
+async function carried(payload: Payload, orgId: number, periodKey: string) {
+  const service = await launchpadService(orgId);
+  const c = ((service?.launchpadBilling?.metering ?? {}) as { carried?: { periodKey?: string; buildMinutes?: number } }).carried;
+  return c && c.periodKey === periodKey ? c.buildMinutes ?? 0 : 0;
+}
+
+/** Before an app is deleted: its build time this month is kept on the account's Launchpad service. */
+export async function carryBuildMinutes(payload: Payload, app: { id: number; organisation: unknown }) {
+  const orgId = typeof app.organisation === 'object' && app.organisation ? (app.organisation as { id: number }).id : (app.organisation as number);
+  const since = monthStart().toISOString();
+  const deps = await payload.find({ collection: 'launchpad-deployments', where: { and: [{ app: { equals: app.id } }, { createdAt: { greater_than_equal: since } }] }, limit: 5000, depth: 0, overrideAccess: true });
+  const minutes = deps.docs.reduce((a, d) => a + buildSeconds(d), 0) / 60;
+  const service = await launchpadService(orgId);
+  if (!service || minutes <= 0) return;
+  const lb = service.launchpadBilling ?? {};
+  const m = (lb.metering ?? {}) as { carried?: { periodKey?: string; buildMinutes?: number } };
+  const periodKey = since.slice(0, 7);
+  const before = m.carried?.periodKey === periodKey ? m.carried.buildMinutes ?? 0 : 0;
+  await payload.update({ collection: 'services', id: service.id, overrideAccess: true, context: { skipAudit: true }, data: { launchpadBilling: { ...lb, metering: { ...m, carried: { periodKey, buildMinutes: round(before + minutes, 10) } } } } });
+}
+
 export async function usageThisMonth(payload: Payload, orgId: number): Promise<Usage> {
   const start = monthStart();
   const since = start.toISOString();
@@ -24,7 +53,9 @@ export async function usageThisMonth(payload: Payload, orgId: number): Promise<U
     payload.count({ collection: 'launchpad-ai-messages', where: { and: [{ organisation: { equals: orgId } }, { role: { equals: 'user' } }, { createdAt: { greater_than_equal: since } }] }, overrideAccess: true }),
     payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: orgId } }, limit: 500, depth: 0, overrideAccess: true }),
   ]);
-  const buildMinutes = deps.docs.reduce((a, d) => a + (d.durationSec ?? 0), 0) / 60;
+  // Every build counts, including cancelled and replaced ones (they used the builder too), plus time carried over
+  // from apps deleted this month
+  const buildMinutes = deps.docs.reduce((a, d) => a + buildSeconds(d), 0) / 60 + (await carried(payload, orgId, since.slice(0, 7)));
   // Bandwidth: from the engine's metrics where available (estimated from the last 24 h, scaled to the month so far)
   const { getProvider } = await import('./provider');
   let bandwidthGb = 0;
@@ -43,6 +74,10 @@ export async function canBuild(payload: Payload, orgId: number, ent?: Entitlemen
   const e = ent ?? (await getEntitlements(orgId));
   if (e.state === 'suspended') return { ok: false, reason: 'Your Launchpad account is paused because of billing. Update your payment details to deploy again.' };
   if (e.state === 'none') return { ok: false, reason: 'Pick a Launchpad plan to deploy.' };
+  // After a downgrade: nothing new is deployed while the account has more apps or databases than the plan includes
+  const { overLimits } = await import('./entitlements');
+  const over = await overLimits(orgId, e);
+  if (over.apps > e.maxApps || over.databases > e.maxDatabases) return { ok: false, reason: `Your ${e.plan} plan includes ${e.maxApps} app${e.maxApps === 1 ? '' : 's'} and ${e.maxDatabases} database${e.maxDatabases === 1 ? '' : 's'}. Remove ${over.toRemove.filter((x) => !x.includes('domain')).join(' and ')} or upgrade to deploy again.` };
   if (e.allowOverage) return { ok: true };
   if (e.buildMinutes <= 0) return { ok: false, reason: 'Your allowance doesn’t include build minutes. Pick a plan to deploy.' };
   const u = await usageThisMonth(payload, orgId);
@@ -66,6 +101,13 @@ export async function meterOrganisation(payload: Payload, orgId: number) {
     { key: 'aiRequests' as const, used: u.aiRequests, included: ent.aiRequestsPerMonth, label: 'assistant requests' },
     { key: 'bandwidth' as const, used: u.bandwidthGb, included: ent.bandwidthGb, label: 'GB of bandwidth' },
   ];
+  // Saved after every step, so a failure halfway (Stripe down) never repeats emails or reports usage twice
+  const save = async () => {
+    const fresh = await payload.findByID({ collection: 'services', id: service.id, depth: 0, overrideAccess: true });
+    const flb = fresh.launchpadBilling ?? {};
+    const carriedNow = ((flb.metering ?? {}) as { carried?: unknown }).carried; // written by app deletions meanwhile
+    await payload.update({ collection: 'services', id: service.id, overrideAccess: true, context: { skipAudit: true }, data: { launchpadBilling: { ...flb, metering: { ...state, ...(carriedNow ? { carried: carriedNow } : {}) } } } });
+  };
   const { notifyCustomer } = await import('@/lib/billing/notify');
   for (const it of items) {
     if (it.included <= 0) continue;
@@ -73,35 +115,39 @@ export async function meterOrganisation(payload: Payload, orgId: number) {
       const flag = `${it.key}-${pct}`;
       if (it.used >= (it.included * pct) / 100 && !state.warned?.[flag]) {
         const text = pct === 100
-          ? `You’ve used all ${it.included} ${it.label} included in your Launchpad plan this month.${ent.allowOverage ? ' Extra usage is billed at your plan’s overage price.' : it.key === 'buildMinutes' ? ' New deployments are paused until the 1st, or you can upgrade.' : ' Consider upgrading to avoid interruptions.'}`
+          ? `You’ve used all ${it.included} ${it.label} included in your Launchpad plan this month.${ent.allowOverage && it.key !== 'bandwidth' ? ' Extra usage is billed at your plan’s overage price.' : it.key === 'buildMinutes' ? ' New deployments are paused until the 1st, or you can upgrade.' : ''}`
           : `You’ve used ${pct}% of the ${it.included} ${it.label} included in your Launchpad plan this month.`;
-        await notifyCustomer(payload, orgId, pct === 100 ? `Launchpad: ${it.label} allowance used up` : `Launchpad: ${pct}% of your ${it.label} used`, `<p>${text}</p>`);
         state.warned = { ...state.warned, [flag]: true };
+        await save();
+        await notifyCustomer(payload, orgId, pct === 100 ? `Launchpad: ${it.label} allowance used up` : `Launchpad: ${pct}% of your ${it.label} used`, `<p>${text}</p>`);
       }
     }
   }
 
-  // Overage → Stripe meter events (monthly plans with overage only)
+  // Overage → Stripe meter events (monthly plans with overage only). Only measured usage is billed: bandwidth is an
+  // estimate (extrapolated from recent metrics), so it is shown and warned about but never charged.
   const { isStripeConfigured, getStripe } = await import('@/lib/billing/stripe');
   if (ent.allowOverage && ent.interval === 'month' && isStripeConfigured()) {
     const org = await payload.findByID({ collection: 'organisations', id: orgId, depth: 0, overrideAccess: true });
     const { METERS } = await import('./stripe-meters');
     if (org.stripeCustomerId) {
-      for (const it of items) {
+      for (const it of items.filter((x) => x.key !== 'bandwidth')) {
         const over = Math.max(0, it.used - it.included);
         const already = state.reported?.[it.key] ?? 0;
         const delta = round(over - already, 1000);
         if (delta <= 0) continue;
+        // The identifier names the exact range billed (from → to), so a retry of the same report is ignored by Stripe
         await getStripe().billing.meterEvents.create({
           event_name: METERS[it.key].event,
           payload: { stripe_customer_id: org.stripeCustomerId, value: String(delta) },
-          identifier: `lp-${service.id}-${it.key}-${u.periodKey}-${Math.round(over * 1000)}`,
+          identifier: `lp-${service.id}-${it.key}-${u.periodKey}-${Math.round(already * 1000)}-${Math.round(over * 1000)}`,
         });
         state.reported = { ...state.reported, [it.key]: round(over, 1000) };
+        await save();
       }
     }
   }
-  await payload.update({ collection: 'services', id: service.id, overrideAccess: true, context: { skipAudit: true }, data: { launchpadBilling: { ...lb, metering: state } } });
+  await save();
 }
 
 export async function meterAll(payload: Payload) {

@@ -1,5 +1,5 @@
 import { getPayloadClient } from '@/lib/panel/session';
-import { agentAuthorised, requestOrigin, desiredStorage, saveStorageReport, type StorageReport } from '@/lib/launchpad/storage';
+import { agentAuthorised, desiredStorage, saveStorageReport, type StorageReport } from '@/lib/launchpad/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,12 +9,12 @@ export const dynamic = 'force-dynamic';
  * Authorization: Bearer <Google identity token of the app server> (see lib/launchpad/storage.ts).
  */
 export async function GET(req: Request) {
-  if (!(await agentAuthorised(req.headers.get('authorization'), requestOrigin(req)))) return new Response('Unauthorized', { status: 401 });
+  if (!(await agentAuthorised(req.headers.get('authorization')))) return new Response('Unauthorized', { status: 401 });
   return Response.json(await desiredStorage(await getPayloadClient()), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: Request) {
-  if (!(await agentAuthorised(req.headers.get('authorization'), requestOrigin(req)))) return new Response('Unauthorized', { status: 401 });
+  if (!(await agentAuthorised(req.headers.get('authorization')))) return new Response('Unauthorized', { status: 401 });
   let body: { accounts?: StorageReport[] };
   try { body = await req.json(); } catch { return new Response('Bad JSON', { status: 400 }); }
   if (!Array.isArray(body.accounts)) return new Response('accounts[] required', { status: 400 });
