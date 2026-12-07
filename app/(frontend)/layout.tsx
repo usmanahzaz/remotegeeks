@@ -5,6 +5,8 @@ import { getContent } from '@/lib/cms/get-content';
 import { fontVars } from '@/lib/fonts';
 import { comingSoonGate, robots } from '@/lib/coming-soon';
 import { siteVerification } from '@/lib/seo-verification';
+import { consentRegion, trackingConfig } from '@/lib/tracking/config';
+import { Tracking } from '@/components/tracking/Tracking';
 import '../styles/globals.css';
 
 // Pages render on request from the CMS, so builds don't need a database connection.
@@ -25,6 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const staffPreview = await comingSoonGate(); // coming soon mode: visitors go to /coming-soon
   const site = await getContent('site-settings');
+  const tracking = trackingConfig();
+  const region = tracking ? await consentRegion() : 'opt-in';
   return (
     <html lang="en" className={fontVars}>
       <body>
@@ -38,8 +42,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
           <Header site={site} />
           <main style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>{children}</main>
-          <Footer site={site} />
+          <Footer site={site} cookieSettings={!!tracking} />
         </div>
+        {tracking && <Tracking cfg={tracking} region={region} privacyUrl="/legal/privacy" />}
       </body>
     </html>
   );

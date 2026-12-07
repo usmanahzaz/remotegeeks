@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import type { site as SiteContent } from '@/content/site';
+import { CookieSettingsLink } from '@/components/tracking/Tracking';
 import styles from './Footer.module.css';
 
-export function Footer({ site }: { site: typeof SiteContent }) {
+export function Footer({ site, cookieSettings = false }: { site: typeof SiteContent; cookieSettings?: boolean }) {
   return (
     <footer className={styles.footer}>
       <div className={`wrap ${styles.inner}`}>
@@ -24,7 +25,7 @@ export function Footer({ site }: { site: typeof SiteContent }) {
           </div>
         </div>
         <div className={styles.bottom}>
-          <span>{site.footer.copyright}</span>
+          <span>{site.footer.copyright}{cookieSettings && <> · <CookieSettingsLink /></>}</span>
           <span>{site.tagline}</span>
         </div>
       </div>

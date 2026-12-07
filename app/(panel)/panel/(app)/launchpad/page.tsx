@@ -1,3 +1,4 @@
+import { Conversion } from '@/components/tracking/Tracking';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Icon } from '@/components/Icon';
@@ -5,7 +6,7 @@ import { AutoRefresh } from '@/components/panel/AutoRefresh';
 import { Board } from '@/components/launchpad/Board';
 import { NewService } from '@/components/launchpad/NewService';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
-import { getEntitlements } from '@/lib/launchpad/entitlements';
+import { getEntitlements, launchpadService } from '@/lib/launchpad/entitlements';
 import { GITHUB_NOTICES, loadBoard } from '@/lib/launchpad/board';
 import { githubConfigured } from '@/lib/launchpad/github';
 import { storageFor } from '@/lib/launchpad/storage';
@@ -35,6 +36,10 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
   ]);
   if (ent.source === 'none' && board.total === 0) redirect('/panel/launchpad/plans?need=1');
 
+  // A plan was just bought: the ad conversion carries its price
+  const welcomeSvc = sp.welcome ? await launchpadService(organisation.id) : null;
+  const welcomePlan = welcomeSvc && typeof welcomeSvc.plan === 'object' ? welcomeSvc.plan : null;
+  const welcomePrice = welcomePlan ? (welcomeSvc!.interval === 'year' && welcomePlan.yearlyPrice ? welcomePlan.yearlyPrice : welcomePlan.monthlyPrice) ?? undefined : undefined;
   const usedGb = Math.round(((disk?.usedBytes ?? 0) / 1024 ** 3) * 10) / 10;
   const canManage = role === 'owner' || role === 'developer';
   const full = ent.maxApps === 0
@@ -69,6 +74,7 @@ export default async function LaunchpadHome({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
+      {sp.welcome && welcomeSvc && <Conversion kind="purchase" id={`launchpad-${welcomeSvc.id}`} value={welcomePrice} currency="USD" />}
       {sp.welcome && <div className={`${p.notice} ${p.noticeOk}`} role="status"><Icon name="check" size={16} /><span><strong>Your {ent.plan} plan is active.</strong> {board.total ? 'Your allowance applies to all your apps now.' : 'Deploy your first app: connect GitHub and pick a repository.'}</span></div>}
       {providerName() === 'mock' && (
         <div className={`${p.notice} ${p.noticeInfo}`}><Icon name="sparkle" size={16} /><span><strong>Preview mode.</strong> Deployments are simulated with demo repositories while Launchpad’s servers are being set up. Everything else works as it will for real.</span></div>

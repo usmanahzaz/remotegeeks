@@ -1,3 +1,4 @@
+import { Conversion } from '@/components/tracking/Tracking';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AutoRefresh } from '@/components/panel/AutoRefresh';
@@ -41,6 +42,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   return (
     <>
       <AutoRefresh active={busy} />
+      {paid === '1' && order.paidAt && <Conversion kind="purchase" id={`order-${order.reference}`} value={order.total} currency="USD" />}
       <PageHead
         title={order.status === 'completed' ? 'You’re all set' : order.status === 'awaiting_payment' ? 'Waiting for payment' : order.status === 'attention' ? 'We hit a snag' : 'Setting things up'}
         lead={<>Order {order.reference} · {formatUsd(order.total)} · {formatDate(order.createdAt)}</>}

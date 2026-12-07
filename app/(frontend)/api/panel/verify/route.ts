@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { audit } from '@/cms/audit';
 import { isSafeNext } from '@/lib/panel/next';
 import { clearResume, clearSignupProof, getCustomer, getPayloadClient, getResume, requestMeta, signupProofCustomer, startCustomerSession } from '@/lib/panel/session';
@@ -36,6 +37,9 @@ export async function GET(req: Request) {
     return expired();
   }
   const meta = await requestMeta();
+  // Ad conversion "sign-up": picked up once by the page tags, and only if the visitor allowed them
+  const host = new URL(origin).hostname;
+  (await cookies()).set('rg-conv', `sign_up:c${customer.id}`, { path: '/', maxAge: 3600, sameSite: 'lax', secure: origin.startsWith('https:'), httpOnly: false, ...(/(^|\.)remotegeeks\.com$/.test(host) ? { domain: '.remotegeeks.com' } : {}) });
   await audit(payload, { action: 'customer.email_verified', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'customers', entityId: String(customer.id), ...meta });
 
   if ((await signupProofCustomer()) === customer.id && (await startCustomerSession(payload, customer.id))) {
