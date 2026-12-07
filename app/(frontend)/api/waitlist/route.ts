@@ -36,7 +36,9 @@ export async function POST(request: Request) {
     const payload = await getPayload({ config });
     const { docs } = await payload.find({ collection: 'early-access', where: { email: { equals: data.email } }, limit: 1, overrideAccess: true });
     if (docs[0]) {
-      await payload.update({ collection: 'early-access', id: docs[0].id, overrideAccess: true, data });
+      // Already on the list: anyone can type any email, so the existing details are never replaced. A new message is
+      // added for staff to read, and no email is sent (nothing to send to an address we can't confirm is theirs)
+      if (data.message) await payload.update({ collection: 'early-access', id: docs[0].id, overrideAccess: true, data: { message: `${docs[0].message ? `${docs[0].message}\n\n` : ''}[${new Date().toISOString().slice(0, 10)}] ${data.message}`.slice(0, 5000) } });
     } else {
       await payload.create({ collection: 'early-access', overrideAccess: true, data: { ...data, status: 'new' } });
       await payload
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
           subject: 'You’re on the RemoteGeeks early access list',
           html: layout(
             'Thanks for your interest',
-            `<p>Hi ${data.name.replace(/[<>&"']/g, '')}, thanks for asking about early access to RemoteGeeks.</p><p>We’re signing our first customers on founding contracts and will get back to you within one working day.</p>`,
+            `<p>Hi ${data.name.replace(/[<>&"']/g, '').replace(/https?:\/\/\S+|www\.\S+/gi, '').slice(0, 60)}, thanks for asking about early access to RemoteGeeks.</p><p>We’re signing our first customers on founding contracts and will get back to you within one working day.</p>`,
           ),
         })
         .catch((err: unknown) => payload.logger.error({ err }, 'waitlist confirmation email failed'));

@@ -24,6 +24,8 @@ export type BillingState = {
   suspendedAt?: string | null;
   deleteAfter?: string | null;
   notices: Record<string, boolean>;
+  /** Apps of the account are paused by billing (possibly by an earlier, ended subscription). */
+  orgSuspended?: boolean;
 };
 export type Action =
   | 'applyLimits' | 'startGrace' | 'suspend' | 'resume' | 'scheduleDeletion'
@@ -37,9 +39,10 @@ export function billingDecision(s: BillingState, now: number, cfg: { graceDays: 
 
   if (good) {
     // Paid (again): lift billing suspensions, clear grace, apply the plan's limits (upgrade = immediate)
-    if (s.suspendedAt || s.deleteAfter) { actions.push('resume'); if (s.suspendedAt) actions.push('warnResumed'); }
+    // Includes a new subscription after an old one ended: its apps were paused by the old one, and must start again
+    if (s.suspendedAt || s.deleteAfter || s.orgSuspended) { actions.push('resume'); if (s.suspendedAt || s.orgSuspended) actions.push('warnResumed'); }
     if (s.graceEndsAt || s.suspendedAt || s.deleteAfter) Object.assign(patch, { graceEndsAt: null, suspendedAt: null, deleteAfter: null });
-    if (s.prevStatus !== s.status || s.planId !== s.prevPlanId || s.suspendedAt) actions.push('applyLimits');
+    if (s.prevStatus !== s.status || s.planId !== s.prevPlanId || s.suspendedAt || s.orgSuspended) actions.push('applyLimits');
     return { actions, patch };
   }
 
@@ -81,14 +84,25 @@ export async function suspendOrganisation(payload: Payload, orgId: number, reaso
   const { getProvider } = await import('./provider');
   const provider = getProvider();
   const apps = await payload.find({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: orgId } }, { status: { not_equals: 'suspended' } }] }, limit: 500, depth: 0, overrideAccess: true });
+  const failed: string[] = [];
   for (const a of apps.docs) {
-    if (a.providerRef) await provider.stop(a.providerRef).catch((err) => console.error('[launchpad] suspend stop failed', a.ref, err));
+    // A build in progress would start the app again when it finishes: cancel it first
+    const inFlight = await payload.find({ collection: 'launchpad-deployments', where: { and: [{ app: { equals: a.id } }, { status: { in: ['queued', 'building', 'deploying'] } }] }, limit: 20, depth: 0, overrideAccess: true });
+    for (const d of inFlight.docs) {
+      if (d.providerRef) await provider.cancelDeployment(d.providerRef).catch((err) => console.error('[launchpad] suspend cancel failed', a.ref, err));
+      await payload.update({ collection: 'launchpad-deployments', id: d.id, overrideAccess: true, data: { status: 'cancelled', finishedAt: new Date().toISOString() } });
+    }
+    if (a.providerRef) await provider.stop(a.providerRef).catch((err) => { failed.push(a.ref); console.error('[launchpad] suspend stop failed', a.ref, err); });
     await payload.update({ collection: 'launchpad-apps', id: a.id, overrideAccess: true, data: { status: 'suspended', suspendedReason: reason, suspendedBy: 'billing' } });
   }
   const dbs = await payload.find({ collection: 'launchpad-databases', where: { and: [{ organisation: { equals: orgId } }, { status: { equals: 'running' } }] }, limit: 200, depth: 0, overrideAccess: true });
   for (const d of dbs.docs) {
     if (d.providerRef) await provider.stopDatabase(d.providerRef).catch((err) => console.error('[launchpad] suspend db stop failed', d.id, err));
     await payload.update({ collection: 'launchpad-databases', id: d.id, overrideAccess: true, data: { status: 'suspended' } });
+  }
+  if (failed.length) {
+    const { notifyStaff } = await import('@/lib/orders/notify');
+    await notifyStaff(payload, 'Launchpad: apps still running after suspension', `These apps could not be stopped (${reason}): ${failed.join(', ')}. Stop them on the server by hand.`).catch(() => undefined);
   }
   const { setDomainsEnabled } = await import('./domains');
   await setDomainsEnabled(payload, orgId, false, reason);
@@ -140,10 +154,16 @@ export async function onLaunchpadServiceChange(payload: Payload, service: Servic
     status: service.status, prevStatus: previous?.status ?? null,
     planId: service.plan ? idOf(service.plan) : null, prevPlanId: previous?.plan ? idOf(previous.plan) : null,
     graceEndsAt: lb.graceEndsAt, suspendedAt: lb.suspendedAt, deleteAfter: lb.deleteAfter, notices,
+    orgSuspended: (service.status === 'active' || service.status === 'provisioning') && !lb.suspendedAt
+      ? (await payload.count({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: orgId } }, { status: { equals: 'suspended' } }, { suspendedBy: { equals: 'billing' } }] }, overrideAccess: true })).totalDocs > 0
+      : false,
   }, Date.now(), cfg);
   const reachedPending = !!lb.pendingPlan && !!service.plan && idOf(lb.pendingPlan) === idOf(service.plan);
   if (!actions.length && !Object.keys(patch).length && !reachedPending) return;
 
+  // The new billing state is saved before acting on it: the allowance read below (resume, limits) must already see
+  // the suspension lifted, or a customer who just paid would get "nothing included" limits
+  if (Object.keys(patch).length) await payload.update({ collection: 'services', id: service.id, overrideAccess: true, context: { skipAudit: true }, data: { launchpadBilling: { ...lb, ...patch } } });
   for (const a of actions) {
     switch (a) {
       case 'resume': await resumeOrganisation(payload, orgId); break;
@@ -173,5 +193,11 @@ export async function onLaunchpadServiceChange(payload: Payload, service: Servic
 /** Worker tick: grace expiry and retention reminders happen with time, not just on Stripe events. */
 export async function billingTick(payload: Payload) {
   const { docs } = await payload.find({ collection: 'services', where: { and: [{ product: { equals: 'launchpad' } }, { status: { in: ['past_due', 'cancelled', 'suspended'] } }] }, limit: 200, depth: 0, overrideAccess: true });
-  for (const s of docs) await onLaunchpadServiceChange(payload, s, s).catch((err) => console.error('[launchpad] billing tick failed', s.id, err));
+  const { launchpadService } = await import('./entitlements');
+  for (const s of docs) {
+    // An ended subscription replaced by a newer one: no more grace, suspension or deletion notices from the old one
+    const current = await launchpadService(idOf(s.organisation));
+    if (current && current.id !== s.id) continue;
+    await onLaunchpadServiceChange(payload, s, s).catch((err) => console.error('[launchpad] billing tick failed', s.id, err));
+  }
 }

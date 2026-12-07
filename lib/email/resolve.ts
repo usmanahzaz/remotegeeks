@@ -79,3 +79,13 @@ export async function lookupAt(servers: string[], name: string, type: 'MX' | 'TX
   }
 }
 
+
+/**
+ * Is public DNS answering at all right now? Asked before a "ready" email service is moved back to "records missing":
+ * an outage of the resolvers looks exactly like missing records, and must not undo a working setup.
+ */
+export async function dnsAnswering(): Promise<boolean> {
+  try { if ((await doh('cloudflare.com', 'NS')).length) return true; } catch { /* try plain DNS */ }
+  if (!(await udpUsable())) return false;
+  try { return (await udp(['1.1.1.1', '8.8.8.8'], 'cloudflare.com', 'NS')).length > 0; } catch { return false; }
+}

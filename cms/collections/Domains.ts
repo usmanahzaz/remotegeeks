@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
@@ -9,7 +9,7 @@ export const Domains: CollectionConfig = {
   admin: { group: 'Customers', useAsTitle: 'name', defaultColumns: ['name', 'organisation', 'status', 'expiresAt', 'autoRenew', 'lastSyncedAt'], listSearchableFields: ['name'] },
   defaultSort: 'name',
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     create: staff('admin', 'billing', 'support'),
     update: staff('admin', 'billing', 'support'),
     delete: staff('admin'),

@@ -21,6 +21,14 @@ export type DnsPlan = {
 
 const sameValue = (a: string, b: string) => normTxt(a.replace(/\.$/, '')) === normTxt(b.replace(/\.$/, ''));
 
+/** A TXT value as the record means it: surrounding quotes removed and quoted parts joined ("a" "b" → ab). */
+export function unquoteTxt(v: string): string {
+  const t = v.trim();
+  if (!t.startsWith('"')) return t;
+  const parts = [...t.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
+  return parts.length ? parts.join('') : t.replace(/^"|"$/g, '');
+}
+
 export function planDnsChanges(required: RequiredRecord[], current: DnsRecord[]): DnsPlan {
   const plan: DnsPlan = { add: [], replace: [], oldMx: [], kept: [] };
   const wantedMx = new Set(required.filter((r) => r.purpose === 'MX').map((r) => r.value.toLowerCase().replace(/\.$/, '')));
@@ -33,8 +41,10 @@ export function planDnsChanges(required: RequiredRecord[], current: DnsRecord[])
       const include = rec.value.match(/include:\S+/)?.[0] ?? '';
       if (!spf) plan.add.push({ type: 'TXT', host: rec.host, value: rec.value, ttl: 3600, purpose: 'SPF' });
       else if (include && !normTxt(spf.value).includes(include.toLowerCase())) {
-        // keep every existing sender; slot Titan in before the final all-mechanism
-        const merged = /\s[~?+-]?all\s*$/i.test(spf.value) ? spf.value.replace(/\s([~?+-]?all)\s*$/i, ` ${include} $1`) : `${spf.value.trim()} ${include}`;
+        // keep every existing sender; slot Titan in before the final all-mechanism. Work on the unquoted text (some
+        // DNS hosts return TXT values in quotes, or split into several quoted parts) so the result is a valid record
+        const bare = unquoteTxt(spf.value);
+        const merged = /\s[~?+-]?all\s*$/i.test(bare) ? bare.replace(/\s([~?+-]?all)\s*$/i, ` ${include} $1`) : `${bare.trim()} ${include}`;
         plan.replace.push({ from: spf, to: { ...spf, value: merged }, purpose: 'SPF' });
       } else plan.kept.push('SPF already includes our mail servers');
     } else if (rec.purpose === 'DMARC') {

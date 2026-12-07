@@ -1,5 +1,5 @@
 import type { CollectionConfig, Where } from 'payload';
-import { anyStaff, isCustomerUser, nobody, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, staff } from '../access';
 import { customerOrgIds } from './Organisations';
 
 /** One message in a ticket. Internal notes are never visible to customers. */
@@ -10,7 +10,7 @@ export const TicketMessages: CollectionConfig = {
   defaultSort: 'createdAt',
   access: {
     read: async ({ req }) =>
-      isCustomerUser(req.user) ? ({ and: [{ organisation: { in: await customerOrgIds(req) } }, { internal: { not_equals: true } }] } as Where) : (anyStaff({ req }) as boolean),
+      isCustomerUser(req.user) ? ({ and: [{ organisation: { in: await customerOrgIds(req) } }, { internal: { not_equals: true } }] } as Where) : (customerStaff({ req }) as boolean),
     create: nobody, // written by the portal and the ticket reply hook
     update: nobody,
     delete: staff('admin'),

@@ -1,5 +1,5 @@
 import { APIError, type CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, staff, staffField, staffOnlyField } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
@@ -36,7 +36,7 @@ export const OrderItems: CollectionConfig = {
   admin: { group: 'Orders', useAsTitle: 'label', defaultColumns: ['label', 'kind', 'status', 'attempts', 'lastError', 'nextAttemptAt'] },
   defaultSort: '-createdAt',
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     create: staff('admin', 'billing'),
     update: staff('admin', 'billing', 'support'),
     delete: nobody,
@@ -74,16 +74,17 @@ export const OrderItems: CollectionConfig = {
       { name: 'years', type: 'number', min: 1, max: 10, defaultValue: 1 },
       { name: 'quantity', type: 'number', min: 1, defaultValue: 1, admin: { description: 'Mailboxes, for email' } },
       { name: 'amount', type: 'number', required: true, min: 0, admin: { step: 0.01, description: 'What the customer paid for this item (USD)' } },
-      { name: 'cost', type: 'number', min: 0, label: 'Wholesale cost', admin: { step: 0.01, description: 'What the supplier charges us for this item (USD), recorded when it is provisioned. Editable.' } },
-      { name: 'paymentFee', type: 'number', min: 0, admin: { step: 0.01, description: 'This item’s share of the card processing fee (USD), recorded from Stripe' } },
+      { name: 'cost', type: 'number', min: 0, label: 'Wholesale cost', access: { read: staffOnlyField }, admin: { step: 0.01, description: 'What the supplier charges us for this item (USD), recorded when it is provisioned. Editable.' } },
+      { name: 'paymentFee', type: 'number', min: 0, access: { read: staffOnlyField }, admin: { step: 0.01, description: 'This item’s share of the card processing fee (USD), recorded from Stripe' } },
     ] },
     { type: 'row', fields: [
-      { name: 'status', type: 'select', required: true, defaultValue: 'awaiting_payment', index: true, options: ITEM_STATUSES.map((s) => ({ ...s })) },
+      // Money-related: only billing staff and admins change the status (support uses "Retry now")
+      { name: 'status', type: 'select', required: true, defaultValue: 'awaiting_payment', index: true, access: { update: staffField('billing', 'admin') }, options: ITEM_STATUSES.map((s) => ({ ...s })) },
       { name: 'attempts', type: 'number', defaultValue: 0, admin: { readOnly: true } },
       { name: 'nextAttemptAt', type: 'date', index: true, admin: { date: { pickerAppearance: 'dayAndTime' }, description: 'Clear it to retry now' } },
     ] },
     { name: 'retryNow', type: 'checkbox', label: 'Retry now', admin: { description: 'Tick and save to queue a failed or stuck item again (clears the error and attempt count).', condition: (data) => ['failed', 'waiting_funds', 'waiting_supplier', 'provisioning'].includes(data?.status) } },
-    { name: 'lastError', type: 'textarea', admin: { readOnly: true } },
+    { name: 'lastError', type: 'textarea', access: { read: staffOnlyField }, admin: { readOnly: true } },
     { name: 'statusNote', type: 'text', admin: { description: 'Shown to the customer while it is in progress' } },
     {
       name: 'details',
@@ -92,8 +93,8 @@ export const OrderItems: CollectionConfig = {
       admin: { description: 'Nameservers, privacy, registrant contact, plan. The transfer code is stored encrypted.' },
     },
     { type: 'row', fields: [
-      { name: 'supplierOrderId', type: 'text', index: true, admin: { readOnly: true } },
-      { name: 'supplierStatus', type: 'text', admin: { readOnly: true } },
+      { name: 'supplierOrderId', type: 'text', index: true, access: { read: staffOnlyField }, admin: { readOnly: true } },
+      { name: 'supplierStatus', type: 'text', access: { read: staffOnlyField }, admin: { readOnly: true } },
     ] },
     { type: 'row', fields: [
       { name: 'service', type: 'relationship', relationTo: 'services', admin: { readOnly: true } },
@@ -103,7 +104,7 @@ export const OrderItems: CollectionConfig = {
       name: 'refund',
       type: 'group',
       label: 'Refund',
-      access: { read: ({ req }) => !isCustomerUser(req.user) },
+      access: { read: ({ req }) => !isCustomerUser(req.user), update: staffField('billing', 'admin') },
       admin: { description: 'Tick “Refund now” and save to refund this item through Stripe. The customer is emailed.' },
       fields: [
         { type: 'row', fields: [

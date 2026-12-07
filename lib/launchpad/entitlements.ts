@@ -67,7 +67,8 @@ export async function getEntitlements(organisationId: number): Promise<Entitleme
     const plan = typeof service.plan === 'object' && service.plan ? service.plan : service.plan ? await payload.findByID({ collection: 'plans', id: idOf(service.plan), depth: 0, overrideAccess: true }).catch(() => null) : null;
     const base = { plan: plan?.name ?? 'Launchpad', source: 'plan' as const, serviceId: service.id, planId: plan?.id ?? null, interval: (service.interval ?? 'month') as 'month' | 'year' };
     if (service.status === 'suspended' || service.launchpadBilling?.suspendedAt) return { ...base, state: 'suspended', ...NOTHING, cpus: plan ? fromPlan(plan).cpus : 0.5, memoryMb: plan ? fromPlan(plan).memoryMb : 512 };
-    if (plan) return { ...base, state: service.status === 'past_due' ? 'grace' : 'active', ...fromPlan(plan) };
+    // Extra usage is only billable on monthly subscriptions (Stripe meters); yearly plans stop at their allowance
+    if (plan) { const p = fromPlan(plan); return { ...base, state: service.status === 'past_due' ? 'grace' : 'active', ...p, allowOverage: p.allowOverage && base.interval === 'month' }; }
   }
   const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
   if (settings?.trialEnabled === false) return { plan: 'No plan', source: 'none', state: 'none', serviceId: null, planId: null, interval: null, ...NOTHING };

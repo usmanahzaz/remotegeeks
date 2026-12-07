@@ -9,5 +9,7 @@ export const StripeEvents: CollectionConfig = {
   fields: [
     { name: 'eventId', type: 'text', required: true, unique: true, index: true },
     { name: 'type', type: 'text', index: true },
+    // Set once the event was handled completely; a claim without it belongs to a handler still running (or one that crashed)
+    { name: 'handledAt', type: 'date' },
   ],
 };

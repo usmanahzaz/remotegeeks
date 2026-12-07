@@ -6,6 +6,7 @@ import { decrypt, encrypt } from '@/lib/crypto';
 import { getProvider, ProviderError, type DatabaseConnection, type DatabaseEngine } from './provider';
 import { getEntitlements } from './entitlements';
 import { specOf, slugify } from './service';
+import { oneAtATime, isGone } from '@/lib/db-lock';
 
 /**
  * Variables, app settings and databases. Callers have already checked the customer may change this app.
@@ -42,16 +43,21 @@ export async function revealEnv(appId: number, key: string, actor: Actor): Promi
 export function parseDotEnv(text: string): { vars: { key: string; value: string }[]; errors: string[] } {
   const vars: { key: string; value: string }[] = [];
   const errors: string[] = [];
+  // Plain string handling, no backtracking patterns: a crafted line can't make this slow (it runs on untrusted files)
   text.split(/\r?\n/).forEach((raw, i) => {
-    const line = raw.trim();
+    if (raw.length > 33_000) return errors.push(`Line ${i + 1}: too long (32 KB maximum)`);
+    let line = raw.trim();
     if (!line || line.startsWith('#')) return;
-    const m = /^(?:export\s+)?([^=\s]+)\s*=\s*(.*)$/.exec(line);
-    if (!m) return errors.push(`Line ${i + 1}: expected NAME=value`);
-    if (!ENV_KEY.test(m[1])) return errors.push(`Line ${i + 1}: “${m[1]}” isn’t a valid name`);
-    let v = m[2];
-    if (/^".*"$/.test(v)) v = v.slice(1, -1).replace(/\\n/g, '\n').replace(/\\"/g, '"');
-    else if (/^'.*'$/.test(v)) v = v.slice(1, -1);
-    else v = v.replace(/\s+#.*$/, '');
+    if (line.startsWith('export ') || line.startsWith('export\t')) line = line.slice(7).trimStart();
+    const eq = line.indexOf('=');
+    if (eq <= 0) return errors.push(`Line ${i + 1}: expected NAME=value`);
+    const key = line.slice(0, eq).trim();
+    if (!ENV_KEY.test(key)) return errors.push(`Line ${i + 1}: “${key.slice(0, 60)}” isn’t a valid name`);
+    let v = line.slice(eq + 1).trim();
+    const m = [key, key, v] as const;
+    if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1).split('\\n').join('\n').split('\\"').join('"');
+    else if (v.length >= 2 && v.startsWith("'") && v.endsWith("'")) v = v.slice(1, -1);
+    else { const hash = v.search(/\s#/); if (hash >= 0) v = v.slice(0, hash).trimEnd(); }
     const existing = vars.findIndex((x) => x.key === m[1]);
     if (existing >= 0) vars.splice(existing, 1);
     vars.push({ key: m[1], value: v });
@@ -159,14 +165,19 @@ export async function createDatabase(projectId: number, engine: DatabaseEngine, 
   const project = await payload.findByID({ collection: 'launchpad-projects', id: projectId, depth: 0, overrideAccess: true });
   const orgId = idOf(project.organisation);
   const ent = await getEntitlements(orgId);
-  const count = await payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: orgId } }, overrideAccess: true });
-  if (count.totalDocs >= ent.maxDatabases) throw new ProviderError(`Your plan includes ${ent.maxDatabases} database${ent.maxDatabases === 1 ? '' : 's'}. Delete one or upgrade to add more.`);
   if (!['postgresql', 'mysql', 'redis'].includes(engine)) throw new ProviderError('Choose PostgreSQL, MySQL or Redis.');
   const clean = slugify(name || engine).slice(0, 40);
-  const db = await payload.create({ collection: 'launchpad-databases', overrideAccess: true, data: { organisation: orgId, project: projectId, name: clean, engine, status: 'creating' } });
+  // Limit checked and row created one request at a time per account (parallel requests can't both get "the last one")
+  const db = await oneAtATime(payload, `lp-dbs:${orgId}`, async () => {
+    const count = await payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: orgId } }, overrideAccess: true });
+    if (count.totalDocs >= ent.maxDatabases) throw new ProviderError(`Your plan includes ${ent.maxDatabases} database${ent.maxDatabases === 1 ? '' : 's'}. Delete one or upgrade to add more.`);
+    return payload.create({ collection: 'launchpad-databases', overrideAccess: true, data: { organisation: orgId, project: projectId, name: clean, engine, status: 'creating' } });
+  });
   try {
     const settings = await payload.findGlobal({ slug: 'launchpad-settings', depth: 0, overrideAccess: true }).catch(() => null);
     const { ref } = await getProvider().createDatabase(project.providerRef ?? '', { engine, name: clean, serverRef: settings?.defaultServerRef || null });
+    // Recorded straight away, so a failure below never leaves a database on the server that we don't know about
+    await payload.update({ collection: 'launchpad-databases', id: db.id, overrideAccess: true, data: { providerRef: ref } });
     const conn = await getProvider().getDatabaseConnectionInfo(ref);
     await payload.update({ collection: 'launchpad-databases', id: db.id, overrideAccess: true, data: { providerRef: ref, status: 'running', connectionEncrypted: encrypt(JSON.stringify(conn)) } });
   } catch (err) {
@@ -214,7 +225,7 @@ export async function deleteDatabase(db: LaunchpadDatabase, actor: Actor) {
     const app = await payload.findByID({ collection: 'launchpad-apps', id: appId, depth: 0, overrideAccess: true }).catch(() => null);
     if (app) await linkDatabase(db, app, false, actor);
   }
-  if (db.providerRef) await getProvider().deleteDatabase(db.providerRef);
+  if (db.providerRef) await getProvider().deleteDatabase(db.providerRef).catch((err) => { if (!isGone(err)) throw err; }); // already gone is fine
   await payload.delete({ collection: 'launchpad-databases', id: db.id, overrideAccess: true });
   await audit(payload, { action: 'launchpad.database_deleted', ...who(actor), entity: 'launchpad-databases', entityId: String(db.id), meta: { name: db.name, engine: db.engine } });
 }

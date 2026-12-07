@@ -1,5 +1,5 @@
 import type { Access, CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
 import { auditHooks } from '../audit';
 
 /** Orgs the current customer is a member of (by role, optionally). */
@@ -23,7 +23,7 @@ export const Organisations: CollectionConfig = {
   slug: 'organisations',
   admin: { useAsTitle: 'name', group: 'Customers', defaultColumns: ['name', 'billingEmail', 'createdAt'] },
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { id: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { id: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     update: async ({ req }) =>
       isCustomerUser(req.user) ? { id: { in: await customerOrgIds(req, ['owner', 'billing']) } } : (staff('support', 'billing')({ req }) as boolean),
     create: staff('support'),
@@ -61,6 +61,8 @@ export const Organisations: CollectionConfig = {
       fields: [
         { name: 'customerId', type: 'text', admin: { readOnly: true } },
         { name: 'contactId', type: 'text', label: 'Default contact ID', admin: { readOnly: true } },
+        // Which owner details that contact holds: a different set at checkout gets its own contact
+        { name: 'contactKey', type: 'text', admin: { hidden: true } },
       ],
     },
     { name: 'staffNotes', type: 'textarea', access: { read: ({ req }) => !isCustomerUser(req.user), create: ({ req }) => !isCustomerUser(req.user), update: ({ req }) => !isCustomerUser(req.user) }, admin: { position: 'sidebar' } },

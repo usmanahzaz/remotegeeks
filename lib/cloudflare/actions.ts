@@ -62,15 +62,21 @@ export async function connectDomainToCloudflare(_: CfState, fd: FormData): Promi
   try {
     const zone = await api.createZone(name, conn.accountId);
     // Carry over records from RemoteGeeks DNS so the website and email keep working
+    // Every record must arrive in Cloudflare before the nameservers switch, or the website or email would stop: if
+    // any copy fails, nothing is switched and the customer is told which records to check
     if (domain.dnsMode === 'supplier') {
       const s = await getRegistrar(payload);
-      const current = s ? await s.registrar.listDns(name).catch(() => []) : [];
+      if (!s) return { error: 'We can’t read this domain’s DNS records right now, so nothing was changed. Try again in a few minutes.' };
+      let current: Awaited<ReturnType<typeof s.registrar.listDns>>;
+      try { current = await s.registrar.listDns(name); } catch { return { error: 'We couldn’t read this domain’s current DNS records, so nothing was changed. Try again in a few minutes.' }; }
       const existing = await api.listRecords(zone.id, name).catch(() => []);
+      const failed: string[] = [];
       for (const r of current) {
         if (!existing.some((x) => x.type === r.type && x.host === r.host && x.value.replace(/\.$/, '') === r.value.replace(/\.$/, ''))) {
-          await api.addRecord(zone.id, name, { ...r, proxied: false }).catch(() => {});
+          await api.addRecord(zone.id, name, { ...r, proxied: false }).catch(() => { failed.push(`${r.type} ${r.host === '@' ? name : `${r.host}.${name}`}`); });
         }
       }
+      if (failed.length) return { error: `Cloudflare didn’t accept ${failed.length} record${failed.length === 1 ? '' : 's'} (${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}), so your nameservers were not switched. Add them in Cloudflare, then try again.` };
     }
     if (zone.nameservers.length < 2) return { error: 'Cloudflare didn’t return nameservers for this domain yet. Try again in a minute.' };
     await switchToCloudflare(payload, domain, zone.nameservers);
@@ -106,7 +112,8 @@ export async function removeCloudflareConnection(_: CfState, fd: FormData): Prom
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'cloudflare-connections', where: { id: { equals: id }, organisation: { equals: ctx.organisation.id } }, limit: 1, depth: 0, overrideAccess: true });
   if (!docs[0]) return { error: 'Not found.' };
-  const { totalDocs } = await payload.count({ collection: 'domains', where: { 'cloudflare.connection': { equals: id }, dnsMode: { equals: 'cloudflare' } }, overrideAccess: true });
+  // Only domains still with us count: a domain that's gone (expired, transferred away) no longer needs the connection
+  const { totalDocs } = await payload.count({ collection: 'domains', where: { 'cloudflare.connection': { equals: id }, dnsMode: { equals: 'cloudflare' }, status: { not_in: ['gone', 'expired'] } }, overrideAccess: true });
   if (totalDocs) return { error: `${totalDocs} domain${totalDocs > 1 ? 's use' : ' uses'} this account. Switch ${totalDocs > 1 ? 'their' : 'its'} nameservers first.` };
   await payload.delete({ collection: 'cloudflare-connections', id, overrideAccess: true });
   await audit(payload, { action: 'cloudflare.disconnected', actorType: 'customer', actorId: String(ctx.customer.id), actorEmail: ctx.customer.email, entity: 'cloudflare-connections', entityId: String(id) });

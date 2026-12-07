@@ -1,5 +1,5 @@
 import { getPayloadClient } from '@/lib/panel/session';
-import { agentAuthorised, requestOrigin } from '@/lib/launchpad/storage';
+import { agentAuthorised } from '@/lib/launchpad/storage';
 import { agentSeen, desiredBackups, saveBackupList, saveJobUpdate, type ReportedSnapshot } from '@/lib/launchpad/backups';
 
 export const dynamic = 'force-dynamic';
@@ -11,14 +11,14 @@ export const dynamic = 'force-dynamic';
  * Authorization: Bearer <Google identity token of the app server>, as for the storage agent.
  */
 export async function GET(req: Request) {
-  if (!(await agentAuthorised(req.headers.get('authorization'), requestOrigin(req)))) return new Response('Unauthorized', { status: 401 });
+  if (!(await agentAuthorised(req.headers.get('authorization')))) return new Response('Unauthorized', { status: 401 });
   const payload = await getPayloadClient();
   await agentSeen(payload);
   return Response.json(await desiredBackups(payload), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: Request) {
-  if (!(await agentAuthorised(req.headers.get('authorization'), requestOrigin(req)))) return new Response('Unauthorized', { status: 401 });
+  if (!(await agentAuthorised(req.headers.get('authorization')))) return new Response('Unauthorized', { status: 401 });
   let body: { type?: string; org?: number; app?: string; snapshots?: ReportedSnapshot[]; job?: number; status?: 'running' | 'done' | 'failed'; error?: string };
   try { body = await req.json(); } catch { return new Response('Bad JSON', { status: 400 }); }
   const payload = await getPayloadClient();

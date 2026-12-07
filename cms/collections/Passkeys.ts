@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, nobody, staff } from '../access';
+import { anyStaff, customerStaff, nobody, staff } from '../access';
 import { auditHooks } from '../audit';
 
 /**
@@ -12,7 +12,7 @@ export const Passkeys: CollectionConfig = {
   labels: { singular: 'Passkey', plural: 'Passkeys' },
   admin: { group: 'Customers', useAsTitle: 'name', defaultColumns: ['name', 'customer', 'createdAt', 'lastUsedAt'] },
   access: {
-    read: anyStaff,
+    read: customerStaff,
     create: nobody,
     update: nobody,
     delete: staff('support', 'admin'),

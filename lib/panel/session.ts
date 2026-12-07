@@ -60,7 +60,9 @@ export async function startCustomerSession(payload: Payload, customerId: number,
   const collectionConfig = payload.collections.customers.config;
   type Raw = { id: number; email: string; _verified?: boolean; lockUntil?: string | null; twoFactorMethod?: string | null; sessions?: { id: string; createdAt?: string | Date; expiresAt: string | Date }[] };
   const user = (await payload.db.findOne({ collection: 'customers', where: { id: { equals: customerId } } })) as Raw | null;
-  if (!user || !user._verified || (user.lockUntil && new Date(user.lockUntil) > new Date())) return false;
+  // No password is used here (confirmation link, passkey, finished second step), so the password lock-out doesn't
+  // apply: someone who only knows the email can't lock the real owner out of their passkey this way
+  if (!user || !user._verified) return false;
   // Accounts with two-step sign-in only get a session here once the code has been checked (lib/panel/two-factor-actions.ts)
   if (user.twoFactorMethod && user.twoFactorMethod !== 'off' && !opts.twoFactorPassed) return false;
   let sid: string | undefined;

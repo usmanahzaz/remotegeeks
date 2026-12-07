@@ -22,12 +22,13 @@ export async function refundItem(payload: Payload, item: OrderItem, req?: Payloa
   if (isStripeConfigured()) {
     const stripe = getStripe();
     let paymentIntent = order.stripePaymentIntentId ?? undefined;
-    if (!paymentIntent && order.stripeSubscriptionId) {
-      // Email plans: refund the subscription's latest invoice payment
-      const sub = await stripe.subscriptions.retrieve(order.stripeSubscriptionId, { expand: ['latest_invoice.payment_intent'] });
-      const inv = sub.latest_invoice as (Stripe.Invoice & { payment_intent?: string | Stripe.PaymentIntent }) | null;
-      paymentIntent = typeof inv?.payment_intent === 'string' ? inv.payment_intent : inv?.payment_intent?.id;
+    // Subscription orders (email, Workspace, their renewals) were paid through an invoice: refund that invoice's payment
+    let invoiceId = order.stripeInvoiceId ?? undefined;
+    if (!paymentIntent && !invoiceId && order.stripeSubscriptionId) {
+      const sub = await stripe.subscriptions.retrieve(order.stripeSubscriptionId);
+      invoiceId = typeof sub.latest_invoice === 'string' ? sub.latest_invoice : sub.latest_invoice?.id;
     }
+    if (!paymentIntent && invoiceId) paymentIntent = await paidIntentOfInvoice(stripe, invoiceId);
     if (!paymentIntent) return { error: 'No Stripe payment found for this order' };
     const refund = await stripe.refunds.create(
       { payment_intent: paymentIntent, amount: toCents(amount), reason: 'requested_by_customer', metadata: { orderId: String(order.id), orderItemId: String(item.id) } },
@@ -47,4 +48,12 @@ export async function refundItem(payload: Payload, item: OrderItem, req?: Payloa
   await refreshOrderStatus(payload, order.id);
   await notifyCustomer(payload, item.organisation as number, `Refund for ${item.label}`, refundHtml(item.label, amount));
   return { ok: true, amount };
+}
+
+/** The payment intent that paid an invoice (current Stripe API: invoice payments, no payment_intent on the invoice). */
+export async function paidIntentOfInvoice(stripe: Stripe, invoiceId: string): Promise<string | undefined> {
+  const { data } = await stripe.invoicePayments.list({ invoice: invoiceId, limit: 10 });
+  const paid = data.find((p) => p.status === 'paid' && p.payment?.type === 'payment_intent') ?? data.find((p) => p.payment?.type === 'payment_intent');
+  const pi = paid?.payment?.payment_intent;
+  return typeof pi === 'string' ? pi : pi?.id;
 }

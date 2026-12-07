@@ -8,6 +8,7 @@ import { notifyStaff } from '../orders/notify';
 import { tldOf } from '../domains/names';
 import { notifyCustomer } from './notify';
 import type { Domain, Service } from '@/cms/payload-types';
+import { withDbLock } from '../db-lock';
 
 /**
  * Renewals, run by the background worker (hourly; everything here is safe to repeat):
@@ -29,14 +30,27 @@ async function renewalPrice(payload: Payload, domain: string) {
   return docs[0]?.priceRenew ?? null;
 }
 
+/** Renewal orders the worker created itself ("Automatic renewal"); only these are ever charged without the customer. */
+const isAutomatic = async (payload: Payload, item: { details?: unknown; order: unknown }) => {
+  if ((item.details as { auto?: boolean } | null)?.auto) return true;
+  const orderId = typeof item.order === 'object' && item.order ? (item.order as { id: number }).id : (item.order as number);
+  const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true }).catch(() => null);
+  return order?.staffNotes === 'Automatic renewal';
+};
+
+/**
+ * The automatic renewal for this expiry, if one was already created. A "Renew now" order the customer started and
+ * left unpaid is not one: it may be for several years, and only the customer can choose to pay it.
+ */
 async function openRenewal(payload: Payload, domain: Domain) {
   const since = new Date(Date.now() - (RENEW_AHEAD_DAYS + 5) * DAY).toISOString();
   const { docs } = await payload.find({
     collection: 'order-items',
     where: { kind: { equals: 'domain_renew' }, label: { equals: domain.name }, createdAt: { greater_than: since }, status: { not_in: ['cancelled', 'refunded'] } },
-    sort: '-createdAt', limit: 1, depth: 0, overrideAccess: true,
+    sort: '-createdAt', limit: 10, depth: 0, overrideAccess: true,
   });
-  return docs[0] ?? null;
+  for (const d of docs) if (await isAutomatic(payload, d)) return d;
+  return null;
 }
 
 async function charge(payload: Payload, orderId: number, domain: Domain) {
@@ -78,7 +92,7 @@ export async function runDomainRenewals(payload: Payload) {
     const order = await payload.create({ collection: 'orders', overrideAccess: true, depth: 0, data: { reference: reference(), organisation: d.organisation as number, total: price, status: 'awaiting_payment', staffNotes: 'Automatic renewal' } });
     await payload.create({
       collection: 'order-items', overrideAccess: true, depth: 0, context: { skipAudit: true },
-      data: { order: order.id, organisation: d.organisation as number, kind: 'domain_renew', label: d.name, years: 1, amount: price, status: 'awaiting_payment', domain: d.id, details: { domainId: d.id, priorExpiry: d.expiresAt ?? undefined } },
+      data: { order: order.id, organisation: d.organisation as number, kind: 'domain_renew', label: d.name, years: 1, amount: price, status: 'awaiting_payment', domain: d.id, details: { domainId: d.id, priorExpiry: d.expiresAt ?? undefined, auto: true } as never },
     });
     created++;
     await charge(payload, order.id, d);
@@ -151,6 +165,12 @@ async function runTestEmailRenewals(payload: Payload) {
 }
 
 export async function runBilling(payload: Payload) {
+  // One process at a time: during a deploy two instances run their workers side by side, and both would charge
+  const result = await withDbLock(payload, 'billing-run', () => runBillingNow(payload));
+  return result ?? { renewals: { created: 0, retried: 0 }, reminders: 0, emails: 0 };
+}
+
+async function runBillingNow(payload: Payload) {
   const renewals = await runDomainRenewals(payload);
   const reminders = await runDomainReminders(payload);
   const emails = await runTestEmailRenewals(payload);

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { hit, TOO_MANY } from '@/lib/rate-limit';
 import { audit } from '@/cms/audit';
 import { getStripe, isStripeConfigured } from '@/lib/billing/stripe';
+import { chargeSeatChange, seatPaymentError, undoSeatChange, type SeatChange } from '@/lib/billing/seats';
 import { startOrderPayment } from '@/lib/orders/checkout';
 import { isValidDomain } from '@/lib/domains/names';
 import { friendly, readContact, reference } from '@/lib/orders/forms';
@@ -128,21 +129,21 @@ export async function changeWorkspaceSeats(_: WorkspaceManageState, fd: FormData
   if (seats === service.quantity) return { ok: 'No change.' };
   if (seats < (service.quantity ?? 0) && service.interval === 'year') return { error: 'Google only allows removing users on monthly plans. Annual plans can add users only.' };
 
-  let stripeItem: { id: string; quantity: number } | null = null;
+  // Paid first: more seats are invoiced and charged now (nothing is bought if the card fails); fewer seats credit the
+  // next invoice. If the supplier then refuses, the change is reversed and anything charged is credited.
+  let change: SeatChange = null;
   if (service.stripeSubscriptionId && isStripeConfigured()) {
-    const sub = await getStripe().subscriptions.retrieve(service.stripeSubscriptionId);
-    const item = sub.items.data[0];
-    stripeItem = { id: item.id, quantity: item.quantity ?? service.quantity ?? 1 };
-    await getStripe().subscriptionItems.update(item.id, { quantity: seats, proration_behavior: 'create_prorations' });
+    try { change = await chargeSeatChange(getStripe(), service.stripeSubscriptionId, seats, service.quantity ?? 1); }
+    catch (err) { console.error('[billing] seat change payment failed', err); return { error: seatPaymentError(err) }; }
   }
   try {
     await provider.setSeats(service.supplierOrderId, seats);
   } catch (err) {
-    if (stripeItem) await getStripe().subscriptionItems.update(stripeItem.id, { quantity: stripeItem.quantity, proration_behavior: 'none' }).catch(() => {});
+    await undoSeatChange(getStripe(), change).catch((e) => console.error('[billing] seat change undo failed', service.id, e));
     return { error: err instanceof SupplierError && err.kind === 'fatal' ? err.message : friendly(err) };
   }
   await payload.update({ collection: 'services', id: service.id, overrideAccess: true, depth: 0, context: { skipAudit: true }, data: { quantity: seats } });
   await audit(payload, { action: 'workspace.seats_changed', actorType: 'customer', actorId: String(ctx.customer.id), actorEmail: ctx.customer.email, entity: 'services', entityId: String(service.id), meta: { domain, from: service.quantity, to: seats } });
   revalidatePath(`/panel/workspace/${domain}`);
-  return { ok: seats > (service.quantity ?? 0) ? `You now have ${seats} users. The difference is added to your next invoice.` : `You now have ${seats} users.` };
+  return { ok: seats > (service.quantity ?? 0) ? change ? `You now have ${seats} users. The difference was charged to your card.` : `You now have ${seats} users.` : `You now have ${seats} users.` };
 }

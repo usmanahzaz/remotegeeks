@@ -30,6 +30,8 @@ export const staff =
   };
 
 export const anyStaff: Access = staff();
+/** Staff who work with customers and their data. Website editors (content) are left out on purpose. */
+export const customerStaff: Access = staff('support', 'billing', 'admin');
 export const ownerOrAdmin: Access = staff('admin');
 
 export const staffField =
@@ -41,3 +43,6 @@ export const staffField =
 
 export const nobody: Access = () => false;
 export const everyone: Access = () => true;
+
+/** Field readable by staff only (customers see their records without it): costs, internal errors, supplier ids. */
+export const staffOnlyField: FieldAccess = ({ req }) => !!staffRole(req.user);

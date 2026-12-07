@@ -155,7 +155,13 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
   } catch (err) {
     error = err instanceof Error && /unexpected|unavailable|reach/i.test(err.message) ? 'We couldn’t reach our email partner to read your DNS settings. Try again shortly.' : 'We couldn’t check your DNS right now. Try again in a minute.';
   }
-  const snapshot: SetupSnapshot = { detection, result, required, requiredAt, stage: stageOf(result), ...(error ? { error } : {}) };
+  let stage = stageOf(result);
+  // A working setup is only marked "not ready" when DNS really answered: a resolver outage looks like missing records
+  if (service.emailSetup?.stage === 'ready' && stage !== 'ready') {
+    const { dnsAnswering } = await import('./resolve');
+    if (!(await dnsAnswering())) { stage = 'ready'; error ??= 'We couldn’t check DNS just now. Your email is still set up; we’ll check again soon.'; }
+  }
+  const snapshot: SetupSnapshot = { detection, result, required, requiredAt, stage, ...(error ? { error } : {}) };
   console.log(`[email-dns] ${domain}: ${detection.hosting}${detection.provider ? ` (${detection.provider.name})` : ''} → ${snapshot.stage} in ${Date.now() - started}ms${error ? ` — ${error}` : ''}`);
   const wasReady = service.emailSetup?.stage === 'ready';
   await payload.update({
@@ -165,7 +171,8 @@ export async function emailSetup(payload: Payload, service: Service, opts: { for
   if (snapshot.stage !== service.emailSetup?.stage) {
     await audit(payload, { action: 'email.dns_status', actorType: 'system', entity: 'services', entityId: String(service.id), meta: { domain, from: service.emailSetup?.stage ?? null, to: snapshot.stage, hosting: detection.hosting, provider: detection.provider?.name } });
   }
-  if (snapshot.stage === 'ready' && !wasReady) {
+  // "Your email is ready" goes out once per service, not every time a check flips back to ready
+  if (snapshot.stage === 'ready' && !wasReady && !service.emailSetup?.readyAt) {
     const { notifyCustomer } = await import('../billing/notify');
     const { layout } = await import('../../cms/emails');
     await notifyCustomer(payload, service.organisation as number, `Email for ${domain} is ready`, layout(`Your email is ready`, `<p>Good news — the DNS for <strong>${domain}</strong> is set up and your Premium Email is ready to use.</p><p>Open webmail or add the account to your phone and computer from your dashboard.</p>`, { label: 'Open your email dashboard', href: `${process.env.NEXT_PUBLIC_SERVER_URL ?? 'https://remotegeeks.com'}/panel/email/${domain}` })).catch(() => {});

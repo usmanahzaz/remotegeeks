@@ -204,3 +204,18 @@ test('start commands: LAUNCHPAD_ variables, engine variables cleared, accepted b
   assert.equal(wrapStartCommand(''), '');
   assert.equal(wrapStartCommand(wrapStartCommand('npm start')), wrapStartCommand('npm start'), 'never wrapped twice');
 });
+
+test('linking a GitHub installation: personal account only by its owner; organisation only by someone who can read all its repositories', async () => {
+  const { userMayLinkInstallation } = await import('../../lib/launchpad/github/app');
+  const fake = (userLogin: string, visible: string[]) => (async (url: string) => {
+    const u = String(url);
+    if (u.endsWith('/user')) return new Response(JSON.stringify({ login: userLogin }), { status: 200 });
+    if (u.includes('/user/installations/')) return new Response(JSON.stringify({ repositories: visible.map((full_name) => ({ full_name })) }), { status: 200 });
+    return new Response('{}', { status: 404 });
+  }) as unknown as typeof fetch;
+  const all = async () => [{ fullName: 'acme/site' }, { fullName: 'acme/secret' }];
+  assert.equal(await userMayLinkInstallation('t', { id: 1, account: { login: 'sam', type: 'User' } }, all, fake('sam', [])), true);
+  assert.equal(await userMayLinkInstallation('t', { id: 1, account: { login: 'sam', type: 'User' } }, all, fake('eve', [])), false);
+  assert.equal(await userMayLinkInstallation('t', { id: 2, account: { login: 'acme', type: 'Organization' } }, all, fake('eve', ['acme/site'])), false, 'member who sees one repository');
+  assert.equal(await userMayLinkInstallation('t', { id: 2, account: { login: 'acme', type: 'Organization' } }, all, fake('boss', ['acme/site', 'acme/secret'])), true);
+});

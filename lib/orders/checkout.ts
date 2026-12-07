@@ -1,7 +1,7 @@
 import type { Payload } from 'payload';
 import type Stripe from 'stripe';
 import { ensureStripeCustomer } from '../billing/fulfil';
-import { CURRENCY, getStripe, isStripeConfigured, toCents } from '../billing/stripe';
+import { automaticTax, CURRENCY, getStripe, isStripeConfigured, toCents } from '../billing/stripe';
 import { markOrderPaid } from './engine';
 import type { Order, OrderItem, Organisation } from '@/cms/payload-types';
 
@@ -11,6 +11,13 @@ import type { Order, OrderItem, Organisation } from '@/cms/payload-types';
  *  - email plans: Stripe Checkout in subscription mode (quantity = mailboxes)
  *  - no Stripe: test payment where the mock supplier is allowed (local, staging), otherwise refused
  */
+/**
+ * Free "test payments" (no card) only where nothing real can be bought: the mock supplier is allowed, Stripe isn't set
+ * up, and this is not the live site. A misconfigured live site refuses payment instead of giving orders away.
+ */
+export const testPaymentsAllowed = () =>
+  process.env.ALLOW_MOCK_SUPPLIER === 'true' && !isStripeConfigured() && (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() !== 'live';
+
 export type PaymentStart = { url: string } | { error: string };
 
 const label = (i: OrderItem) =>
@@ -37,7 +44,7 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
       params = {
         mode: 'subscription',
         customer,
-        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: unitAmount, recurring: { interval: d.interval ?? 'month' }, product_data: { name: `${email.kind === 'workspace_new' ? 'Google Workspace' : 'Premium Email'}${d.planName ? ` — ${d.planName}` : ''} (${email.label})` } } }],
+        line_items: [{ quantity: seats, price_data: { currency: CURRENCY, unit_amount: unitAmount, tax_behavior: 'exclusive', recurring: { interval: d.interval ?? 'month' }, product_data: { name: `${email.kind === 'workspace_new' ? 'Google Workspace' : 'Premium Email'}${d.planName ? ` — ${d.planName}` : ''} (${email.label})`, ...(automaticTax() ? { tax_code: 'txcd_10000000' } : {}) } } }],
         subscription_data: { metadata: { orderId: String(order.id), domain: email.label } },
         ...(discounts ? { discounts } : {}),
       };
@@ -45,7 +52,7 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
       params = {
         mode: 'payment',
         customer,
-        line_items: items.map((i) => ({ quantity: 1, price_data: { currency: CURRENCY, unit_amount: toCents(i.amount), product_data: { name: label(i) } } })),
+        line_items: items.map((i) => ({ quantity: 1, price_data: { currency: CURRENCY, unit_amount: toCents(i.amount), tax_behavior: 'exclusive', product_data: { name: label(i), ...(automaticTax() ? { tax_code: 'txcd_10000000' } : {}) } } })),
         payment_intent_data: { metadata: { orderId: String(order.id) }, setup_future_usage: 'off_session' }, // keep the card for renewals
         invoice_creation: { enabled: true, invoice_data: { metadata: { orderId: String(order.id) }, description: `Order ${order.reference}` } },
       };
@@ -54,6 +61,9 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
     if (order.stripeCheckoutSessionId) await stripe.checkout.sessions.expire(order.stripeCheckoutSessionId).catch(() => {});
     const session = await stripe.checkout.sessions.create({
       ...params,
+      // Tax on domains and email the same way as on plans and Launchpad (Stripe Tax; the address decides the rate)
+      automatic_tax: { enabled: automaticTax() },
+      ...(automaticTax() ? { billing_address_collection: 'required' as const, customer_update: { address: 'auto' as const, name: 'auto' as const } } : {}),
       metadata: { orderId: String(order.id), organisationId: String(org.id) },
       success_url: `${origin}${orderUrl}?paid=1`,
       cancel_url: `${origin}${orderUrl}?cancelled=1`,
@@ -61,7 +71,7 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
     await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { stripeCheckoutSessionId: session.id } });
     return { url: session.url! };
   }
-  if (process.env.ALLOW_MOCK_SUPPLIER === 'true') {
+  if (testPaymentsAllowed()) {
     await markOrderPaid(payload, order.id);
     await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { staffNotes: 'Test payment — no card was charged (Stripe not configured)' } });
     return { url: `${orderUrl}?paid=test` };
@@ -75,7 +85,7 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
  */
 export async function chargeSavedCard(payload: Payload, order: Order, org: Organisation): Promise<'paid' | 'test' | { failed: string }> {
   if (!isStripeConfigured()) {
-    if (process.env.ALLOW_MOCK_SUPPLIER === 'true') {
+    if (testPaymentsAllowed()) {
       await markOrderPaid(payload, order.id);
       await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { staffNotes: 'Test renewal — no card was charged (Stripe not configured)' } });
       return 'test';

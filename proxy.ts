@@ -34,8 +34,33 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
+/**
+ * The CMS's own sign-in endpoints for customers (and the GraphQL API for anyone not on staff) are closed: customers sign
+ * in, reset passwords and confirm emails only through the portal, which adds rate limits, the password policy,
+ * two-step sign-in and passkey handling. These raw endpoints would skip all of that.
+ */
+const CUSTOMER_AUTH_API = /^\/api\/customers\/(login|logout|refresh-token|forgot-password|reset-password|unlock|verify(\/|$)|first-register|init|me)/;
+
+/** The account type named in the session token (unverified: only used to refuse early; the CMS verifies the token). */
+function tokenCollection(req: NextRequest): string | null {
+  const auth = req.headers.get('authorization') ?? '';
+  const token = req.cookies.get('rg-token')?.value ?? (/^JWT\s+/i.test(auth) ? auth.replace(/^JWT\s+/i, '') : '');
+  if (!token) return /^users API-Key /i.test(auth) ? 'users' : null;
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='))) as { collection?: string };
+    return typeof json.collection === 'string' ? json.collection : null;
+  } catch {
+    return null;
+  }
+}
+
 function route(req: NextRequest): NextResponse {
   const url = req.nextUrl;
+  if (CUSTOMER_AUTH_API.test(url.pathname)) return NextResponse.json({ errors: [{ message: 'Not found' }] }, { status: 404 });
+  // Edit locks are an admin-screen feature: only staff sessions may create, read or remove them (the CMS would let
+  // any signed-in customer lock staff out of a record). The signature is still checked by the CMS itself.
+  if (/^\/api\/payload-locked-documents(\/|$)/.test(url.pathname) && tokenCollection(req) !== 'users') return NextResponse.json({ errors: [{ message: 'Forbidden' }] }, { status: 403 });
   const portal = isPortalHost(req.headers.get('host'));
 
   // mail.remotegeeks.com → the branded webmail sign-in page
@@ -70,6 +95,10 @@ function handlePanel(req: NextRequest, rewriteTo: URL | null, portal: boolean) {
   const internalPath = rewriteTo?.pathname ?? req.nextUrl.pathname;
   const headers = new Headers(req.headers);
   headers.set('x-url', internalPath + req.nextUrl.search);
+  // Browsers without Fetch Metadata (Safari before 16.4) send neither Origin nor Sec-Fetch-Site on a normal page
+  // load, and the CMS then ignores the sign-in cookie. A GET page load changes nothing, so it is marked same-site here;
+  // anything that changes data is a POST, which always carries Origin and is checked as before.
+  if ((req.method === 'GET' || req.method === 'HEAD') && !req.headers.get('sec-fetch-site') && !req.headers.get('origin')) headers.set('sec-fetch-site', 'same-origin');
   if (portal) headers.set('x-portal', '1');
 
   if (internalPath === '/panel/checkout' && !req.cookies.get('rg-token')) {

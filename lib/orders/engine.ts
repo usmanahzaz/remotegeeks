@@ -109,9 +109,12 @@ async function supplierAccount(payload: Payload, org: Organisation, details: Det
   if (!customerId && contact) {
     customerId = await r.ensureCustomer({ reference: String(org.id), email: org.billingEmail || contact.email, name: contact.name, company: org.name, contact });
   }
+  // The owner details entered at checkout are the registrant: a new contact when they differ from the last one used
+  const key = contact ? JSON.stringify([contact.name, contact.email, contact.company ?? '', contact.address1, contact.city, contact.zipcode, contact.country, contact.phoneCc, contact.phone]).toLowerCase() : null;
+  if (contact && contactId && key && (org.supplier as { contactKey?: string } | null)?.contactKey !== key) contactId = null;
   if (!contactId && contact) contactId = await r.createContact(customerId!, contact);
-  if (customerId !== org.supplier?.customerId || contactId !== org.supplier?.contactId) {
-    await payload.update({ collection: 'organisations', id: org.id, data: { supplier: { customerId, contactId } }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
+  if (customerId !== org.supplier?.customerId || contactId !== org.supplier?.contactId || (key && key !== (org.supplier as { contactKey?: string } | null)?.contactKey)) {
+    await payload.update({ collection: 'organisations', id: org.id, data: { supplier: { customerId, contactId, ...(key ? { contactKey: key } : {}) } } as never, overrideAccess: true, depth: 0, context: { skipAudit: true } });
   }
   return { customerId: customerId!, contactId: contactId! };
 }
@@ -151,6 +154,8 @@ async function doTransfer(payload: Payload, item: OrderItem, org: Organisation, 
   const existing = await r.findDomain(domain);
   if (existing && (existing.customerId === customerId || existing.orderId === item.supplierOrderId)) {
     if (existing.status === 'active') return finishDomain(payload, item, existing, mode);
+    // Transfers normally finish in 5–7 days; one still pending after 14 (rejected, or never approved) goes to staff
+    if (Date.now() - new Date(item.createdAt).getTime() > 14 * 86_400_000) throw new SupplierError('fatal', `The transfer of ${domain} hasn't completed after 14 days (status: ${existing.supplierStatus ?? existing.status})`);
     await upsertDomain(payload, item, existing, mode);
     await update(payload, item.id, { status: 'waiting_customer', statusNote: 'Transfer in progress — approve the email from the registry if you receive one', nextAttemptAt: minutesFromNow(60) });
     return;
@@ -219,6 +224,11 @@ async function finishEmail(payload: Payload, item: OrderItem, details: Details, 
     ...(order.stripeSubscriptionId ? { stripeSubscriptionId: order.stripeSubscriptionId } : {}),
   };
   const { docs } = await payload.find({ collection: 'services', where: { product: { equals: product }, supplierOrderId: { equals: info.orderId } }, limit: 1, depth: 0, overrideAccess: true });
+  // Never move another organisation's service to this order (an old unpaid order for the same domain, paid later)
+  const owner = docs[0] ? (typeof docs[0].organisation === 'object' && docs[0].organisation ? docs[0].organisation.id : docs[0].organisation) : null;
+  if (docs[0] && owner !== (item.organisation as number) && docs[0].status !== 'cancelled') {
+    throw new SupplierError('fatal', `${info.domain} already has this service on another account in RemoteGeeks`);
+  }
   const service = docs[0]
     ? await payload.update({ collection: 'services', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
     : await payload.create({ collection: 'services', data, overrideAccess: true, depth: 0, context: { skipAudit: true } });
@@ -323,8 +333,13 @@ async function upsertDomain(payload: Payload, item: OrderItem, info: DomainInfo,
   const { docs } = await payload.find({ collection: 'domains', where: { name: { equals: data.name } }, limit: 1, depth: 0, overrideAccess: true });
   // New domains: our DNS unless the customer chose their own nameservers at checkout
   const chosen = ((item.details ?? {}) as Details).nameservers ?? [];
+  // The domain moving to another account (it lapsed and was bought again): nothing of the previous owner's carries over
+  const prevOwner = docs[0] ? (typeof docs[0].organisation === 'object' && docs[0].organisation ? docs[0].organisation.id : docs[0].organisation) : null;
+  const reset = docs[0] && prevOwner !== data.organisation
+    ? { dnsMode: chosen.length ? ('custom' as const) : ('supplier' as const), cloudflare: { connection: null, zoneId: null, status: null, nameservers: null, connectedAt: null, checkedAt: null }, service: null, remindersSent: [], autoRenew: true }
+    : {};
   return docs[0]
-    ? payload.update({ collection: 'domains', id: docs[0].id, data, overrideAccess: true, depth: 0, context: { skipAudit: true } })
+    ? payload.update({ collection: 'domains', id: docs[0].id, data: { ...data, ...reset } as never, overrideAccess: true, depth: 0, context: { skipAudit: true } })
     : payload.create({ collection: 'domains', data: { ...data, dnsMode: chosen.length ? 'custom' : 'supplier' }, overrideAccess: true, depth: 0, context: { skipAudit: true } });
 }
 
@@ -360,14 +375,41 @@ async function handleError(payload: Payload, item: OrderItem, err: unknown) {
   if (e.kind === 'funds') {
     if (item.status !== 'waiting_funds') await notifyStaff(payload, 'ResellerClub balance too low', `An order for ${item.label} is waiting because the ResellerClub balance is too low. Add funds; it will continue automatically.`, { item: item.id });
     await update(payload, item.id, { status: 'waiting_funds', lastError: e.message, statusNote: 'Setting up', nextAttemptAt: minutesFromNow(15) });
+  } else if (e.kind === 'auth' && attempts >= MAX_ATTEMPTS * 4) {
+    // Still refused after many tries: not an access problem we can wait out (or a misread error). Stop and hand to staff.
+    await notifyStaff(payload, `Order item stuck: ${item.label}`, `${item.label} has been refused by ResellerClub ${attempts} times: ${e.message}. The customer paid and has been told. Review it in Orders.`, { item: item.id });
+    await update(payload, item.id, { status: 'failed', lastError: e.message, statusNote: 'We hit a problem and our team has been told', nextAttemptAt: null });
+    await afterPaidItemFailed(payload, item).catch((err) => payload.logger.error({ err, item: item.id }, 'failed-item follow-up failed'));
   } else if (e.kind === 'auth') {
     if (item.status !== 'waiting_supplier') await notifyStaff(payload, 'ResellerClub refused our API access', `Orders are waiting: ${e.message}. Check the reseller ID, API key and IP whitelist.`, { item: item.id });
     await update(payload, item.id, { status: 'waiting_supplier', lastError: e.message, statusNote: 'Setting up', nextAttemptAt: minutesFromNow(15) });
   } else if (e.kind === 'fatal' || attempts >= MAX_ATTEMPTS) {
-    await notifyStaff(payload, `Order item failed: ${item.label}`, `${item.label} could not be completed: ${e.message}. Review it in Orders; retry or refund the customer.`, { item: item.id });
+    await notifyStaff(payload, `Order item failed: ${item.label}`, `${item.label} could not be completed: ${e.message}. The customer paid and has been told. Review it in Orders: retry it, or tick "Refund now".`, { item: item.id });
     await update(payload, item.id, { status: 'failed', lastError: e.message, statusNote: 'We hit a problem and our team has been told', nextAttemptAt: null });
+    await afterPaidItemFailed(payload, item).catch((err) => payload.logger.error({ err, item: item.id }, 'failed-item follow-up failed'));
   } else {
     await update(payload, item.id, { lastError: e.message, nextAttemptAt: minutesFromNow(BACKOFF_MIN[Math.min(attempts - 1, BACKOFF_MIN.length - 1)]) });
+  }
+}
+
+/**
+ * A paid item that can't be completed: the customer is told (they paid and are waiting), and a new email or Workspace
+ * subscription is stopped so it doesn't keep charging for a service that doesn't exist. The refund itself stays a
+ * staff decision ("Refund now"), because staff may still complete the item by hand.
+ */
+async function afterPaidItemFailed(payload: Payload, item: OrderItem) {
+  if (item.status === 'awaiting_payment' || item.status === 'cancelled') return;
+  const order = await payload.findByID({ collection: 'orders', id: item.order as number, depth: 0, overrideAccess: true });
+  const { orderFailedHtml } = await import('../../cms/emails');
+  const { notifyCustomer } = await import('../billing/notify');
+  await notifyCustomer(payload, item.organisation as number, `We couldn’t set up ${item.label}`, orderFailedHtml(item.label, order.reference));
+  if ((item.kind === 'email_new' || item.kind === 'workspace_new') && order.stripeSubscriptionId) {
+    const { getStripe, isStripeConfigured } = await import('../billing/stripe');
+    if (isStripeConfigured()) {
+      await getStripe().subscriptions.cancel(order.stripeSubscriptionId, { prorate: false });
+      const { audit } = await import('../../cms/audit');
+      await audit(payload, { action: 'billing.subscription_cancelled_after_failure', actorType: 'system', entity: 'orders', entityId: String(order.id), meta: { subscription: order.stripeSubscriptionId, item: item.id } });
+    }
   }
 }
 
@@ -391,7 +433,21 @@ export async function refreshOrderStatus(payload: Payload, orderId: number) {
 /** Payment confirmed (Stripe webhook): queue every item. Safe to call twice. */
 export async function markOrderPaid(payload: Payload, orderId: number, stripe: { sessionId?: string; paymentIntentId?: string } = {}) {
   const order = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, overrideAccess: true });
-  if (order.paidAt) return false;
+  if (order.paidAt) {
+    // A second, different payment for an order that's already paid (two checkout tabs, a retried renewal): never
+    // silently kept. Recorded and staff told to refund it.
+    if (stripe.paymentIntentId && order.stripePaymentIntentId && stripe.paymentIntentId !== order.stripePaymentIntentId) {
+      const note = `Second payment ${stripe.paymentIntentId} received after the order was already paid — refund it.`;
+      if (!(order.staffNotes ?? '').includes(stripe.paymentIntentId)) {
+        await payload.update({ collection: 'orders', id: orderId, data: { status: 'attention', staffNotes: `${order.staffNotes ? `${order.staffNotes}\n` : ''}${note}` }, overrideAccess: true, depth: 0 });
+        const { notifyStaff } = await import('./notify');
+        await notifyStaff(payload, `Duplicate payment on order ${order.reference}`, `${note} The order itself is fine; the extra payment should be refunded in Stripe.`, { order: orderId });
+        const { audit } = await import('../../cms/audit');
+        await audit(payload, { action: 'billing.duplicate_payment', actorType: 'system', entity: 'orders', entityId: String(orderId), meta: { paymentIntent: stripe.paymentIntentId } });
+      }
+    }
+    return false;
+  }
   if (order.status === 'cancelled' || order.status === 'refunded') {
     // Paid after it was cancelled (e.g. an old checkout tab): record it and tell staff to refund
     await payload.update({ collection: 'orders', id: orderId, data: { paidAt: new Date().toISOString(), status: 'attention', stripePaymentIntentId: stripe.paymentIntentId, staffNotes: `${order.staffNotes ? `${order.staffNotes}\n` : ''}Paid after cancellation — refund the customer.` }, overrideAccess: true, depth: 0 });

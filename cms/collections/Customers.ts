@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, ownerOrAdmin, staff, staffField } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, ownerOrAdmin, staff, staffField } from '../access';
 import { TwoFactorRequired } from '../../lib/auth/two-factor-error';
 import { auditHooks } from '../audit';
 import { resetPasswordHtml, verifyEmailHtml } from '../emails';
@@ -11,6 +11,8 @@ import { resetPasswordHtml, verifyEmailHtml } from '../emails';
  */
 export const Customers: CollectionConfig = {
   slug: 'customers',
+  // No GraphQL for customer accounts: sign-in and account changes only go through the portal (see middleware.ts)
+  graphQL: false,
   admin: { useAsTitle: 'email', group: 'Customers', defaultColumns: ['email', 'name', '_verified', 'createdAt'] },
   auth: {
     verify: {
@@ -34,7 +36,7 @@ export const Customers: CollectionConfig = {
   access: {
     admin: () => false, // customers never enter /admin
     create: nobody,
-    read: ({ req }) => (isCustomerUser(req.user) ? { id: { equals: req.user.id } } : (anyStaff({ req }) as boolean)),
+    read: ({ req }) => (isCustomerUser(req.user) ? { id: { equals: req.user.id } } : (customerStaff({ req }) as boolean)),
     update: ({ req }) => (isCustomerUser(req.user) ? { id: { equals: req.user.id } } : (staff('support')({ req }) as boolean)),
     delete: ownerOrAdmin,
   },
@@ -66,6 +68,11 @@ export const Customers: CollectionConfig = {
     ],
     // Staff turning two-step sign-in off (a customer who lost their phone and codes) also clears the stored secrets
     beforeChange: [
+      // Customers editing their own record (REST) may change their name only: never verification or bookkeeping fields
+      ({ data, req, operation }) => {
+        if (operation === 'update' && req.user?.collection === 'customers' && data) for (const k of ['_verified', '_verificationToken', 'lastLoginAt', 'createdAt', 'loginAttempts', 'lockUntil']) delete (data as Record<string, unknown>)[k];
+        return data;
+      },
       ({ data, originalDoc, operation }) => {
         if (operation === 'update' && data?.twoFactorMethod === 'off' && originalDoc?.twoFactorMethod && originalDoc.twoFactorMethod !== 'off') data.twoFactor = null;
         return data;

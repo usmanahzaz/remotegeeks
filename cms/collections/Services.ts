@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
@@ -18,7 +18,7 @@ export const Services: CollectionConfig = {
   slug: 'services',
   admin: { group: 'Customers', useAsTitle: 'label', defaultColumns: ['label', 'organisation', 'plan', 'status', 'currentPeriodEnd'] },
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     create: staff('support', 'billing'),
     update: staff('support', 'billing'),
     delete: ownerOrAdmin,

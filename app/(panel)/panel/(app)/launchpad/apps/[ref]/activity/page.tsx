@@ -18,7 +18,8 @@ export default async function AppActivity({ params }: { params: Promise<{ ref: s
   const { ref } = await params;
   const { app } = await loadApp(ref);
   const payload = await getPayloadClient();
-  const where = { or: [{ and: [{ entity: { equals: 'launchpad-apps' } }, { entityId: { equals: String(app.id) } }] }, { 'meta.app': { equals: app.ref } }] };
+  // Only this app's own history: rows naming the same address before it was created belong to an earlier app
+  const where = { and: [{ createdAt: { greater_than_equal: new Date(new Date(app.createdAt).getTime() - 60_000).toISOString() } }, { or: [{ and: [{ entity: { equals: 'launchpad-apps' } }, { entityId: { equals: String(app.id) } }] }, { 'meta.app': { equals: app.ref } }] }] };
   const { docs } = await payload.find({ collection: 'audit-log', where: where as never, sort: '-createdAt', limit: 60, depth: 0, overrideAccess: true })
     .catch(() => payload.find({ collection: 'audit-log', where: { and: [{ entity: { equals: 'launchpad-apps' } }, { entityId: { equals: String(app.id) } }] }, sort: '-createdAt', limit: 60, depth: 0, overrideAccess: true }));
   const rows = docs.filter((d) => d.action.startsWith('launchpad.'));

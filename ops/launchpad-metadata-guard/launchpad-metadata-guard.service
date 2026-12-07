@@ -1,0 +1,12 @@
+[Unit]
+Description=Block containers from the Compute Engine metadata service (Launchpad)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/launchpad-metadata-guard/guard.sh
+
+[Install]
+WantedBy=multi-user.target

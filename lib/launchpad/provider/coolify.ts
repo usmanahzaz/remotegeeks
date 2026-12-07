@@ -85,6 +85,8 @@ export function wrapStartCommand(cmd: string): string {
  * the portal, the API or the assistant. The build-plan line is replaced whole because it also lists build variables.
  */
 export function brandLogLine(text: string): string {
+  // Lines are shown cut to 4,000 characters anyway; cutting first keeps the patterns below fast on huge lines
+  if (text.length > 8_000) text = text.slice(0, 8_000);
   text = text.replace(/sh -c ': launchpad-env;.*?; done; (?:exec )?([^']*)'/g, '$1'); // show the customer's own start command
   if (/coollabsio\/coolify-helper|helper image/i.test(text)) return 'Preparing the Launchpad build environment.';
   if (/^\s*Generating nixpacks configuration with:/i.test(text)) return 'Generating the build plan.';
@@ -410,17 +412,45 @@ export class CoolifyProvider implements DeploymentProvider {
     return String(app.fqdn ?? '').split(',').map(hostOf).filter(Boolean);
   }
 
+  /**
+   * Domain changes rewrite the app's whole domain list, so two at once (two domains verified in the same minute) could
+   * drop one: changes for an app run one after another. The app is restarted afterwards so the new list takes effect.
+   */
+  private domainQueue = new Map<string, Promise<unknown>>();
+  private inOrder<T>(ref: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.domainQueue.get(ref) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(fn);
+    this.domainQueue.set(ref, next);
+    void next.finally(() => { if (this.domainQueue.get(ref) === next) this.domainQueue.delete(ref); }).catch(() => undefined);
+    return next;
+  }
+
+  /** Restart only an app that is running (never start one that was stopped, e.g. by a billing suspension). */
+  private async restartIfRunning(ref: string) {
+    try {
+      const app = await this.call<Json>('GET', `/applications/${ref}`);
+      if (/^running/i.test(String(app.status ?? ''))) await this.restart(ref);
+    } catch (err) { console.error('[coolify] restart after domain change failed', ref, err); }
+  }
+
   async addDomain(ref: string, hostname: string) {
-    const hosts = await this.currentDomains(ref);
-    const h = hostOf(hostname);
-    if (hosts.includes(h)) return;
-    await this.call('PATCH', `/applications/${ref}`, { domains: [...hosts, h].map(httpsUrl).join(',') });
+    return this.inOrder(ref, async () => {
+      const hosts = await this.currentDomains(ref);
+      const h = hostOf(hostname);
+      if (hosts.includes(h)) return;
+      await this.call('PATCH', `/applications/${ref}`, { domains: [...hosts, h].map(httpsUrl).join(',') });
+      await this.restartIfRunning(ref);
+    });
   }
 
   async removeDomain(ref: string, hostname: string) {
-    const h = hostOf(hostname);
-    const hosts = (await this.currentDomains(ref)).filter((x) => x !== h);
-    await this.call('PATCH', `/applications/${ref}`, { domains: hosts.map(httpsUrl).join(',') });
+    return this.inOrder(ref, async () => {
+      const h = hostOf(hostname);
+      const before = await this.currentDomains(ref);
+      if (!before.includes(h)) return;
+      await this.call('PATCH', `/applications/${ref}`, { domains: before.filter((x) => x !== h).map(httpsUrl).join(',') });
+      await this.restartIfRunning(ref);
+    });
   }
 
   /** Coolify doesn't report certificate status; we check whether HTTPS answers with a valid certificate. */
