@@ -124,6 +124,8 @@ export const requirePanel = cache(async (): Promise<PanelContext> => {
   const customer = await getCustomer();
   if (!customer) {
     const here = (await headers()).get('x-url');
+    // "See plans" from the website without a plan picked: show the public prices first, not a sign-up form
+    if (here && /^\/panel\/launchpad\/plans\/?(\?(?!.*\bplan=).*)?$/.test(here)) redirect(`${process.env.NEXT_PUBLIC_SERVER_URL || ''}/launchpad#pricing`);
     if (here && isBuyingPath(here)) redirect(`/panel/signup?next=${encodeURIComponent(here)}`);
     redirect(here && here !== '/panel' ? `/panel/login?next=${encodeURIComponent(here)}` : '/panel/login');
   }

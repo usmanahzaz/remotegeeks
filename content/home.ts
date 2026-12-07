@@ -17,7 +17,7 @@ export const home = {
     title: 'Host your apps, register your domain',
     titleAccent: 'and run your email.',
     lead: 'RemoteGeeks puts app hosting, domain names and business email in one account, with one bill and one support team. Order online and manage it all from one portal.',
-    primary: { label: 'See Launchpad plans', href: '/panel/launchpad/plans' } as Link,
+    primary: { label: 'See Launchpad plans', href: '/launchpad#pricing' } as Link,
     secondary: { label: 'Search domains', href: '/domains' } as Link,
     image: { src: '/images/launchpad/projects.webp', alt: 'The Launchpad dashboard in the RemoteGeeks portal, listing projects and their apps with live status' } as Image,
   },
@@ -127,7 +127,7 @@ export const home = {
   cta: {
     title: 'Your next project starts here.',
     text: 'Deploy an app, register a domain or set up business email today.',
-    primary: { label: 'See Launchpad plans', href: '/panel/launchpad/plans' } as Link,
+    primary: { label: 'See Launchpad plans', href: '/launchpad#pricing' } as Link,
     secondary: { label: 'Talk to us', href: '/contact' } as Link,
   },
 };
