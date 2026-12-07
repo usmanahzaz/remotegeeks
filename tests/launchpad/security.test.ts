@@ -78,3 +78,14 @@ test('agent auth: token audience comes from our own settings (never the Host hea
     process.env.LAUNCHPAD_AGENT_REQUIRE_SECRET = before.req;
   }
 });
+
+test('visitor IP: CF-Connecting-IP is trusted only when the connection really came from Cloudflare', async () => {
+  const { ipFrom, isCloudflare } = await import('../../lib/client-ip');
+  const h = (o: Record<string, string>) => new Headers(o);
+  assert.equal(isCloudflare('172.70.1.2'), true);
+  assert.equal(isCloudflare('2606:4700:10::1'), true);
+  assert.equal(isCloudflare('8.8.8.8'), false);
+  assert.equal(ipFrom(h({ 'x-real-ip': '172.70.1.2', 'cf-connecting-ip': '203.0.113.9' })), '203.0.113.9', 'through Cloudflare: the visitor');
+  assert.equal(ipFrom(h({ 'x-real-ip': '198.51.100.7', 'cf-connecting-ip': '203.0.113.9' })), '198.51.100.7', 'direct: a forged header is ignored');
+  assert.equal(ipFrom(h({ 'x-forwarded-for': '1.1.1.1, 198.51.100.7' })), '198.51.100.7');
+});

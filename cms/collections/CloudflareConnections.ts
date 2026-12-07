@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
@@ -12,7 +12,7 @@ export const CloudflareConnections: CollectionConfig = {
   labels: { singular: 'Cloudflare connection', plural: 'Cloudflare connections' },
   admin: { group: 'Customers', useAsTitle: 'accountName', defaultColumns: ['accountName', 'organisation', 'tokenLast4', 'lastVerifiedAt'] },
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     create: nobody, // created by the portal (server side)
     update: staff('admin'),
     delete: staff('admin', 'support'),

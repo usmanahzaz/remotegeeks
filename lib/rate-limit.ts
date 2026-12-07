@@ -46,14 +46,8 @@ export const LIMITS = {
   lplogs: { max: 60, windowMs: 60_000 },
 } as const;
 
-/**
- * The caller's IP as seen by Railway's edge. X-Real-IP is set by the proxy; in X-Forwarded-For the
- * proxy appends the address it saw, so the rightmost entry is trustworthy and the leftmost is not.
- */
-export function ipFrom(h: Headers) {
-  const xff = h.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean) ?? [];
-  return h.get('x-real-ip')?.trim() || xff[xff.length - 1] || 'unknown';
-}
+import { ipFrom } from './client-ip';
+export { ipFrom, isCloudflare } from './client-ip';
 
 export async function clientIp() {
   return ipFrom(await headers());

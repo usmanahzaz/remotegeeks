@@ -1,5 +1,6 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import crypto from 'crypto';
 import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { redirect } from 'next/navigation';
@@ -8,7 +9,7 @@ import { currentOrigin } from './url';
 import { LockedAuth, UnverifiedEmail } from 'payload';
 import { audit } from '@/cms/audit';
 import { verifyEmailHtml } from '@/cms/emails';
-import { clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof, setTwoFactorPending } from './session';
+import { SESSION_COOKIE, clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof, setTwoFactorPending } from './session';
 import { isTwoFactorRequired } from '@/lib/auth/two-factor-error';
 import { revokeTokenSession, sendEmailCode } from '@/lib/auth/two-factor-server';
 
@@ -118,6 +119,8 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
       if (c) twoStep = { id: c.id, method: c.twoFactorMethod ?? 'off' };
     }
     if (twoStep) {
+      // The password was right: reset the wrong-password count (Payload only does that on a full sign-in)
+      await payload.db.updateOne({ collection: 'customers', id: twoStep.id, data: { loginAttempts: 0, lockUntil: null }, returning: false }).catch(() => undefined);
       await setTwoFactorPending(twoStep.id);
       if (twoStep.method === 'email') await sendEmailCode(payload, twoStep.id, 'signin').catch((e: unknown) => payload.logger.error({ err: e }, 'two-step email code failed'));
       await audit(payload, { action: 'auth.password_ok_two_step', actorType: 'anonymous', actorEmail: email, entity: 'customers', entityId: String(twoStep.id), ...meta });
@@ -138,6 +141,11 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
 
 export async function logOut() {
   const customer = await getCustomer();
+  // End the session on the server too, so a copy of the token stops working (not just this browser's cookie)
+  if (customer) {
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    await revokeTokenSession(await getPayloadClient(), customer.id, token);
+  }
   await clearSessionCookie();
   if (customer) {
     const payload = await getPayloadClient();
@@ -199,6 +207,9 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
     const result = await payload.resetPassword({ collection: 'customers', data: { token, password }, overrideAccess: true, context: { twoFactorDone: true } });
     const user = result.user as { id?: number; twoFactorMethod?: string | null } | undefined;
     twoStep = !!user?.twoFactorMethod && user.twoFactorMethod !== 'off';
+    // A reset proves control of the email address and nothing else: every other way in (other browsers' sessions,
+    // passkeys someone may have added) is removed, so whoever had access before no longer does
+    if (user?.id) await lockOutEveryoneElse(payload, user.id, twoStep ? undefined : result.token);
     if (twoStep && user?.id) await revokeTokenSession(payload, user.id, result.token);
     else if (result.token) await setSessionCookie(result.token);
     await audit(payload, { action: 'auth.password_reset', actorType: 'customer', actorId: String(result.user?.id ?? ''), entity: 'customers', entityId: String(result.user?.id ?? ''), ...(await requestMeta()) });
@@ -208,6 +219,18 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   // A reset link alone never gets past two-step sign-in: sign in with the new password and a code
   if (twoStep) redirect('/panel/login?password-reset=1');
   redirect('/panel?welcome=password-reset');
+}
+
+/** After a password reset: only the new session survives, and all passkeys are removed (the customer is told). */
+async function lockOutEveryoneElse(payload: Awaited<ReturnType<typeof getPayloadClient>>, customerId: number, keepToken: string | undefined) {
+  const sid = keepToken ? (JSON.parse(Buffer.from(keepToken.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sid?: string }).sid : undefined;
+  const raw = (await payload.db.findOne({ collection: 'customers', where: { id: { equals: customerId } } })) as { sessions?: { id: string }[] } | null;
+  if (raw?.sessions) await payload.db.updateOne({ collection: 'customers', id: customerId, data: { sessions: raw.sessions.filter((x) => x.id === sid) }, returning: false });
+  const { totalDocs } = await payload.count({ collection: 'passkeys', where: { customer: { equals: customerId } }, overrideAccess: true });
+  if (totalDocs) {
+    await payload.delete({ collection: 'passkeys', where: { customer: { equals: customerId } }, overrideAccess: true });
+    await audit(payload, { action: 'auth.passkeys_removed_on_reset', actorType: 'system', entity: 'customers', entityId: String(customerId), meta: { removed: totalDocs } });
+  }
 }
 
 /* ---------------- Settings ---------------- */

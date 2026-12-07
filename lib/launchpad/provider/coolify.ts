@@ -85,6 +85,8 @@ export function wrapStartCommand(cmd: string): string {
  * the portal, the API or the assistant. The build-plan line is replaced whole because it also lists build variables.
  */
 export function brandLogLine(text: string): string {
+  // Lines are shown cut to 4,000 characters anyway; cutting first keeps the patterns below fast on huge lines
+  if (text.length > 8_000) text = text.slice(0, 8_000);
   text = text.replace(/sh -c ': launchpad-env;.*?; done; (?:exec )?([^']*)'/g, '$1'); // show the customer's own start command
   if (/coollabsio\/coolify-helper|helper image/i.test(text)) return 'Preparing the Launchpad build environment.';
   if (/^\s*Generating nixpacks configuration with:/i.test(text)) return 'Generating the build plan.';

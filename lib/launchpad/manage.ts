@@ -43,16 +43,21 @@ export async function revealEnv(appId: number, key: string, actor: Actor): Promi
 export function parseDotEnv(text: string): { vars: { key: string; value: string }[]; errors: string[] } {
   const vars: { key: string; value: string }[] = [];
   const errors: string[] = [];
+  // Plain string handling, no backtracking patterns: a crafted line can't make this slow (it runs on untrusted files)
   text.split(/\r?\n/).forEach((raw, i) => {
-    const line = raw.trim();
+    if (raw.length > 33_000) return errors.push(`Line ${i + 1}: too long (32 KB maximum)`);
+    let line = raw.trim();
     if (!line || line.startsWith('#')) return;
-    const m = /^(?:export\s+)?([^=\s]+)\s*=\s*(.*)$/.exec(line);
-    if (!m) return errors.push(`Line ${i + 1}: expected NAME=value`);
-    if (!ENV_KEY.test(m[1])) return errors.push(`Line ${i + 1}: “${m[1]}” isn’t a valid name`);
-    let v = m[2];
-    if (/^".*"$/.test(v)) v = v.slice(1, -1).replace(/\\n/g, '\n').replace(/\\"/g, '"');
-    else if (/^'.*'$/.test(v)) v = v.slice(1, -1);
-    else v = v.replace(/\s+#.*$/, '');
+    if (line.startsWith('export ') || line.startsWith('export\t')) line = line.slice(7).trimStart();
+    const eq = line.indexOf('=');
+    if (eq <= 0) return errors.push(`Line ${i + 1}: expected NAME=value`);
+    const key = line.slice(0, eq).trim();
+    if (!ENV_KEY.test(key)) return errors.push(`Line ${i + 1}: “${key.slice(0, 60)}” isn’t a valid name`);
+    let v = line.slice(eq + 1).trim();
+    const m = [key, key, v] as const;
+    if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1).split('\\n').join('\n').split('\\"').join('"');
+    else if (v.length >= 2 && v.startsWith("'") && v.endsWith("'")) v = v.slice(1, -1);
+    else { const hash = v.search(/\s#/); if (hash >= 0) v = v.slice(0, hash).trimEnd(); }
     const existing = vars.findIndex((x) => x.key === m[1]);
     if (existing >= 0) vars.splice(existing, 1);
     vars.push({ key: m[1], value: v });

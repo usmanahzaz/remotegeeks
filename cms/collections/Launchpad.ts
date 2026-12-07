@@ -1,5 +1,5 @@
 import type { CollectionConfig, Field } from 'payload';
-import { anyStaff, isCustomerUser, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 import { suspendHook } from '../../lib/launchpad/suspend';
@@ -13,7 +13,7 @@ import { suspendHook } from '../../lib/launchpad/suspend';
 const GROUP = 'Launchpad';
 
 const orgAccess: CollectionConfig['access'] = {
-  read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+  read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
   create: staff('admin', 'support'),
   update: staff('admin', 'support'),
   delete: staff('admin'),

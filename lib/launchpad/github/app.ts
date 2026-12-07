@@ -171,6 +171,39 @@ export async function userCanAccessInstallation(userToken: string, installationI
   return !!ids?.includes(String(installationId));
 }
 
+/**
+ * May this GitHub user link installation `inst` to a RemoteGeeks account? An installation gives Launchpad every
+ * repository it covers. On a personal account only that user may link it. On an organisation, only someone who can
+ * already read every repository the installation covers: an ordinary member who can see one repository must not hand
+ * the whole organisation's code to their own RemoteGeeks account. (Uses no extra GitHub permissions: the user's own
+ * view of the installation's repositories is compared with the app's.)
+ */
+export async function userMayLinkInstallation(
+  userToken: string,
+  inst: { id?: number | string; account?: { login?: string; type?: string } | null },
+  installationRepos: () => Promise<{ fullName: string }[]>,
+  fetchFn: Fetch = fetch,
+): Promise<boolean> {
+  const login = inst.account?.login;
+  if (!login || inst.id == null) return false;
+  const headers = { Authorization: `token ${userToken}`, Accept: 'application/vnd.github+json', 'User-Agent': UA };
+  if (inst.account?.type !== 'Organization') {
+    const res = await fetchFn(`${API}/user`, { headers, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return false;
+    return ((await res.json()) as { login?: string }).login?.toLowerCase() === login.toLowerCase();
+  }
+  const visible = new Set<string>();
+  for (let page = 1; page <= 10; page++) {
+    const res = await fetchFn(`${API}/user/installations/${encodeURIComponent(String(inst.id))}/repositories?per_page=100&page=${page}`, { headers, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return false;
+    const list = ((await res.json()) as { repositories?: { full_name: string }[] }).repositories ?? [];
+    for (const r of list) visible.add(r.full_name.toLowerCase());
+    if (list.length < 100) break;
+  }
+  const all = await installationRepos();
+  return all.every((r) => visible.has(r.fullName.toLowerCase()));
+}
+
 /** GitHub's page for installing the app on an account (or changing which repositories it can see). */
 export const installUrl = (slug: string, state: string) => `https://github.com/apps/${encodeURIComponent(slug)}/installations/new?state=${encodeURIComponent(state)}`;
 

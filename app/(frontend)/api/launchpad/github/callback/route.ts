@@ -3,7 +3,7 @@ import { currentOrigin } from '@/lib/panel/url';
 import { audit } from '@/cms/audit';
 import { customerOrgs, idOf } from '@/lib/launchpad/route-auth';
 import { githubApp } from '@/lib/launchpad/github';
-import { exchangeOAuthCode, githubAppConfig, installUrl, isOwnOrigin, stateSecret, userInstallationIds, verifyState } from '@/lib/launchpad/github/app';
+import { exchangeOAuthCode, githubAppConfig, installUrl, isOwnOrigin, stateSecret, userInstallationIds, userMayLinkInstallation, verifyState } from '@/lib/launchpad/github/app';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +73,12 @@ export async function GET(req: Request) {
     for (const installationId of ids) {
       const inst = await app.getInstallation(installationId);
       if (!inst?.account) continue;
+      // Only someone who can already read every repository the installation covers may link it to an account
+      if (!(await userMayLinkInstallation(userToken!, { id: installationId, account: inst.account }, () => app.listRepos(installationId)))) {
+        await audit(payload, { action: 'launchpad.github_link_refused', actorType: 'customer', actorId: String(who.customerId), entity: 'organisations', entityId: String(state.organisationId), meta: { installationId, account: inst.account.login, reason: 'cannot read every repository of the installation' } });
+        if (installationParam) return back('denied');
+        continue;
+      }
       const data = {
         organisation: state.organisationId,
         installationId,

@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, ownerOrAdmin } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, ownerOrAdmin } from '../access';
 import { customerOrgIds } from './Organisations';
 
 /** Mirror of Stripe invoices (Stripe stays the source of truth). Written by webhooks/fulfilment only. */
@@ -10,7 +10,7 @@ export const Invoices: CollectionConfig = {
   access: {
     // Owners and billing members only — developers don't see money
     read: async ({ req }) =>
-      isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req, ['owner', 'billing']) } } : (anyStaff({ req }) as boolean),
+      isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req, ['owner', 'billing']) } } : (customerStaff({ req }) as boolean),
     create: nobody,
     update: nobody,
     delete: ownerOrAdmin,

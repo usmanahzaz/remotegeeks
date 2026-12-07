@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, ownerOrAdmin, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
@@ -16,7 +16,7 @@ export const Memberships: CollectionConfig = {
   admin: { group: 'Customers', defaultColumns: ['customer', 'organisation', 'role', 'createdAt'], description: 'Which customer accounts a person can use in the customer portal, and what they can do there. These roles never give access to this admin panel.' },
   access: {
     read: async ({ req }) =>
-      isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean),
+      isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean),
     create: staff('support'),
     update: staff('support'),
     delete: ownerOrAdmin,

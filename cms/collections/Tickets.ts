@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, staff } from '../access';
 import { auditHooks } from '../audit';
 import { customerOrgIds } from './Organisations';
 
@@ -33,7 +33,7 @@ export const Tickets: CollectionConfig = {
   },
   defaultSort: '-lastMessageAt',
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     create: nobody, // customers open tickets through the portal (server side)
     update: staff('support', 'admin', 'billing'),
     delete: staff('admin'),

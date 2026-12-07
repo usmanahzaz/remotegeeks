@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { everyone, staff } from '../access';
+import { staff, staffOnlyField, staffRole } from '../access';
 import { auditHooks } from '../audit';
 
 /**
@@ -15,7 +15,8 @@ export const Plans: CollectionConfig = {
     description: 'Prices are in US dollars. Saving a plan updates the website and Stripe.',
   },
   defaultSort: 'sortOrder',
-  access: { read: everyone, create: staff('admin', 'billing'), update: staff('admin', 'billing'), delete: staff('admin') },
+  // Visitors and customers see plans on sale only; staff see all of them
+  access: { read: ({ req }) => (staffRole(req.user) ? true : { active: { equals: true } }), create: staff('admin', 'billing'), update: staff('admin', 'billing'), delete: staff('admin') },
   hooks: {
     ...auditHooks('plans'),
     afterChange: [
@@ -98,7 +99,7 @@ export const Plans: CollectionConfig = {
               { name: 'overageBuildMinute', type: 'number', min: 0, label: 'USD per extra build minute', admin: { step: 0.001 } },
               { name: 'overageAiRequest', type: 'number', min: 0, label: 'USD per extra assistant request', admin: { step: 0.001 } },
             ] },
-            { name: 'stripeOveragePrices', type: 'json', admin: { readOnly: true, description: 'Metered Stripe prices (set by the sync)' } },
+            { name: 'stripeOveragePrices', access: { read: staffOnlyField }, type: 'json', admin: { readOnly: true, description: 'Metered Stripe prices (set by the sync)' } },
           ],
         },
       ],
@@ -106,6 +107,7 @@ export const Plans: CollectionConfig = {
     {
       name: 'provisioning',
       type: 'group',
+      access: { read: staffOnlyField },
       admin: { description: 'Used when services are created automatically (milestones 2 and 5).' },
       fields: [
         { name: 'whmPackage', type: 'text', label: 'WHM package name' },
@@ -117,11 +119,11 @@ export const Plans: CollectionConfig = {
       label: 'Stripe',
       admin: { position: 'sidebar', initCollapsed: false },
       fields: [
-        { name: 'stripeProductId', type: 'text', admin: { readOnly: true } },
-        { name: 'stripeMonthlyPriceId', type: 'text', admin: { readOnly: true } },
-        { name: 'stripeYearlyPriceId', type: 'text', admin: { readOnly: true } },
-        { name: 'stripeSyncedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
-        { name: 'stripeSyncError', type: 'text', admin: { readOnly: true } },
+        { name: 'stripeProductId', access: { read: staffOnlyField }, type: 'text', admin: { readOnly: true } },
+        { name: 'stripeMonthlyPriceId', access: { read: staffOnlyField }, type: 'text', admin: { readOnly: true } },
+        { name: 'stripeYearlyPriceId', access: { read: staffOnlyField }, type: 'text', admin: { readOnly: true } },
+        { name: 'stripeSyncedAt', access: { read: staffOnlyField }, type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        { name: 'stripeSyncError', access: { read: staffOnlyField }, type: 'text', admin: { readOnly: true } },
       ],
     },
   ],

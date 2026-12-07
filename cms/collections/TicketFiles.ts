@@ -1,7 +1,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { CollectionConfig } from 'payload';
-import { anyStaff, isCustomerUser, nobody, staff } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, staff } from '../access';
 import { customerOrgIds } from './Organisations';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,7 @@ export const TicketFiles: CollectionConfig = {
   labels: { singular: 'Ticket file', plural: 'Ticket files' },
   admin: { group: 'Support', hidden: true },
   access: {
-    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (anyStaff({ req }) as boolean)),
+    read: async ({ req }) => (isCustomerUser(req.user) ? { organisation: { in: await customerOrgIds(req) } } : (customerStaff({ req }) as boolean)),
     create: nobody,
     update: nobody,
     delete: staff('admin'),

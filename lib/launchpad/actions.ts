@@ -389,6 +389,9 @@ export async function saveVariables(ref: string, set: { key: string; value: stri
 
 export async function importDotEnv(ref: string, text: string): Promise<Result<{ count: number; errors: string[] }>> {
   try {
+    // Signed in and allowed to edit this app before the file is even read
+    const { organisation } = await ctx();
+    await ownApp(ref, organisation.id);
     if (text.length > 200_000) return { ok: false, error: 'That file is too large (200 KB maximum).' };
     const { vars, errors } = parseDotEnv(text);
     const usable = vars.filter((v) => v.key !== 'PORT');

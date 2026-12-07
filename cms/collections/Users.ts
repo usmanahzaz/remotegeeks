@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload';
+import type { CollectionConfig, Where } from 'payload';
 import { STAFF_ROLES, isStaffUser, ownerOrAdmin, staffField, staffRole } from '../access';
 import { auditHooks, auditLogin } from '../audit';
 
@@ -20,8 +20,19 @@ export const Users: CollectionConfig = {
       const { totalDocs } = await args.req.payload.count({ collection: 'users', overrideAccess: true });
       return totalDocs === 0 || (ownerOrAdmin(args) as boolean);
     },
-    update: ({ req }) => (staffRole(req.user) === 'owner' || staffRole(req.user) === 'admin' ? true : isStaffUser(req.user) ? { id: { equals: req.user.id } } : false),
-    delete: ownerOrAdmin,
+    // Admins manage staff, but an owner's account (role, email, password, deletion) is changed only by an owner
+    update: ({ req }): boolean | Where => {
+      const role = staffRole(req.user);
+      if (role === 'owner') return true;
+      if (role === 'admin') return { or: [{ role: { not_equals: 'owner' } }, { id: { equals: req.user!.id } }] };
+      return isStaffUser(req.user) ? { id: { equals: req.user.id } } : false;
+    },
+    delete: ({ req }): boolean | Where => {
+      const role = staffRole(req.user);
+      if (role === 'owner') return { id: { not_equals: req.user!.id } }; // an owner can't delete themselves (no lock-out)
+      if (role === 'admin') return { role: { not_equals: 'owner' } };
+      return false;
+    },
   },
   hooks: {
     ...auditHooks('users'),
@@ -47,8 +58,9 @@ export const Users: CollectionConfig = {
       options: STAFF_ROLES.map((r) => ({ label: r[0].toUpperCase() + r.slice(1), value: r })),
       // Only owners/admins can change roles (owners only can grant owner — enforced below)
       access: { update: staffField('admin') },
-      validate: (value: unknown, { req }: { req: { user?: unknown } }) =>
-        value === 'owner' && staffRole(req.user as never) && staffRole(req.user as never) !== 'owner'
+      // Only an owner grants the owner role (an unchanged role is always fine, so admins can edit other fields)
+      validate: (value: unknown, { req, previousValue }: { req: { user?: unknown }; previousValue?: unknown }) =>
+        value === 'owner' && value !== previousValue && staffRole(req.user as never) && staffRole(req.user as never) !== 'owner'
           ? 'Only an owner can grant the owner role.'
           : true,
       admin: { position: 'sidebar', description: 'Owner: everything. Admin: all but ownership. Support: customers & tickets. Billing: invoices & payments. Content: website pages.' },
