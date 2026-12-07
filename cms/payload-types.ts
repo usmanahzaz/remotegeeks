@@ -70,6 +70,7 @@ export interface Config {
   collections: {
     customers: Customer;
     passkeys: Passkey;
+    'social-logins': SocialLogin;
     organisations: Organisation;
     memberships: Membership;
     services: Service;
@@ -117,6 +118,7 @@ export interface Config {
   };
   collectionsJoins: {
     customers: {
+      socialLogins: 'social-logins';
       memberships: 'memberships';
     };
     organisations: {
@@ -136,6 +138,7 @@ export interface Config {
   collectionsSelect: {
     customers: CustomersSelect<false> | CustomersSelect<true>;
     passkeys: PasskeysSelect<false> | PasskeysSelect<true>;
+    'social-logins': SocialLoginsSelect<false> | SocialLoginsSelect<true>;
     organisations: OrganisationsSelect<false> | OrganisationsSelect<true>;
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
     services: ServicesSelect<false> | ServicesSelect<true>;
@@ -285,6 +288,18 @@ export interface Customer {
     | boolean
     | null;
   /**
+   * Google, GitHub or LinkedIn accounts linked for one-click sign-in. The customer connects and disconnects them in Account Settings.
+   */
+  socialLogins?: {
+    docs?: (number | SocialLogin)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Signed up with Google, GitHub or LinkedIn and hasn’t set a password yet.
+   */
+  noPassword?: boolean | null;
+  /**
    * Organisations this customer belongs to.
    */
   memberships?: {
@@ -313,6 +328,20 @@ export interface Customer {
     | null;
   password?: string | null;
   collection: 'customers';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "social-logins".
+ */
+export interface SocialLogin {
+  id: number;
+  customer: number | Customer;
+  provider: 'google' | 'github' | 'linkedin';
+  subject: string;
+  email?: string | null;
+  linkedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Which customer accounts a person can use in the customer portal, and what they can do there. These roles never give access to this admin panel.
@@ -1982,6 +2011,10 @@ export interface PayloadLockedDocument {
         value: number | Passkey;
       } | null)
     | ({
+        relationTo: 'social-logins';
+        value: number | SocialLogin;
+      } | null)
+    | ({
         relationTo: 'organisations';
         value: number | Organisation;
       } | null)
@@ -2202,6 +2235,8 @@ export interface CustomersSelect<T extends boolean = true> {
   lastLoginAt?: T;
   twoFactorMethod?: T;
   twoFactor?: T;
+  socialLogins?: T;
+  noPassword?: T;
   memberships?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -2236,6 +2271,19 @@ export interface PasskeysSelect<T extends boolean = true> {
   transports?: T;
   synced?: T;
   lastUsedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "social-logins_select".
+ */
+export interface SocialLoginsSelect<T extends boolean = true> {
+  customer?: T;
+  provider?: T;
+  subject?: T;
+  email?: T;
+  linkedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -7,6 +7,7 @@ import { nodemailerAdapter } from '@payloadcms/email-nodemailer';
 import { Users } from './cms/collections/Users';
 import { Customers } from './cms/collections/Customers';
 import { Passkeys } from './cms/collections/Passkeys';
+import { SocialLogins } from './cms/collections/SocialLogins';
 import { Organisations } from './cms/collections/Organisations';
 import { Memberships } from './cms/collections/Memberships';
 import { Media } from './cms/collections/Media';
@@ -81,7 +82,7 @@ export default buildConfig({
     importMap: { baseDir: dirname },
     components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'], afterNavLinks: ['@/components/admin/PlanLinks#PlanLinks'] },
   },
-  collections: [Customers, Passkeys, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, NewsletterSubscribers, ...launchpadCollections, Articles, Media, Users, AuditLog],
+  collections: [Customers, Passkeys, SocialLogins, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, NewsletterSubscribers, ...launchpadCollections, Articles, Media, Users, AuditLog],
   globals: [PricingSettings, SupplierSettings, LaunchpadSettings, ...pageGlobals, SeoSettings],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },

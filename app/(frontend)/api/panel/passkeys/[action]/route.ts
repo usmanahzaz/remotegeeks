@@ -5,8 +5,10 @@ import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { isSafeNext } from '@/lib/panel/next';
 import { currentOrigin } from '@/lib/panel/url';
 import {
-  clearResume, clearTwoFactorPending, getCustomer, getPayloadClient, requestMeta, startCustomerSession, twoFactorPendingCustomer,
+  clearResume, clearTwoFactorPending, getCustomer, getPayloadClient, isFreshSession, requestMeta, startCustomerSession, twoFactorPendingCustomer,
 } from '@/lib/panel/session';
+import { canRemove } from '@/lib/auth/social';
+import { signInMethods } from '@/lib/auth/social-server';
 import { finishAuthentication, finishRegistration, removePasskey, rpFor, startAuthentication, startRegistration, CHALLENGE_TTL_MS } from '@/lib/auth/passkeys';
 import { revokeTokenSession } from '@/lib/auth/two-factor-server';
 import { passkeyAddedEmail } from '@/lib/auth/two-factor-emails';
@@ -15,7 +17,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Passkeys for the portal (lib/auth/passkeys.ts), called by components/panel/Passkeys.tsx:
- *   POST register-options  { password }        signed in; the password is asked again before a passkey is added
+ *   POST register-options  { password? }       signed in; the password is asked again before a passkey is added, unless
+ *                                              this browser signed in within the last 15 minutes (then it was just checked)
  *   POST register          { response }        signed in
  *   POST login-options     { secondStep? }     signed out (or after the password, for the second step)
  *   POST login             { response, next?, secondStep? }
@@ -47,9 +50,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
 
     if (action === 'register-options') {
       const password = typeof body.password === 'string' ? body.password : '';
-      if (!password) return fail('Enter your password.');
-      if (!(await allowed('login', customer.email))) return fail(TOO_MANY, 429);
-      try {
+      if (!password && !(await isFreshSession(payload, customer as typeof customer & { _sid?: string }))) {
+        // Customers who signed up with Google etc. have no password to type: they confirm with that provider instead
+        const methods = await signInMethods(payload, customer.id);
+        return json({ error: methods.password ? 'Enter your password.' : 'Please confirm it’s you first.', needs: methods.password ? 'password' : 'reauth' }, 400);
+      }
+      if (password && !(await allowed('login', customer.email))) return fail(TOO_MANY, 429);
+      if (password) try {
         // Checks the password only (already signed in with both steps); the session Payload makes for it is dropped
         const r = await payload.login({ collection: 'customers', data: { email: customer.email, password }, context: { twoFactorDone: true } });
         await revokeTokenSession(payload, customer.id, r.token);
@@ -74,6 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
 
     const id = Number(body.id);
     if (!Number.isInteger(id)) return fail('Unknown passkey.');
+    if (!canRemove(await signInMethods(payload, customer.id), { passkey: true })) return fail('This passkey is your only way to sign in. Set a password or connect Google, GitHub or LinkedIn first.');
     const removed = await removePasskey(payload, customer.id, id);
     if (!removed) return fail('Unknown passkey.');
     await audit(payload, { action: 'auth.passkey_removed', actorType: 'customer', actorId: String(customer.id), actorEmail: customer.email, entity: 'passkeys', entityId: String(id), ...meta, meta: { name: removed.name } });

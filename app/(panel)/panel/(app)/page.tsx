@@ -68,6 +68,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   return (
     <>
       {welcome === 'password-reset' && <Notice tone="ok">Your password has been changed and you&apos;re signed in.</Notice>}
+      {welcome === 'new' && <Notice tone="ok">Welcome to RemoteGeeks. Your account is ready.</Notice>}
       {intentPlan && services.length === 0 && (
         <div className={`enter ${s.intent}`}>
           <span style={{ fontSize: 15 }}>You were about to place an order. Pick up where you left off?</span>

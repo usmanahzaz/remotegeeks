@@ -79,6 +79,18 @@ export async function startCustomerSession(payload: Payload, customerId: number,
 }
 
 /**
+ * Did this browser sign in within the last `maxAgeMs`? A fresh sign-in counts as confirming it's you: a passkey can then
+ * be added without typing the password again (customers who signed up with Google etc. have none to type).
+ */
+export const FRESH_SESSION_MS = 15 * 60_000;
+export async function isFreshSession(payload: Payload, customer: { id: number; _sid?: string }, maxAgeMs = FRESH_SESSION_MS, now = Date.now()) {
+  if (!customer._sid) return false;
+  const raw = (await payload.db.findOne({ collection: 'customers', where: { id: { equals: customer.id } } })) as { sessions?: { id: string; createdAt?: string | Date }[] } | null;
+  const created = raw?.sessions?.find((x) => x.id === customer._sid)?.createdAt;
+  return !!created && now - new Date(created).getTime() < maxAgeMs;
+}
+
+/**
  * "Resume" cookie: remembers where a new customer was heading (e.g. the email plan they picked)
  * across sign-up → email confirmation → sign-in, so they land back on their half-finished order.
  */
