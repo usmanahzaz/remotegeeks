@@ -64,7 +64,8 @@ const nextConfig = {
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(self "https://checkout.stripe.com")' },
       ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
     ];
-    return [{ source: '/:path*', headers: security }];
+    // The builder's preview sets its own headers (app/(frontend)/api/build/preview): it is framed by the portal from another address.
+    return [{ source: '/((?!api/build/preview$).*)', headers: security }];
   },
 };
 

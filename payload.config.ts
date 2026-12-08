@@ -37,6 +37,7 @@ import { Tickets } from './cms/collections/Tickets';
 import { TicketMessages } from './cms/collections/TicketMessages';
 import { TicketFiles } from './cms/collections/TicketFiles';
 import { launchpadCollections } from './cms/collections/Launchpad';
+import { buildCollections } from './cms/collections/Build';
 import { everyone, staff } from './cms/access';
 import { PAGES } from './lib/cms/pages';
 import { fieldsFor } from './lib/cms/schema';
@@ -82,7 +83,7 @@ export default buildConfig({
     importMap: { baseDir: dirname },
     components: { beforeDashboard: ['@/components/admin/Dashboard#Dashboard'], afterNavLinks: ['@/components/admin/PlanLinks#PlanLinks'] },
   },
-  collections: [Customers, Passkeys, SocialLogins, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, NewsletterSubscribers, ...launchpadCollections, Articles, Media, Users, AuditLog],
+  collections: [Customers, Passkeys, SocialLogins, Organisations, Memberships, Services, Domains, CloudflareConnections, Orders, OrderItems, Plans, Coupons, Invoices, StripeEvents, Tickets, TicketMessages, TicketFiles, Tlds, EmailPlans, PriceHistory, SupplierTransactions, ContactSubmissions, EarlyAccess, NewsletterSubscribers, ...launchpadCollections, ...buildCollections, Articles, Media, Users, AuditLog],
   globals: [PricingSettings, SupplierSettings, LaunchpadSettings, ...pageGlobals, SeoSettings],
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URI || '' },

@@ -1,0 +1,248 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Icon } from '@/components/Icon';
+import { restoreVersion, sendMessage } from '@/lib/build/actions';
+import type { BuildStep } from '@/lib/build/agent';
+import type { Files } from '@/lib/build/template';
+import { BuildIcon } from './BuildIcon';
+import s from './builder.module.css';
+
+export type BuilderMessage = { id: number; role: 'user' | 'assistant'; text: string; steps: BuildStep[]; version: number | null; failed: boolean; at: string };
+type Version = { number: number; summary: string; at: string };
+
+const WORKING = ['Reading your project…', 'Planning the change…', 'Writing the pages…', 'Checking it works…'];
+
+/** Versions in package.json ("^19.2.0" → "19.2.0") for the preview's package loader. */
+function depsOf(files: Files): Record<string, string> {
+  try {
+    const d = (JSON.parse(files['package.json'] ?? '{}') as { dependencies?: Record<string, string> }).dependencies ?? {};
+    return Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.replace(/^[^\d]*/, '')]));
+  } catch {
+    return {};
+  }
+}
+
+export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin }: {
+  project: { id: number; name: string; version: number; files: Files };
+  messages: BuilderMessage[];
+  versions: Version[];
+  credits: number;
+  canEdit: boolean;
+  /** The preview's own address (BUILD_PREVIEW_ORIGIN); '' = a sandboxed frame on ours. */
+  previewOrigin: string;
+}) {
+  const [messages, setMessages] = useState(initial);
+  const [files, setFiles] = useState(project.files);
+  const [version, setVersion] = useState(project.version);
+  const [versions, setVersions] = useState(initialVersions);
+  const [credits, setCredits] = useState(initialCredits);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [working, setWorking] = useState(0);
+  const [error, setError] = useState('');
+  const [needCredits, setNeedCredits] = useState(false);
+  const [view, setView] = useState<'preview' | 'code'>('preview');
+  const [device, setDevice] = useState<'desktop' | 'phone'>('desktop');
+  const [reload, setReload] = useState(0);
+  const [previewError, setPreviewError] = useState('');
+  const [openFile, setOpenFile] = useState('src/App.jsx');
+  const frame = useRef<HTMLIFrameElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+
+  // The preview frame says "ready", then gets the files. A new version reloads the frame. A sandboxed frame's
+  // origin is "null", so files can only be sent to it with "*"; it is checked by its window instead.
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || e.origin !== (previewOrigin || 'null')) return;
+      const d = e.data as { source?: string; type?: string; text?: string };
+      if (d?.source !== 'rg-preview') return;
+      if (d.type === 'ready') frame.current?.contentWindow?.postMessage({ source: 'rg-builder', type: 'files', files, deps: depsOf(files) }, previewOrigin || '*');
+      if (d.type === 'error') setPreviewError(d.text ?? 'The preview hit an error.');
+      if (d.type === 'ok') setPreviewError('');
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [files, previewOrigin]);
+
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [messages, busy]);
+
+  useEffect(() => {
+    if (!busy) return;
+    setWorking(0);
+    const t = window.setInterval(() => setWorking((i) => Math.min(i + 1, WORKING.length - 1)), 2500);
+    return () => window.clearInterval(t);
+  }, [busy]);
+
+  const send = useCallback(async (message: string) => {
+    setBusy(true);
+    setError('');
+    setNeedCredits(false);
+    const optimistic: BuilderMessage = { id: -Date.now(), role: 'user', text: message || 'Build it', steps: [], version: null, failed: false, at: new Date().toISOString() };
+    setMessages((m) => [...m, optimistic]);
+    const r = await sendMessage(project.id, message).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) {
+      setMessages((m) => m.filter((x) => x.id !== optimistic.id));
+      setError(r?.error ?? 'We couldn’t reach the server. Try again.');
+      if (r && 'needCredits' in r && r.needCredits) setNeedCredits(true);
+      if (message) setText(message);
+      return;
+    }
+    setMessages((m) => [...m.filter((x) => x.id !== optimistic.id), ...r.messages]);
+    setCredits(r.credits);
+    if (r.version !== version) {
+      setFiles(r.files);
+      setVersion(r.version);
+      const made = r.messages.find((x) => x.role === 'assistant');
+      setVersions((v) => [{ number: r.version, summary: made?.text.slice(0, 200) ?? '', at: new Date().toISOString() }, ...v]);
+      setReload((n) => n + 1);
+    }
+  }, [project.id, version]);
+
+  // A new project builds itself when it opens
+  useEffect(() => {
+    if (started.current || project.version > 0 || !canEdit) return;
+    started.current = true;
+    void send('');
+  }, [project.version, canEdit, send]);
+
+  const submit = () => {
+    const m = text.trim();
+    if (!m || busy) return;
+    setText('');
+    void send(m);
+  };
+
+  const undoTo = async (n: number) => {
+    if (busy) return;
+    setBusy(true);
+    const r = await restoreVersion(project.id, n).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) { setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
+    setFiles(r.files);
+    setVersion(r.version);
+    setVersions((v) => [{ number: r.version, summary: `Back to version ${n}`, at: new Date().toISOString() }, ...v]);
+    setReload((x) => x + 1);
+  };
+
+  const paths = Object.keys(files).sort();
+
+  return (
+    <div className={s.builder}>
+      <aside className={s.chat}>
+        <header className={s.chatHead}>
+          <Link href="/panel/build" className={s.back} aria-label="All projects"><Icon name="arrow" size={16} style={{ transform: 'rotate(180deg)' }} /></Link>
+          <div className={s.titleBox}>
+            <strong>{project.name}</strong>
+            <span>{credits} message{credits === 1 ? '' : 's'} left</span>
+          </div>
+        </header>
+
+        <div className={s.messages} ref={list} aria-live="polite">
+          {messages.map((m) => (
+            <div key={m.id} className={`${s.msg} ${m.role === 'user' ? s.mine : s.theirs} ${m.failed ? s.failed : ''}`}>
+              <p>{m.text}</p>
+              {m.steps.length > 0 && (
+                <details className={s.steps}>
+                  <summary>{m.steps.length} file{m.steps.length === 1 ? '' : 's'} changed{m.version ? ` · version ${m.version}` : ''}</summary>
+                  <ul>{m.steps.map((st, i) => <li key={i}><code>{st.action === 'package' ? `+ ${st.path}` : st.path}</code></li>)}</ul>
+                </details>
+              )}
+            </div>
+          ))}
+          {busy && (
+            <div className={`${s.msg} ${s.theirs} ${s.working}`} role="status">
+              <span className={s.spinner} aria-hidden="true" />
+              {WORKING[working]}
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+            {needCredits && <> <Link href="/#build-pricing" className="link-inline">See plans</Link></>}
+          </p>
+        )}
+
+        {canEdit ? (
+          <form className={s.composer} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            <label htmlFor="build-msg" className="sr-only">Ask for a change</label>
+            <textarea
+              id="build-msg"
+              rows={3}
+              value={text}
+              maxLength={4000}
+              placeholder={version ? 'Ask for a change: “Make the buttons green”, “Add a prices page”…' : 'Building your first version…'}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
+              disabled={busy && !version}
+            />
+            <div className={s.composerBar}>
+              <span>1 message per change</span>
+              <button type="submit" className="btn btn--dark btn--sm" disabled={busy || !text.trim()}>Send</button>
+            </div>
+          </form>
+        ) : (
+          <p className={s.readOnly}>Only account owners and developers can make changes.</p>
+        )}
+      </aside>
+
+      <section className={s.stage}>
+        <div className={s.toolbar}>
+          <div className={s.tabs} role="tablist" aria-label="View">
+            <button type="button" role="tab" aria-selected={view === 'preview'} className={view === 'preview' ? s.tabOn : ''} onClick={() => setView('preview')}>Preview</button>
+            <button type="button" role="tab" aria-selected={view === 'code'} className={view === 'code' ? s.tabOn : ''} onClick={() => setView('code')}>Code</button>
+          </div>
+          {view === 'preview' && (
+            <div className={s.tools}>
+              <button type="button" aria-label="Desktop size" aria-pressed={device === 'desktop'} className={device === 'desktop' ? s.toolOn : ''} onClick={() => setDevice('desktop')}><Icon name="layout" size={17} /></button>
+              <button type="button" aria-label="Phone size" aria-pressed={device === 'phone'} className={device === 'phone' ? s.toolOn : ''} onClick={() => setDevice('phone')}><BuildIcon name="phone" size={17} /></button>
+              <button type="button" aria-label="Reload preview" onClick={() => setReload((n) => n + 1)}><Icon name="backup" size={17} /></button>
+            </div>
+          )}
+          <label className={s.versionPick}>
+            <span className="sr-only">Version</span>
+            <select value="" onChange={(e) => { const n = Number(e.target.value); if (n) void undoTo(n); }} disabled={busy || versions.length < 2}>
+              <option value="">{version ? `Version ${version}` : 'No versions yet'}</option>
+              {versions.filter((v) => v.number !== version).map((v) => <option key={v.number} value={v.number}>Go back to version {v.number}: {v.summary.slice(0, 50)}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {view === 'preview' ? (
+          <div className={`${s.previewArea} ${device === 'phone' ? s.phoneArea : ''}`}>
+            {version > 0 ? (
+              <iframe
+                key={`${version}-${reload}`}
+                ref={frame}
+                title={`${project.name} preview`}
+                src={`${previewOrigin}/api/build/preview`}
+                sandbox={previewOrigin ? undefined : 'allow-scripts allow-forms allow-popups allow-modals'}
+                className={`${s.frame} ${device === 'phone' ? s.phone : ''}`}
+              />
+            ) : (
+              <div className={s.placeholder}><span className={s.spinner} aria-hidden="true" />Your first version is being built…</div>
+            )}
+            {previewError && version > 0 && (
+              <div className={s.previewError}>
+                <span>The preview hit an error.</span>
+                {canEdit && <button type="button" className="btn btn--light btn--sm" disabled={busy} onClick={() => void send(`Fix this error in the preview:\n${previewError.slice(0, 1500)}`)}>Ask the builder to fix it</button>}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className={s.code}>
+            <ul className={s.tree}>
+              {paths.map((p) => <li key={p}><button type="button" className={p === openFile ? s.fileOn : ''} onClick={() => setOpenFile(p)}>{p}</button></li>)}
+            </ul>
+            <pre className={s.source}><code>{files[openFile] ?? ''}</code></pre>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

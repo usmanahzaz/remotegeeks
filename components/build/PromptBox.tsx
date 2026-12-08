@@ -11,7 +11,7 @@ const MIN = 8;
 const MAX = 4000;
 
 /**
- * The "What do you want to build?" box. The idea is kept in this browser tab (sessionStorage) and /build picks it
+ * The "What do you want to build?" box. The idea is kept in this browser (localStorage) and /build picks it
  * up, so it survives sign-up and payment without going into the address bar.
  */
 export function PromptBox({
@@ -19,11 +19,14 @@ export function PromptBox({
   button,
   hint,
   chips,
+  onIdea,
 }: {
   placeholders: string[];
   button: string;
   hint: string;
   chips: { label: string; icon: BuildIconName; prompt: string }[];
+  /** Instead of opening /build: hand the idea to the page this box is on */
+  onIdea?: (idea: string) => void;
 }) {
   const router = useRouter();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -42,7 +45,7 @@ export function PromptBox({
   // Bring back an idea typed earlier in this tab
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(IDEA_KEY);
+      const saved = localStorage.getItem(IDEA_KEY);
       if (saved) setIdea(saved);
     } catch { /* storage blocked */ }
   }, []);
@@ -54,8 +57,9 @@ export function PromptBox({
       ref.current?.focus();
       return;
     }
-    try { sessionStorage.setItem(IDEA_KEY, text.slice(0, MAX)); } catch { /* storage blocked: /build asks again */ }
-    router.push('/build');
+    try { localStorage.setItem(IDEA_KEY, text.slice(0, MAX)); } catch { /* storage blocked: /build asks again */ }
+    if (onIdea) onIdea(text.slice(0, MAX));
+    else router.push('/build');
   };
 
   // After a chip fills the box, put the cursor at the end once the new text is on screen

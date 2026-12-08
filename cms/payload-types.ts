@@ -107,6 +107,10 @@ export interface Config {
     'launchpad-storage': LaunchpadStorage;
     'launchpad-backups': LaunchpadBackup;
     'launchpad-backup-jobs': LaunchpadBackupJob;
+    'build-projects': BuildProject;
+    'build-versions': BuildVersion;
+    'build-messages': BuildMessage;
+    'build-credits': BuildCredit;
     articles: Article;
     media: Media;
     users: User;
@@ -175,6 +179,10 @@ export interface Config {
     'launchpad-storage': LaunchpadStorageSelect<false> | LaunchpadStorageSelect<true>;
     'launchpad-backups': LaunchpadBackupsSelect<false> | LaunchpadBackupsSelect<true>;
     'launchpad-backup-jobs': LaunchpadBackupJobsSelect<false> | LaunchpadBackupJobsSelect<true>;
+    'build-projects': BuildProjectsSelect<false> | BuildProjectsSelect<true>;
+    'build-versions': BuildVersionsSelect<false> | BuildVersionsSelect<true>;
+    'build-messages': BuildMessagesSelect<false> | BuildMessagesSelect<true>;
+    'build-credits': BuildCreditsSelect<false> | BuildCreditsSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -1840,6 +1848,136 @@ export interface LaunchpadBackupJob {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-projects".
+ */
+export interface BuildProject {
+  id: number;
+  organisation: number | Organisation;
+  name: string;
+  stack: 'site' | 'app';
+  status: 'draft' | 'building' | 'ready' | 'failed';
+  /**
+   * What the customer asked for first
+   */
+  idea: string;
+  /**
+   * The plan shown before building: pages, features, look
+   */
+  plan?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Current files: { "path": "text" }
+   */
+  files?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  version?: number | null;
+  /**
+   * The Launchpad app it went live as
+   */
+  app?: (number | null) | LaunchpadApp;
+  createdBy?: (number | null) | Customer;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-versions".
+ */
+export interface BuildVersion {
+  id: number;
+  organisation: number | Organisation;
+  project: number | BuildProject;
+  number: number;
+  summary?: string | null;
+  files:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  message?: (number | null) | BuildMessage;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-messages".
+ */
+export interface BuildMessage {
+  id: number;
+  organisation: number | Organisation;
+  project: number | BuildProject;
+  role: 'user' | 'assistant';
+  kind?: ('plan' | 'build' | 'change' | 'chat') | null;
+  text: string;
+  steps?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  status?: ('ok' | 'failed') | null;
+  /**
+   * Version this message created
+   */
+  version?: number | null;
+  credits?: number | null;
+  engine?: string | null;
+  /**
+   * Real AI cost in millionths of a dollar
+   */
+  costMicros?: number | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  cacheReadTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  author?: (number | null) | Customer;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-credits".
+ */
+export interface BuildCredit {
+  id: number;
+  organisation: number | Organisation;
+  kind: 'grant' | 'topup' | 'spend' | 'refund' | 'adjust' | 'expire';
+  /**
+   * Added (+) or used (−)
+   */
+  amount: number;
+  reason?: string | null;
+  message?: (number | null) | BuildMessage;
+  /**
+   * Month it belongs to, YYYY-MM
+   */
+  period?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Guides and tutorials on /resources. Only published articles are shown on the site.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2157,6 +2295,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'launchpad-backup-jobs';
         value: number | LaunchpadBackupJob;
+      } | null)
+    | ({
+        relationTo: 'build-projects';
+        value: number | BuildProject;
+      } | null)
+    | ({
+        relationTo: 'build-versions';
+        value: number | BuildVersion;
+      } | null)
+    | ({
+        relationTo: 'build-messages';
+        value: number | BuildMessage;
+      } | null)
+    | ({
+        relationTo: 'build-credits';
+        value: number | BuildCredit;
       } | null)
     | ({
         relationTo: 'articles';
@@ -3124,6 +3278,76 @@ export interface LaunchpadBackupJobsSelect<T extends boolean = true> {
   finishedAt?: T;
   error?: T;
   requestedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-projects_select".
+ */
+export interface BuildProjectsSelect<T extends boolean = true> {
+  organisation?: T;
+  name?: T;
+  stack?: T;
+  status?: T;
+  idea?: T;
+  plan?: T;
+  files?: T;
+  version?: T;
+  app?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-versions_select".
+ */
+export interface BuildVersionsSelect<T extends boolean = true> {
+  organisation?: T;
+  project?: T;
+  number?: T;
+  summary?: T;
+  files?: T;
+  message?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-messages_select".
+ */
+export interface BuildMessagesSelect<T extends boolean = true> {
+  organisation?: T;
+  project?: T;
+  role?: T;
+  kind?: T;
+  text?: T;
+  steps?: T;
+  status?: T;
+  version?: T;
+  credits?: T;
+  engine?: T;
+  costMicros?: T;
+  inputTokens?: T;
+  outputTokens?: T;
+  cacheReadTokens?: T;
+  cacheWriteTokens?: T;
+  author?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-credits_select".
+ */
+export interface BuildCreditsSelect<T extends boolean = true> {
+  organisation?: T;
+  kind?: T;
+  amount?: T;
+  reason?: T;
+  message?: T;
+  period?: T;
   updatedAt?: T;
   createdAt?: T;
 }

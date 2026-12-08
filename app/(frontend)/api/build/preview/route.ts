@@ -1,0 +1,149 @@
+/**
+ * The builder's live preview. It runs on its own address (BUILD_PREVIEW_ORIGIN, a domain that never gets our sign-in
+ * cookies), or, where that isn't set up, in a sandboxed frame on ours; either way the AI-written code can't read the
+ * customer's session or call our API as them. Only the builder screen (our own addresses) may frame it or send it files. The builder screen sends it the project's files; it compiles them in the
+ * browser with esbuild (WebAssembly), loads packages from esm.sh, styles with Tailwind's browser build, and runs the
+ * site. No preview server: the customer's own browser does the work.
+ *
+ * Versions match lib/build/template.ts (React) and the installed esbuild.
+ */
+
+const ESBUILD = '0.25.12';
+const TAILWIND = '4.1.14';
+const REACT = '19.2.0';
+
+import { builderOrigins } from '@/lib/build/flags';
+
+const page = (parents: string[]) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Preview</title>
+<script type="importmap">${JSON.stringify({
+  imports: {
+    react: `https://esm.sh/react@${REACT}`,
+    'react/jsx-runtime': `https://esm.sh/react@${REACT}/jsx-runtime`,
+    'react/jsx-dev-runtime': `https://esm.sh/react@${REACT}/jsx-dev-runtime`,
+    'react-dom': `https://esm.sh/react-dom@${REACT}?external=react`,
+    'react-dom/client': `https://esm.sh/react-dom@${REACT}/client?external=react`,
+  },
+})}</script>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@${TAILWIND}"></script>
+<style>
+  #rg-status { position: fixed; inset: 0; display: grid; place-items: center; font: 15px/1.5 system-ui, sans-serif; color: #6b6a65; background: #faf9f5; z-index: 2147483646; }
+  #rg-error { position: fixed; inset: auto 12px 12px 12px; max-height: 45vh; overflow: auto; padding: 14px 16px; border-radius: 12px; background: #2b1a14; color: #ffd9cc; font: 12.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; z-index: 2147483647; display: none; }
+</style>
+</head>
+<body>
+<div id="rg-status">Loading preview…</div>
+<div id="rg-error"></div>
+<div id="root"></div>
+<script type="module">
+import * as esbuild from 'https://unpkg.com/esbuild-wasm@${ESBUILD}/esm/browser.min.js';
+
+const statusEl = document.getElementById('rg-status');
+const errorEl = document.getElementById('rg-error');
+const PARENTS = ${JSON.stringify(parents)};
+// Messages only go to the builder screen. A sandboxed frame has no origin of its own, but its parent does.
+const tell = (msg) => PARENTS.forEach((o) => parent.postMessage({ source: 'rg-preview', ...msg }, o));
+function showError(text) {
+  errorEl.textContent = text;
+  errorEl.style.display = 'block';
+  statusEl.style.display = 'none';
+  tell({ type: 'error', text: String(text).slice(0, 4000) });
+}
+window.addEventListener('error', (e) => showError(e.error?.stack || e.message));
+window.addEventListener('unhandledrejection', (e) => showError(e.reason?.stack || String(e.reason)));
+
+const ready = esbuild.initialize({ wasmURL: 'https://unpkg.com/esbuild-wasm@${ESBUILD}/esbuild.wasm' });
+const EXT = ['', '.jsx', '.js', '.tsx', '.ts', '/index.jsx', '/index.js'];
+const REACT_SPECS = /^(react|react-dom)(\\/|$)/;
+
+function join(dir, rel) {
+  const parts = (dir ? dir.split('/') : []);
+  for (const p of rel.split('/')) {
+    if (p === '' || p === '.') continue;
+    if (p === '..') parts.pop(); else parts.push(p);
+  }
+  return parts.join('/');
+}
+
+async function run(files, deps) {
+  await ready;
+  const plugin = {
+    name: 'project',
+    setup(b) {
+      b.onResolve({ filter: /.*/ }, (args) => {
+        const spec = args.path;
+        if (args.kind === 'entry-point') return { path: spec, namespace: 'p' };
+        if (spec.startsWith('.') || spec.startsWith('/')) {
+          const dir = args.importer.includes('/') ? args.importer.slice(0, args.importer.lastIndexOf('/')) : '';
+          const base = spec.startsWith('/') ? spec.slice(1) : join(dir, spec);
+          const hit = EXT.map((e) => base + e).find((p) => p in files);
+          if (!hit) return { errors: [{ text: 'Can\\'t find ' + spec + ' (imported from ' + args.importer + ')' }] };
+          return { path: hit, namespace: 'p' };
+        }
+        if (/^https?:/.test(spec)) return { path: spec, external: true };
+        if (REACT_SPECS.test(spec)) return { path: spec, external: true };
+        const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+        const sub = spec.slice(name.length);
+        const version = deps[name];
+        if (!version) return { errors: [{ text: 'The package "' + name + '" isn\\'t installed.' }] };
+        return { path: 'https://esm.sh/' + name + '@' + version + sub + '?external=react,react-dom', external: true };
+      });
+      b.onLoad({ filter: /.*/, namespace: 'p' }, (args) => {
+        const text = files[args.path];
+        if (args.path.endsWith('.css')) {
+          const css = text.replace(/@import\\s+["']tailwindcss["'];?/g, '');
+          return { contents: 'const s=document.createElement("style");s.type="text/tailwindcss";s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s);', loader: 'js' };
+        }
+        if (args.path.endsWith('.json')) return { contents: text, loader: 'json' };
+        if (args.path.endsWith('.svg')) return { contents: 'export default ' + JSON.stringify('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text)), loader: 'js' };
+        const loader = args.path.endsWith('.tsx') ? 'tsx' : args.path.endsWith('.ts') ? 'ts' : 'jsx';
+        return { contents: text, loader };
+      });
+    },
+  };
+  const out = await esbuild.build({ entryPoints: ['src/main.jsx'], bundle: true, write: false, format: 'esm', jsx: 'automatic', target: 'es2022', plugins: [plugin], logLevel: 'silent' })
+    .catch((err) => { showError((err.errors || []).map((e) => (e.location ? e.location.file + ':' + e.location.line + '  ' : '') + e.text).join('\\n') || String(err)); return null; });
+  if (!out) return;
+  window.__PREVIEW__ = true;
+  const title = (files['index.html'] || '').match(/<title>([^<]*)<\\/title>/);
+  if (title) document.title = title[1];
+  const url = URL.createObjectURL(new Blob([out.outputFiles[0].text], { type: 'text/javascript' }));
+  try {
+    await import(url);
+    statusEl.style.display = 'none';
+    tell({ type: 'ok' });
+  } catch (err) {
+    showError(err?.stack || String(err));
+  }
+}
+
+let started = false;
+window.addEventListener('message', (e) => {
+  if (e.source !== parent || !PARENTS.includes(e.origin) || started) return;
+  const d = e.data;
+  if (!d || d.source !== 'rg-builder' || d.type !== 'files' || typeof d.files !== 'object') return;
+  started = true;
+  run(d.files, d.deps || {}).catch((err) => showError(err?.stack || String(err)));
+});
+tell({ type: 'ready' });
+</script>
+</body>
+</html>`;
+
+export function GET() {
+  const parents = builderOrigins();
+  return new Response(page(parents), {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      'X-Robots-Tag': 'noindex',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': `frame-ancestors ${parents.join(' ')}; base-uri 'none'; form-action 'none'`,
+    },
+  });
+}

@@ -39,6 +39,7 @@ import * as migration_20261206_145532_home_rework from './20261206_145532_home_r
 import * as migration_20261207_042135_stripe_event_handled from './20261207_042135_stripe_event_handled';
 import * as migration_20261207_123512_supplier_contact_key from './20261207_123512_supplier_contact_key';
 import * as migration_20261207_230838_social_logins from './20261207_230838_social_logins';
+import * as migration_20261208_204359_build_builder from './20261208_204359_build_builder';
 
 export const migrations = [
   {
@@ -244,6 +245,11 @@ export const migrations = [
   {
     up: migration_20261207_230838_social_logins.up,
     down: migration_20261207_230838_social_logins.down,
-    name: '20261207_230838_social_logins'
+    name: '20261207_230838_social_logins',
+  },
+  {
+    up: migration_20261208_204359_build_builder.up,
+    down: migration_20261208_204359_build_builder.down,
+    name: '20261208_204359_build_builder'
   },
 ];

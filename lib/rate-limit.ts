@@ -49,6 +49,10 @@ export const LIMITS = {
   // Browser crash reports (anyone can post one): a few per visitor is all that's useful
   clienterr: { max: 10, windowMs: 10 * 60_000 },
   lplogs: { max: 60, windowMs: 60_000 },
+  // Build: the free plan preview (anyone, signed out too), for everyone together, and messages per account
+  buildplan: { max: 12, windowMs: 60 * 60_000 },
+  buildplanall: { max: 600, windowMs: 60 * 60_000 },
+  buildmsg: { max: 40, windowMs: 10 * 60_000 },
 } as const;
 
 import { ipFrom } from './client-ip';

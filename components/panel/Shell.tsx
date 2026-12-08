@@ -19,6 +19,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   {
     label: 'Products',
     items: [
+      { label: 'Build', href: '/panel/build', icon: 'sparkle' },
       { label: 'Domains', href: '/panel/domains', icon: 'globe' },
       { label: 'Premium Email', href: '/panel/email', icon: 'mail' },
       { label: 'Google Workspace', href: '/panel/workspace', icon: 'drive' },
@@ -37,6 +38,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
 ];
 
 const NEW_MENU: { label: string; text: string; href: string; icon: IconName }[] = [
+  { label: 'Build with AI', text: 'Describe a website and we build it', href: '/panel/build/new', icon: 'sparkle' },
   { label: 'Register a domain', text: 'Find and buy a new name', href: '/panel/domains?new=register', icon: 'search' },
   { label: 'Transfer a domain', text: 'Move a domain you own to us', href: '/panel/domains?new=transfer', icon: 'migrate' },
   { label: 'Premium Email', text: 'Business email on your domain', href: '/panel/email/new', icon: 'mail' },
@@ -61,6 +63,7 @@ export function Shell({
   organisation,
   role,
   launchpad = true,
+  build = false,
   counts = {},
   children,
 }: {
@@ -71,10 +74,12 @@ export function Shell({
   role: string;
   /** Show Launchpad in the menus (hidden on live while it is in preview). */
   launchpad?: boolean;
+  build?: boolean;
   children: ReactNode;
 }) {
-  const nav = launchpad ? NAV : NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.href.startsWith("/panel/launchpad")) }));
-  const newMenu = launchpad ? NEW_MENU : NEW_MENU.filter((m) => !m.href.startsWith("/panel/launchpad"));
+  const hidden = (href: string) => (!launchpad && href.startsWith('/panel/launchpad')) || (!build && href.startsWith('/panel/build'));
+  const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !hidden(i.href)) }));
+  const newMenu = NEW_MENU.filter((m) => !hidden(m.href));
   const pathname = toPanelPath(usePathname());
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);

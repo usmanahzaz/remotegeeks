@@ -16,6 +16,9 @@ export const isPortalHost = (host: string | null) => !!host && /^portal\./i.test
 
 export const isMailHost = (host: string | null) => !!host && /^(mail|webmail)\./i.test(host);
 
+/** The builder's preview address (BUILD_PREVIEW_ORIGIN) serves the preview page and nothing else. */
+const PREVIEW_HOST = (() => { try { return process.env.BUILD_PREVIEW_ORIGIN ? new URL(process.env.BUILD_PREVIEW_ORIGIN).host.toLowerCase() : ''; } catch { return ''; } })();
+
 /**
  * Pages are never cached (Next marks them no-store already). "no-transform" also stops the CDN in front from
  * rewriting them: its email protection swapped the addresses in our HTML for "[email protected]" links, so the
@@ -57,6 +60,9 @@ function tokenCollection(req: NextRequest): string | null {
 
 function route(req: NextRequest): NextResponse {
   const url = req.nextUrl;
+  if (PREVIEW_HOST && req.headers.get('host')?.toLowerCase() === PREVIEW_HOST && url.pathname !== '/api/build/preview') {
+    return new NextResponse('Not found', { status: 404, headers: { 'Content-Type': 'text/plain', 'X-Robots-Tag': 'noindex' } });
+  }
   if (CUSTOMER_AUTH_API.test(url.pathname)) return NextResponse.json({ errors: [{ message: 'Not found' }] }, { status: 404 });
   // Edit locks are an admin-screen feature: only staff sessions may create, read or remove them (the CMS would let
   // any signed-in customer lock staff out of a record). The signature is still checked by the CMS itself.
