@@ -5,7 +5,8 @@ import { getCustomer, getPayloadClient, requirePanel } from '@/lib/panel/session
 import type { BuildProject } from '@/cms/payload-types';
 import { buildOpen } from './flags';
 import { makePlan, refusedIdea, type Plan } from './plan';
-import { runBuild, type BuildStep, type HistoryTurn } from './agent';
+import { runBuild, type BuildStep, type HistoryTurn, type RunResult } from './agent';
+import { NO_USAGE } from './model';
 import { creditBalance, ensureTestCredits, spendCredits } from './credits';
 import { starterFiles, type Files } from './template';
 import { LiveRefusal, liveState, publish, type LiveState } from './live';
@@ -121,7 +122,12 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
     await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { status: 'building' } });
 
     const files = (project.files ?? {}) as Files;
-    const run = await runBuild({ files, plan: (project.plan ?? null) as Plan | null, history, message: text, projectName: project.name, firstBuild });
+    // A run that breaks off (the AI service down) still gets an answer and leaves the project usable; it costs nothing
+    const run = await runBuild({ files, plan: (project.plan ?? null) as Plan | null, history, message: text, projectName: project.name, firstBuild })
+      .catch((err): RunResult => {
+        console.error('[build] run broke off', err);
+        return { ok: false, files, reply: 'I couldn’t reach the builder just now, so nothing changed and nothing was used from your messages. Please try again in a moment.', steps: [], engine: 'none', usage: NO_USAGE, costMicros: 0 };
+      });
     const changed = run.ok && run.steps.length > 0;
     const version = changed ? (project.version ?? 0) + 1 : project.version ?? 0;
     const credits = changed ? 1 : 0;

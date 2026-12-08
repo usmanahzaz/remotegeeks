@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { buildProblems } from './check';
 import { addPackage, deleteFile, editFile, FileError, listing, writeFile } from './files';
 import { addUsage, claudeStep, costMicros, engineName, MODELS, NO_USAGE, type ToolDef, type Usage } from './model';
 import type { Plan } from './plan';
@@ -9,15 +10,27 @@ import { PACKAGES, type Files } from './template';
  * One customer message → changes to the project. With Claude: a tool loop (read, write, edit files) until the model
  * says it's finished, the step limit is reached, or the message's cost limit is hit. Without: the stand-in builder.
  * Either way, nothing is saved here: the caller stores the new files as a version only if the run succeeded.
+ *
+ * Nothing broken reaches the customer: before a change counts as finished the project is built on our server
+ * (check.ts); if it doesn't build, the model is shown the errors and fixes them (a few rounds at most). A change that
+ * still doesn't build is thrown away and costs nothing. The first build can't fail: if Claude can't produce a site that
+ * builds, the customer gets a simple working site made from their plan instead, which they can then change.
  */
 
 export type BuildStep = { action: 'write' | 'edit' | 'delete' | 'package'; path: string };
-export type RunResult = { ok: boolean; files: Files; reply: string; steps: BuildStep[]; engine: string; usage: Usage; costMicros: number };
+export type RunResult = { ok: boolean; files: Files; reply: string; steps: BuildStep[]; engine: string; usage: Usage; costMicros: number; refused?: boolean; problems?: string[] };
 export type HistoryTurn = { role: 'user' | 'assistant'; text: string };
 
 /** Hard limits per message, whatever the model wants to do. */
-const MAX_STEPS = 24;
+const MAX_STEPS = 30;
 const MAX_COST_MICROS = 700_000; // $0.70: well above a normal message (~$0.10–0.65), stops a runaway loop
+/** Rounds of "here are the build errors, fix them"; repairs may go past the normal cost limit up to the hard one */
+const MAX_REPAIRS = 3;
+const HARD_COST_MICROS = 1_000_000;
+const BROKEN = 'I couldn’t finish that change without errors, so I’ve kept your site as it was. Nothing was used from your messages. Try again, or ask for a smaller change.';
+
+const fixRequest = (problems: string[]) =>
+  `The site doesn't build yet, so it isn't finished. Fix these problems (read the files first if you need to), then call finish:\n${problems.map((p) => `- ${p}`).join('\n')}`;
 
 const TOOLS: ToolDef[] = [
   { name: 'read_file', description: 'Read a file of the project.', input_schema: { type: 'object', additionalProperties: false, required: ['path'], properties: { path: { type: 'string' } } } },
@@ -72,14 +85,28 @@ async function runClaude(a: { files: Files; plan: Plan | null; history: HistoryT
     { role: 'user', content: `${intro}${a.firstBuild ? 'Build the whole site from the plan now.' : a.message}` },
   ];
   let summary = '';
+  let repairs = 0;
+  const spent = () => costMicros(MODELS.build, usage);
+  /** The build's problems, if another repair round is allowed; otherwise none (the final check decides). */
+  const needsRepair = async () => {
+    if (!steps.length || repairs >= MAX_REPAIRS || spent() >= HARD_COST_MICROS) return [];
+    const problems = await buildProblems(files);
+    if (problems.length) repairs++;
+    return problems;
+  };
 
   for (let i = 0; i < MAX_STEPS; i++) {
-    const step = await claudeStep({ role: 'build', system: SYSTEM, tools: TOOLS, messages, maxTokens: 16000 });
+    const step = await modelStep({ role: 'build', system: SYSTEM, tools: TOOLS, messages, maxTokens: 16000 });
     model = step.model;
     usage = addUsage(usage, step.usage);
-    if (step.stop === 'refusal') return { ok: false, files: a.files, reply: 'I can’t help with that. I can build and change pages, content and design for your site.', steps: [], engine: model, usage, costMicros: costMicros(MODELS.build, usage) };
+    if (step.stop === 'refusal') return { ok: false, refused: true, files: a.files, reply: 'I can’t help with that. I can build and change pages, content and design for your site.', steps: [], engine: model, usage, costMicros: spent() };
     messages.push({ role: 'assistant', content: step.content as Anthropic.ContentBlockParam[] });
-    if (!step.calls.length) { summary = step.text.trim(); break; }
+    if (!step.calls.length) {
+      summary = step.text.trim();
+      const problems = await needsRepair();
+      if (problems.length) { messages.push({ role: 'user', content: fixRequest(problems) }); continue; }
+      break;
+    }
 
     const results: Anthropic.ToolResultBlockParam[] = [];
     let finished = false;
@@ -93,7 +120,11 @@ async function runClaude(a: { files: Files; plan: Plan | null; history: HistoryT
         else if (c.name === 'edit_file') { files = editFile(files, String(inp.path), String(inp.old_text ?? ''), String(inp.new_text ?? '')); steps.push({ action: 'edit', path: String(inp.path) }); }
         else if (c.name === 'delete_file') { files = deleteFile(files, String(inp.path)); steps.push({ action: 'delete', path: String(inp.path) }); }
         else if (c.name === 'add_package') { files = addPackage(files, String(inp.name), a.projectName); steps.push({ action: 'package', path: String(inp.name) }); }
-        else if (c.name === 'finish') { summary = String(inp.summary ?? '').slice(0, 600); finished = true; }
+        else if (c.name === 'finish') {
+          const problems = await needsRepair();
+          if (problems.length) { out = fixRequest(problems); isError = true; }
+          else { summary = String(inp.summary ?? '').slice(0, 600); finished = true; }
+        }
         else { out = `Unknown tool ${c.name}.`; isError = true; }
       } catch (err) {
         out = err instanceof FileError ? err.message : 'That change failed.';
@@ -101,14 +132,27 @@ async function runClaude(a: { files: Files; plan: Plan | null; history: HistoryT
       }
       results.push({ type: 'tool_result', tool_use_id: c.id, content: out, ...(isError ? { is_error: true } : {}) });
     }
+    if (finished) { messages.push({ role: 'user', content: results }); break; }
+    if (spent() >= MAX_COST_MICROS || step.stop === 'max_tokens') {
+      // Out of room for this message: one last chance to leave the site in a state that builds
+      const problems = await needsRepair();
+      if (problems.length) { messages.push({ role: 'user', content: [...results, { type: 'text', text: `${fixRequest(problems)}\nYou're nearly out of room for this message: fix only these problems, nothing else.` }] }); continue; }
+      summary ||= step.stop === 'max_tokens' ? 'That was a big change. Send another message to carry on.' : 'I made a start on this. Send another message to carry on.';
+      break;
+    }
     messages.push({ role: 'user', content: results });
-    if (finished) break;
-    if (costMicros(MODELS.build, usage) >= MAX_COST_MICROS) { summary ||= 'I made a start on this. Send another message to carry on.'; break; }
-    if (step.stop === 'max_tokens') { summary ||= 'That was a big change. Send another message to carry on.'; break; }
   }
 
+  // The last word: a version is only kept if it builds
+  if (steps.length) {
+    const problems = await buildProblems(files);
+    if (problems.length) {
+      console.warn(`[build] change discarded: still doesn't build after ${repairs} repairs`, problems.slice(0, 3));
+      return { ok: false, files: a.files, reply: BROKEN, steps: [], engine: model, usage, costMicros: spent(), problems };
+    }
+  }
   const ok = steps.length > 0 || !!summary;
-  return { ok, files, reply: summary || (steps.length ? 'Done.' : 'I didn’t change anything. Could you say a bit more about what you’d like?'), steps, engine: model, usage, costMicros: costMicros(MODELS.build, usage) };
+  return { ok, files, reply: summary || (steps.length ? 'Done.' : 'I didn’t change anything. Could you say a bit more about what you’d like?'), steps, engine: model, usage, costMicros: spent() };
 }
 
 function runStandin(a: { files: Files; plan: Plan | null; message: string; firstBuild: boolean }): RunResult {
@@ -121,6 +165,48 @@ function runStandin(a: { files: Files; plan: Plan | null; message: string; first
   return { ok: change.changed.length > 0, files: change.files, reply: change.reply, steps: change.changed.map((path) => ({ action: 'edit', path })), engine: 'standin', usage: NO_USAGE, costMicros: 0 };
 }
 
-export async function runBuild(a: { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean }): Promise<RunResult> {
-  return engineName() === 'claude' ? runClaude(a) : runStandin(a);
+type RunArgs = { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean };
+
+/** Tests swap in a scripted model or a whole fake run (see tests/build); nothing else changes these. */
+let modelStep = claudeStep;
+let claude: (a: RunArgs) => Promise<RunResult> = runClaude;
+export const testHooks = {
+  setStep(fn: typeof claudeStep) { modelStep = fn; },
+  setRun(fn: typeof claude) { claude = fn; },
+  reset() { modelStep = claudeStep; claude = runClaude; },
+};
+
+/**
+ * The first build must not fail. Claude gets a second try if the first one broke off (the AI service down or
+ * overloaded even after retries); if it still has no site that builds, the customer gets a working site made from
+ * their plan, which they can then change with messages. Only a refusal ends without a site.
+ */
+async function firstBuild(a: RunArgs): Promise<RunResult> {
+  let usage = NO_USAGE;
+  let spent = 0;
+  let engine = MODELS.build as string;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const run = await claude(a);
+      usage = addUsage(usage, run.usage);
+      spent += run.costMicros;
+      engine = run.engine;
+      if (run.refused) return { ...run, usage, costMicros: spent };
+      if (run.ok && run.steps.length) return { ...run, usage, costMicros: spent };
+      console.warn(`[build] first build attempt ${attempt} gave no site that builds`, run.problems?.slice(0, 3) ?? run.reply);
+      break; // It ran but couldn't produce a working site: another full try would likely do the same, at full price
+    } catch (err) {
+      console.error(`[build] first build attempt ${attempt} broke off`, err);
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+  if (!a.plan) throw new Error('first build failed and there is no plan to fall back on');
+  const fallback = runStandin(a);
+  console.warn('[build] first build: using the site made from the plan');
+  return { ...fallback, engine: `standin-fallback (${engine})`, usage, costMicros: spent };
+}
+
+export async function runBuild(a: RunArgs): Promise<RunResult> {
+  if (engineName() !== 'claude') return runStandin(a);
+  return a.firstBuild ? firstBuild(a) : claude(a);
 }

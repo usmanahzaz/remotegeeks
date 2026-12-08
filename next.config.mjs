@@ -3,6 +3,8 @@ import { withPayload } from '@payloadcms/next/withPayload';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // RemoteGeeks Build checks each AI build with esbuild (a native binary) before saving it: load it, don't bundle it
+  serverExternalPackages: ['esbuild'],
   // Through server actions: ticket attachments (5 files of 10 MB) and Launchpad zip uploads (50 MB); each is checked
   // again on the server
   // The proxy (proxy.ts, formerly middleware) reads every request first and, by default, keeps only the first 10 MB

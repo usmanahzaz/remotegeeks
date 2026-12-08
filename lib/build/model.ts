@@ -39,7 +39,8 @@ let client: Anthropic | null = null;
 
 /** One request to Claude. The system prompt and tools are cached, and so is the conversation up to its last turn. */
 export async function claudeStep(a: { role: ModelRole; system: string; tools: ToolDef[]; messages: Anthropic.MessageParam[]; maxTokens: number }): Promise<Step> {
-  client ??= new Anthropic();
+  // Overloaded or rate-limited moments are retried (with back-off) rather than failing the customer's message
+  client ??= new Anthropic({ maxRetries: 5 });
   const messages = markLastForCache(a.messages);
   const stream = client.messages.stream({
     model: MODELS[a.role],

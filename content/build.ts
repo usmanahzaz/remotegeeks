@@ -72,7 +72,7 @@ export const build = {
     items: [
       {
         name: 'Basic', icon: 'sparkle', price: '$1.99', period: '/ month', headline: ['10 messages', '1 website'],
-        features: ['Live on name.remotegeeks.online', 'Works on phones', 'Money back if the first build fails'],
+        features: ['Live on name.remotegeeks.online', 'Works on phones', 'Checked before you see it'],
         missing: ['No database or sign-in', 'No code, no own domain'],
         small: ['"Built with RemoteGeeks" badge', 'Top-up: 15 messages for $4.99'], cta: 'Start for $1.99',
       },
@@ -105,7 +105,7 @@ export const build = {
   },
   faq: [
     { q: 'Do I really own the code?', a: 'Yes. On Starter and up you can download the full code and database, or push it to your GitHub, at any time. It is standard React and Node code with no RemoteGeeks parts, so it runs anywhere. If you leave, you keep everything you downloaded.' },
-    { q: 'What do I get for $1.99?', a: 'One website, built and changed with 10 messages, live on its own name.remotegeeks.online address. If the first build fails, you get your money back. Upgrade any time to add a database, sign-in, your own domain and the code.' },
+    { q: 'What do I get for $1.99?', a: 'One website, built and changed with 10 messages, live on its own name.remotegeeks.online address. Upgrade any time to add a database, sign-in, your own domain and the code.' },
     { q: 'What is a message?', a: 'Each thing you ask for (build the site, add a page, change the colours, fix something) is one message. Small changes and big changes cost the same.' },
     { q: 'Can it build mobile apps?', a: 'Yes. Pro and up build real iPhone and Android apps. You try them on your phone while you build, and publish them under your own App Store and Google Play accounts. On the Geeks plan we publish them for you.' },
     { q: 'What if the AI gets stuck?', a: 'Ask it to try again, or hand it to our engineers. The Geeks plan includes 5 engineer hours a month; on other plans you can order help when you need it.' },

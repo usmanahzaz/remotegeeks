@@ -4,7 +4,7 @@ import type { Payload } from 'payload';
 
 /** The approved packages (December 2026). Created once where Build is open; afterwards the admin owns them. */
 export const BUILD_PLAN_SEEDS = [
-  { slug: 'build-basic', name: 'Basic', monthlyPrice: 1.99, cta: 'Start for $1.99', blurb: 'One website, built and changed with 10 messages a month.', features: ['10 messages a month', '1 website, live on name.remotegeeks.online', 'Works on phones', 'Money back if the first build fails', '“Built with RemoteGeeks” badge'], build: { messages: 10, liveSites: 1, mobileApps: 0, engineerHours: 0, code: false, database: false, customDomain: false, badge: true, costCapUsd: 1.25 } },
+  { slug: 'build-basic', name: 'Basic', monthlyPrice: 1.99, cta: 'Start for $1.99', blurb: 'One website, built and changed with 10 messages a month.', features: ['10 messages a month', '1 website, live on name.remotegeeks.online', 'Works on phones', '“Built with RemoteGeeks” badge'], build: { messages: 10, liveSites: 1, mobileApps: 0, engineerHours: 0, code: false, database: false, customDomain: false, badge: true, costCapUsd: 1.25 } },
   { slug: 'build-starter', name: 'Starter', monthlyPrice: 20, cta: 'Choose Starter', blurb: 'Real sites and apps with a database, your own domain and your code.', features: ['100 messages a month', 'Unlimited projects, 3 live sites', 'Database and user sign-in', 'Your own domain', 'Your code: download and GitHub', 'No badge'], build: { messages: 100, liveSites: 3, mobileApps: 0, engineerHours: 0, code: true, database: true, customDomain: true, badge: false, costCapUsd: 16 } },
   { slug: 'build-pro', name: 'Pro', monthlyPrice: 50, cta: 'Choose Pro', featured: true, blurb: 'More messages, more live sites and a phone app.', features: ['250 messages a month', 'Unlimited projects, 10 live sites', 'Everything in Starter', 'iPhone and Android app (10 App Store builds a month)', 'Priority builds'], build: { messages: 250, liveSites: 10, mobileApps: 1, engineerHours: 0, code: true, database: true, customDomain: true, badge: false, costCapUsd: 42 } },
   { slug: 'build-business', name: 'Business', monthlyPrice: 100, cta: 'Choose Business', blurb: 'For teams with many sites and apps.', features: ['500 messages a month', 'Unlimited live sites (fair use)', 'Everything in Pro', '3 mobile apps', 'Team members, priority human help'], build: { messages: 500, liveSites: 0, mobileApps: 3, engineerHours: 0, code: true, database: true, customDomain: true, badge: false, costCapUsd: 85 } },
@@ -15,8 +15,14 @@ export const BUILD_PLAN_SEEDS = [
 export async function seedBuildPlans(payload: Payload): Promise<number> {
   let created = 0;
   for (const [i, p] of BUILD_PLAN_SEEDS.entries()) {
-    const exists = await payload.count({ collection: 'plans', where: { slug: { equals: p.slug } }, overrideAccess: true });
-    if (exists.totalDocs) continue;
+    const { docs } = await payload.find({ collection: 'plans', where: { slug: { equals: p.slug } }, limit: 1, depth: 0, overrideAccess: true });
+    if (docs[0]) {
+      // The money-back promise was dropped (December 2026): take it off plans created before that
+      const features = (docs[0].features ?? []) as { text?: string | null }[];
+      const kept = features.filter((f) => !/money back/i.test(f.text ?? ''));
+      if (kept.length !== features.length) await payload.update({ collection: 'plans', id: docs[0].id, overrideAccess: true, context: { skipStripeSync: true }, data: { features: kept } as never });
+      continue;
+    }
     await payload.create({
       collection: 'plans', overrideAccess: true, context: { skipStripeSync: true },
       data: { ...p, features: p.features.map((text) => ({ text })), build: { ...p.build }, product: 'build', active: true, sortOrder: 80 + i } as never,

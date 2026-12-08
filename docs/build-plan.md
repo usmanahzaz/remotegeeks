@@ -60,7 +60,7 @@ extras (backups, monitoring, email sending) are optional and sit outside the app
 | --- | --- | --- | --- |
 | D1 | Which AI | **Claude only at launch.** Second provider later if asked for | One provider = one set of prompts and tests. Haiku already covers the cheap tier |
 | D2 | What the first version builds | **Websites and simple apps with a built-in database and sign-in** | "Website only" is what Wix already does; a database is what makes it an app |
-| D3 | Entry plan | **Basic, $1.99 a month: 1 website, 10 messages, live on `name.remotegeeks.online` only. No database, no sign-in for their users, no code access, no GitHub, no custom domain. Card required. Hidden AI cost cap $1.25/month. Money back if the first build fails** | A card stops abuse; Basic pays for itself; database, code and domain are the reasons to upgrade |
+| D3 | Entry plan | **Basic, $1.99 a month: 1 website, 10 messages, live on `name.remotegeeks.online` only. No database, no sign-in for their users, no code access, no GitHub, no custom domain. Card required. Hidden AI cost cap $1.25/month. No refund promise: the first build is checked and repaired before the customer sees it, with a working plan-based site as the last resort** | A card stops abuse; Basic pays for itself; database, code and domain are the reasons to upgrade |
 | D4 | Name | "RemoteGeeks Build" | Easy to change later |
 | D5 | Where previews run | **A small Hetzner cloud server** (4 CPUs, 8 GB, roughly €8–15/month; exact price checked when created), separate from Google Cloud and customer servers | Cheapest option; keeps AI-written code away from our own servers. Upgrade in minutes if busy |
 | D6 | Launch date | **Not before the ad campaign is stable.** Built on staging behind a switch | Ads start 9 Dec and point at today's pages |
@@ -131,7 +131,7 @@ Customers see **messages (credits)**. Behind the scenes we also track the **real
 
 | Plan | Price | Messages / month | Includes |
 | --- | --- | --- | --- |
-| Basic | **$1.99** | **1 website, 10 messages** (first build counts as 1) | Sonnet + Haiku, preview, live on `name.remotegeeks.online` with a "Built with RemoteGeeks" badge. **Websites only: no database, no sign-in for their users, no code access, no custom domain.** Works on phones. Money back if the first build fails |
+| Basic | **$1.99** | **1 website, 10 messages** (first build counts as 1) | Sonnet + Haiku, preview, live on `name.remotegeeks.online` with a "Built with RemoteGeeks" badge. **Websites only: no database, no sign-in for their users, no code access, no custom domain.** Works on phones. First build checked before the customer sees it |
 | Starter | ~$20 | 100 | **Database and sign-in**, own domain, code tab, download code + database, GitHub export, no badge. **Unlimited projects, 3 live sites.** **Phone-installable web app** (icon on the home screen) |
 | Pro | ~$50 | **250** (Opus message = 2) | Everything in Starter + Opus mode, priority builds. **Unlimited projects, 10 live sites. 1 native iPhone + Android app (10 App Store builds a month)** |
 | Business | ~$100 | 500 (Opus message = 2) | Everything in Pro + **unlimited live sites (fair use)**, **3 mobile apps**, team members, priority human help |
