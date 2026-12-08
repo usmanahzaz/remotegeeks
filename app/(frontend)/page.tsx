@@ -16,8 +16,12 @@ import s from '@/components/home/home.module.css';
 import { faqLd, organizationLd, pageMeta, websiteLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 import type { Metadata } from 'next';
+import { buildOpen } from '@/lib/build/flags';
+import { build } from '@/content/build';
+import { BuildHero, BuildOwn, BuildSteps, BuildPricing, BuildServicesHead } from '@/components/build/BuildSections';
 
 export async function generateMetadata(): Promise<Metadata> {
+  if (buildOpen()) return pageMeta({ title: build.meta.title, description: build.meta.description, path: '/', absoluteTitle: true });
   const site = await getContent('site-settings');
   return pageMeta({ title: `${site.name}: App Hosting, Domains and Business Email`, description: site.description, path: '/', absoluteTitle: true });
 }
@@ -57,14 +61,26 @@ export default async function HomePage() {
   const priceLine = (kind: string, text: string) => (from[kind] != null && text.includes('{price}') ? text.replace('{price}', formatUsd(from[kind])) : null);
 
   const plans = launchpadPlans.map((p) => toDisplay(p, 'month'));
+  // RemoteGeeks Build home page (staging and local until it launches): the prompt box leads, other services follow
+  const buildOn = buildOpen();
+  const faqItems = buildOn ? [...build.faq, ...faq.items] : faq.items;
   const posts = articles.slice(0, Math.max(1, latest.count || 3)).map(toCard);
 
   return (
     <>
-      <JsonLd items={[organizationLd(site.description), websiteLd(), faqLd(faq.items)]} />
+      <JsonLd items={[organizationLd(site.description), websiteLd(), faqLd(faqItems)]} />
+
+      {buildOn && (
+        <>
+          <BuildHero />
+          <BuildOwn />
+          <BuildSteps />
+          <BuildPricing />
+        </>
+      )}
 
       {/* ---------- Hero ---------- */}
-      <section className={s.hero}>
+      {!buildOn && <section className={s.hero}>
         <div className={`wrap ${s.heroText}`}>
           <Link href={hero.badge.href} className={`enter ${s.announce}`}>
             <b>{hero.badge.label}</b>
@@ -95,12 +111,12 @@ export default async function HomePage() {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ---------- Products ---------- */}
       <section id="products" className={s.products}>
         <div className="wrap stack" style={{ gap: 48 }}>
-          <SectionHead eyebrow={products.eyebrow} title={products.title} lead={products.lead} />
+          {buildOn ? <BuildServicesHead /> : <SectionHead eyebrow={products.eyebrow} title={products.title} lead={products.lead} />}
           <Reveal stagger className={s.productGrid}>
             {products.items.map((p) => {
               const price = priceLine(p.kind, p.price);
@@ -154,7 +170,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- AI assistant ---------- */}
-      <section className="section">
+      {!buildOn && <section className="section">
         <div className="wrap">
           <Reveal className={s.ai}>
             <div aria-hidden="true" className={s.aiBg}>
@@ -173,7 +189,7 @@ export default async function HomePage() {
             </div>
           </Reveal>
         </div>
-      </section>
+      </section>}
 
       {/* ---------- Latest articles from Resources ---------- */}
       {posts.length > 0 && (
@@ -216,11 +232,11 @@ export default async function HomePage() {
               Can&apos;t find what you need? <Link href="/contact" className="link-inline">Talk to our team</Link>.
             </p>
           </Reveal>
-          <Reveal className={s.faqList} delay={80}><Faq items={faq.items} /></Reveal>
+          <Reveal className={s.faqList} delay={80}><Faq items={faqItems} /></Reveal>
         </div>
       </section>
 
-      <CtaBanner {...cta} />
+      <CtaBanner {...(buildOn ? build.cta : cta)} />
     </>
   );
 }
