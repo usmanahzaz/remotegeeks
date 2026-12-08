@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LEGAL } from '@/content/legal';
+import { buildOpen } from '@/lib/build/flags';
 import l from './legal.module.css';
 import { pageMeta } from '@/lib/seo';
 
@@ -33,7 +34,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
           <h1>{doc.title}</h1>
           <p className={l.summary}>{doc.summary}</p>
           <p className={l.updated}>Last updated {doc.updated}</p>
-          {doc.sections.map((sec, i) => (
+          {doc.sections.filter((sec) => sec.only !== 'build' || buildOpen()).map((sec, i) => (
             <section key={sec.heading}>
               <h2>{i + 1}. {sec.heading}</h2>
               {sec.body.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
