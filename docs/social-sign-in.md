@@ -6,6 +6,20 @@ that provider's variables are set**. You can turn them on one at a time. Nothing
 👤 = steps only you can do: you create the apps, copy the secrets, and paste them into Railway. Claude never sees the
 secrets.
 
+## What is set up (8 Dec 2026)
+
+| Provider | Where | State |
+| --- | --- | --- |
+| Google | Google Cloud project `remotegeeks-launchpad` → Google Auth Platform → client "RemoteGeeks sign-in" (Web). Consent screen "RemoteGeeks", External, **In production** | Done. Redirect URIs: portal, remotegeeks.com, staging |
+| GitHub | GitHub App **RemoteGeeks Sign In** (owner @usmanahzaz, github.com/settings/apps/remotegeeks-sign-in). Email addresses: read-only, no repository access, no webhook, any account | Done. Callback URLs: portal, remotegeeks.com, staging. Its keys go in `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` |
+| LinkedIn | Not created yet | Button hidden until `LINKEDIN_*` are set |
+
+The Launchpad GitHub App doesn't exist yet. When it's created, keep it separate from sign-in: it needs repository
+permissions, and sign-in shouldn't have them.
+
+Both apps cover staging and live, so the live Railway service takes the same values. The client secrets were
+created by you and are only in Railway.
+
 ## Redirect URLs
 
 Each address the portal is reached on has its own callback. Register **all** of these at each provider (swap
@@ -23,14 +37,15 @@ The customer always comes back to the address they started on, so the session co
 ## 👤 Google
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and pick (or create) the RemoteGeeks project.
-2. **APIs & Services → OAuth consent screen**:
+2. **Google Auth Platform → Branding** (the OAuth consent screen):
    - User type: External.
-   - App name: RemoteGeeks. Support email, logo, and the links to `https://www.remotegeeks.com/legal/privacy` and
-     `/legal/terms`.
-   - Authorised domains: `remotegeeks.com` (add `up.railway.app` for staging).
+   - App name: RemoteGeeks, a support email, homepage `https://remotegeeks.com`, and the links
+     `https://remotegeeks.com/legal/privacy` and `/legal/terms`. Publishing needs the homepage and privacy link.
+     A logo would trigger Google's review, so there is none.
+   - Authorised domains: `remotegeeks.com` and `remotegeeks-staging.up.railway.app`.
    - Scopes: `openid`, `email`, `profile` only. These need no Google review.
-   - Click **Publish app**. While it is in "Testing", only listed test users can sign in.
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - **Audience → Publish app**. While it is in "Testing", only listed test users can sign in.
+3. **Google Auth Platform → Clients → Create client**:
    - Type: **Web application**.
    - Authorised JavaScript origins: none needed.
    - Authorised redirect URIs: the `/google/callback` URLs above.
@@ -50,28 +65,22 @@ You can use one client for live and staging, or a separate one for each.
 LinkedIn only lets someone in when it reports their email as verified. Otherwise the customer sees "LinkedIn didn't
 confirm your email address" and can use another way in.
 
-## 👤 GitHub: pick one
+## 👤 GitHub
 
-**Option A: reuse the Launchpad GitHub App (recommended).** A GitHub App allows up to 10 callback URLs, so one app
-covers every address. Sign-in uses the same "Sign in with GitHub" screen. For each GitHub App (live and staging):
+**What we use: a sign-in-only GitHub App** (RemoteGeeks Sign In). A GitHub App allows up to 10 callback URLs, so one
+app covers every address. An OAuth App allows only one, so GitHub sign-in started on `remotegeeks.com` would fail.
 
-1. GitHub → organisation → Settings → Developer settings → GitHub Apps → the app → **General**.
-   Under **Callback URL**, click **Add Callback URL** for each `/github/callback` URL that environment uses. Keep the
-   existing `/api/launchpad/github/callback` entry.
-2. **Permissions & events → Account permissions → Email addresses: Read-only.** This is needed to read the
-   customer's verified primary email.
-   - If anyone has already installed the app, GitHub asks them to accept the new permission. Their installation keeps
-     working until they do.
-3. In Railway, set `GITHUB_SIGNIN_USE_APP=true`. The existing `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`
-   are reused, so there is nothing new to copy.
+1. GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**.
+2. Name, homepage, and every `/github/callback` URL above as a **Callback URL**.
+3. Webhook: untick **Active**.
+4. Permissions: only **Account permissions → Email addresses: Read-only**, to read the customer's verified primary
+   email. No repository permissions.
+5. Where can it be installed: **Any account**, so every GitHub user can sign in.
+6. After creating it: **Credentials → New secret**. In Railway, set `GITHUB_OAUTH_CLIENT_ID` to the app's Client ID
+   and `GITHUB_OAUTH_CLIENT_SECRET` to the secret.
 
-**Option B: a separate OAuth App.** GitHub → Developer settings → **OAuth Apps → New OAuth App**. An OAuth App
-allows **only one** callback URL, so live needs one app for `https://portal.remotegeeks.com/api/auth/github/callback`.
-GitHub sign-in started on `remotegeeks.com` would then fail, because it would send the customer back to an
-unregistered address. Use option A unless that is acceptable. If you choose B, copy the Client ID and a new client
-secret.
-
-If both are set, `GITHUB_OAUTH_CLIENT_ID`/`SECRET` wins.
+Alternative: `GITHUB_SIGNIN_USE_APP=true` reuses the Launchpad GitHub App's `GITHUB_APP_CLIENT_ID`/`SECRET` instead.
+That app then needs these callback URLs and the email permission too. If both are set, `GITHUB_OAUTH_*` wins.
 
 ## 👤 Railway variables
 
@@ -81,8 +90,7 @@ Railway → staging (later live) → app → **Variables**:
 | --- | --- |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | from Google |
 | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | from LinkedIn |
-| `GITHUB_SIGNIN_USE_APP` | `true` (option A) |
-| `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | only for option B |
+| `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | from the RemoteGeeks Sign In GitHub App |
 
 Railway redeploys on save, and the button shows up.
 
