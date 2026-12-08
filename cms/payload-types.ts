@@ -200,6 +200,7 @@ export interface Config {
     'pricing-settings': PricingSetting;
     'supplier-settings': SupplierSetting;
     'launchpad-settings': LaunchpadSetting;
+    'build-settings': BuildSetting;
     'site-settings': SiteSetting;
     home: Home;
     'premium-email': PremiumEmail;
@@ -216,6 +217,7 @@ export interface Config {
     'pricing-settings': PricingSettingsSelect<false> | PricingSettingsSelect<true>;
     'supplier-settings': SupplierSettingsSelect<false> | SupplierSettingsSelect<true>;
     'launchpad-settings': LaunchpadSettingsSelect<false> | LaunchpadSettingsSelect<true>;
+    'build-settings': BuildSettingsSelect<false> | BuildSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
     'premium-email': PremiumEmailSelect<false> | PremiumEmailSelect<true>;
@@ -3685,6 +3687,37 @@ export interface LaunchpadSetting {
   createdAt?: string | null;
 }
 /**
+ * Limits on what RemoteGeeks Build spends on AI, and a switch to pause building.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-settings".
+ */
+export interface BuildSetting {
+  id: number;
+  /**
+   * The kill switch. Customers who try to build while paused are told to try again shortly. Going live and undo keep working.
+   */
+  pause: 'none' | 'basic' | 'all';
+  /**
+   * Staff are emailed at 50%, 80% and 100%. At 100% Basic building pauses for the rest of the day (UTC); at twice the budget all building pauses. 0 = no daily budget.
+   */
+  dailyBudgetUsd: number;
+  /**
+   * For accounts building with test messages (staging and local). 0 = no ceiling.
+   */
+  noPlanCapUsd: number;
+  /**
+   * Last day (UTC) a budget email was sent
+   */
+  alertDay?: string | null;
+  /**
+   * Highest budget email sent that day (50, 80 or 100)
+   */
+  alertLevel?: number | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
  */
@@ -5418,6 +5451,20 @@ export interface LaunchpadSettingsSelect<T extends boolean = true> {
   defaultServerRef?: T;
   ramAlertPercent?: T;
   infraProviders?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "build-settings_select".
+ */
+export interface BuildSettingsSelect<T extends boolean = true> {
+  pause?: T;
+  dailyBudgetUsd?: T;
+  noPlanCapUsd?: T;
+  alertDay?: T;
+  alertLevel?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

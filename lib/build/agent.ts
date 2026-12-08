@@ -74,7 +74,7 @@ function planText(plan: Plan | null) {
   return `<plan>\nName: ${plan.name}\nSummary: ${plan.summary}\nPages: ${plan.pages.map((p) => `${p.name} (${p.about})`).join('; ')}\nFeatures: ${plan.features.join('; ')}\nLook: ${plan.look.mood}, accent ${plan.look.accent}, background ${plan.look.background}, ${plan.look.font} font\n</plan>\n`;
 }
 
-async function runClaude(a: { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean }): Promise<RunResult> {
+async function runClaude(a: RunArgs): Promise<RunResult> {
   let files = a.files;
   const steps: BuildStep[] = [];
   let usage: Usage = NO_USAGE;
@@ -86,10 +86,13 @@ async function runClaude(a: { files: Files; plan: Plan | null; history: HistoryT
   ];
   let summary = '';
   let repairs = 0;
+  // Near the monthly ceiling a message gets only what's left (the first build always gets its full room)
+  const softCap = a.firstBuild || a.budgetMicros == null ? MAX_COST_MICROS : Math.min(MAX_COST_MICROS, a.budgetMicros);
+  const hardCap = Math.min(HARD_COST_MICROS, softCap + 300_000);
   const spent = () => costMicros(MODELS.build, usage);
   /** The build's problems, if another repair round is allowed; otherwise none (the final check decides). */
   const needsRepair = async () => {
-    if (!steps.length || repairs >= MAX_REPAIRS || spent() >= HARD_COST_MICROS) return [];
+    if (!steps.length || repairs >= MAX_REPAIRS || spent() >= hardCap) return [];
     const problems = await buildProblems(files);
     if (problems.length) repairs++;
     return problems;
@@ -133,7 +136,7 @@ async function runClaude(a: { files: Files; plan: Plan | null; history: HistoryT
       results.push({ type: 'tool_result', tool_use_id: c.id, content: out, ...(isError ? { is_error: true } : {}) });
     }
     if (finished) { messages.push({ role: 'user', content: results }); break; }
-    if (spent() >= MAX_COST_MICROS || step.stop === 'max_tokens') {
+    if (spent() >= softCap || step.stop === 'max_tokens') {
       // Out of room for this message: one last chance to leave the site in a state that builds
       const problems = await needsRepair();
       if (problems.length) { messages.push({ role: 'user', content: [...results, { type: 'text', text: `${fixRequest(problems)}\nYou're nearly out of room for this message: fix only these problems, nothing else.` }] }); continue; }
@@ -165,7 +168,8 @@ function runStandin(a: { files: Files; plan: Plan | null; message: string; first
   return { ok: change.changed.length > 0, files: change.files, reply: change.reply, steps: change.changed.map((path) => ({ action: 'edit', path })), engine: 'standin', usage: NO_USAGE, costMicros: 0 };
 }
 
-type RunArgs = { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean };
+/** budgetMicros: what's left under the account's monthly AI ceiling (null = no ceiling); a message never spends more */
+type RunArgs = { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean; budgetMicros?: number | null };
 
 /** Tests swap in a scripted model or a whole fake run (see tests/build); nothing else changes these. */
 let modelStep = claudeStep;

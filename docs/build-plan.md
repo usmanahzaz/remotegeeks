@@ -327,7 +327,7 @@ New collections: **Build projects** (owner, name, stack version, current version
 | Phase | What | Rough size |
 | --- | --- | --- |
 | **0. Ready** | Fix the Docker network isolation; create the builder server (after your OK); choose the preview domain | ~1 week |
-| **1. First version** | Prompt box on a hidden staging page, builder screen, Sonnet loop, previews, versions/undo, deploy to `*.remotegeeks.online`, code tab + download code/database on Starter and up (locked on Basic), ownership clause in the Terms, credits + Basic/Starter/Pro/Business in Stripe, $1.99 checkout with card-testing protection, automatic refund if the first build fails, abuse checks, cost dashboard for staff | ~3–4 weeks |
+| **1. First version** | Prompt box on a hidden staging page, builder screen, Sonnet loop, previews, versions/undo, deploy to `*.remotegeeks.online`, code tab + download code/database on Starter and up (locked on Basic), ownership clause in the Terms, credits + Basic/Starter/Pro/Business in Stripe, $1.99 checkout with card-testing protection, first build checked and repaired (no refund promise), abuse checks, cost dashboard for staff | ~3–4 weeks |
 | **2. Business** | Own domain + email in the deploy flow, GitHub export, "Take my app elsewhere", Opus "Pro" mode, Plan mode, "Geek finishes it" order | ~2 weeks |
 | **3. Mobile and Geeks** | Installable web apps (Starter), native iPhone + Android apps with QR preview (Pro and up), store publishing, Geeks plan: engineer hours tracking, private chat, request queue for engineers | ~3–4 weeks |
 | **4. Grow** | Template gallery ("Coffee shop", "Booking site"), share a preview link, teams, visual click-to-edit | Later |

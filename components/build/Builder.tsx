@@ -45,6 +45,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   const [working, setWorking] = useState(0);
   const [error, setError] = useState('');
   const [needCredits, setNeedCredits] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<'preview' | 'code'>('preview');
   const [device, setDevice] = useState<'desktop' | 'phone'>('desktop');
   const [reload, setReload] = useState(0);
@@ -117,6 +118,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
     }
     setMessages((m) => [...m.filter((x) => x.id !== optimistic.id), ...r.messages]);
     setCredits(r.credits);
+    setNotice(r.notice);
     if (r.version !== version) {
       setFiles(r.files);
       setVersion(r.version);
@@ -193,6 +195,12 @@ export function Builder({ project, messages: initial, versions: initialVersions,
             </div>
           )}
         </div>
+
+        {notice && !error && (
+          <p className={s.notice} role="status">
+            {notice} <Link href={`/panel/build/plans?project=${project.id}`} className="link-inline">See plans</Link>
+          </p>
+        )}
 
         {error && (
           <p className={s.error} role="alert">

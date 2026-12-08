@@ -22,6 +22,8 @@ export type BuildEntitlements = {
   /** active: paid up; grace: payment overdue (messages already granted still work); none: no plan */
   state: 'active' | 'grace' | 'none';
   serviceId: number | null;
+  /** When the current paid month ends (the hidden cost ceiling resets then), or null without a plan */
+  periodEnd: string | null;
   messages: number;
   /** Infinity = unlimited (fair use) */
   liveSites: number;
@@ -33,7 +35,7 @@ export type BuildEntitlements = {
   costCapMicros: number;
 };
 
-const NONE: Omit<BuildEntitlements, 'plan' | 'state' | 'serviceId'> = { messages: 0, liveSites: 0, code: false, database: false, customDomain: false, badge: true, costCapMicros: 0 };
+const NONE: Omit<BuildEntitlements, 'plan' | 'state' | 'serviceId' | 'periodEnd'> = { messages: 0, liveSites: 0, code: false, database: false, customDomain: false, badge: true, costCapMicros: 0 };
 
 /** The organisation's current Build subscription (newest first; ended ones ignored). */
 export async function buildService(payload: Payload, organisationId: number): Promise<Service | null> {
@@ -45,7 +47,7 @@ export async function buildService(payload: Payload, organisationId: number): Pr
   return docs[0] ?? null;
 }
 
-export function allowanceOf(plan: Plan): Omit<BuildEntitlements, 'plan' | 'state' | 'serviceId'> {
+export function allowanceOf(plan: Plan): Omit<BuildEntitlements, 'plan' | 'state' | 'serviceId' | 'periodEnd'> {
   const b = plan.build ?? {};
   return {
     messages: b.messages ?? 0,
@@ -58,11 +60,12 @@ export function allowanceOf(plan: Plan): Omit<BuildEntitlements, 'plan' | 'state
 export async function buildEntitlements(payload: Payload, organisationId: number): Promise<BuildEntitlements> {
   const service = await buildService(payload, organisationId);
   const plan = service && typeof service.plan === 'object' && service.plan ? service.plan : null;
-  if (!service || !plan || service.status === 'pending_payment') return { plan: null, state: 'none', serviceId: null, ...NONE };
+  if (!service || !plan || service.status === 'pending_payment') return { plan: null, state: 'none', serviceId: null, periodEnd: null, ...NONE };
   return {
     plan: { id: plan.id, slug: plan.slug, name: plan.name, monthlyPrice: plan.monthlyPrice },
     state: service.status === 'past_due' ? 'grace' : 'active',
     serviceId: service.id,
+    periodEnd: service.currentPeriodEnd ?? null,
     ...allowanceOf(plan),
   };
 }

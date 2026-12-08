@@ -8,6 +8,7 @@ import { makePlan, refusedIdea, type Plan } from './plan';
 import { runBuild, type BuildStep, type HistoryTurn, type RunResult } from './agent';
 import { NO_USAGE } from './model';
 import { creditBalance, ensureTestCredits, spendCredits } from './credits';
+import { costGate } from './costs';
 import { starterFiles, type Files } from './template';
 import { LiveRefusal, liveState, publish, type LiveState } from './live';
 import { ProviderError } from '@/lib/launchpad/provider';
@@ -98,7 +99,7 @@ const locks: Set<number> = (g.__rgBuildLocks ??= new Set<number>());
  * Runs one message (or the first build, when `text` is empty and nothing is built yet). One credit per message that
  * changes something; a failed run, or an answer that changed nothing, is free.
  */
-export async function sendMessage(projectId: number, rawText: string): Promise<Result<{ messages: SentMessage[]; files: Files; version: number; credits: number }>> {
+export async function sendMessage(projectId: number, rawText: string): Promise<Result<{ messages: SentMessage[]; files: Files; version: number; credits: number; notice: string | null }>> {
   if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
   let locked = false;
   try {
@@ -113,6 +114,9 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
     if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };
     const balance = await creditBalance(payload, organisation.id);
     if (balance < 1) return { ok: false, error: firstBuild ? 'Choose a plan to build your site. Your idea and plan are saved.' : 'You’ve used all your messages. Upgrade to keep building.', needCredits: true };
+    // AI spending limits: the kill switch, today's budget, and this account's monthly ceiling
+    const gate = await costGate(payload, organisation.id);
+    if (!gate.ok) return { ok: false, error: gate.error, needCredits: gate.upgrade };
     locks.add(project.id);
     locked = true;
 
@@ -123,7 +127,7 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
 
     const files = (project.files ?? {}) as Files;
     // A run that breaks off (the AI service down) still gets an answer and leaves the project usable; it costs nothing
-    const run = await runBuild({ files, plan: (project.plan ?? null) as Plan | null, history, message: text, projectName: project.name, firstBuild })
+    const run = await runBuild({ files, plan: (project.plan ?? null) as Plan | null, history, message: text, projectName: project.name, firstBuild, budgetMicros: gate.budgetMicros })
       .catch((err): RunResult => {
         console.error('[build] run broke off', err);
         return { ok: false, files, reply: 'I couldn’t reach the builder just now, so nothing changed and nothing was used from your messages. Please try again in a moment.', steps: [], engine: 'none', usage: NO_USAGE, costMicros: 0 };
@@ -147,7 +151,7 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
     await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { status: run.ok || !firstBuild ? 'ready' : 'failed', ...(changed ? { files: run.files, version } : {}) } });
     const left = await creditBalance(payload, organisation.id);
     return {
-      ok: true, files: changed ? run.files : files, version, credits: left,
+      ok: true, files: changed ? run.files : files, version, credits: left, notice: gate.notice,
       messages: [
         { id: userMsg.id, role: 'user', text, steps: [], version: null, failed: false, at: userMsg.createdAt },
         { id: reply.id, role: 'assistant', text: run.reply, steps: run.steps, version: changed ? version : null, failed: !run.ok, at: reply.createdAt },

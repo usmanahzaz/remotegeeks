@@ -42,6 +42,7 @@ import * as migration_20261207_230838_social_logins from './20261207_230838_soci
 import * as migration_20261208_204359_build_builder from './20261208_204359_build_builder';
 import * as migration_20261208_212940_build_live_version from './20261208_212940_build_live_version';
 import * as migration_20261208_213943_build_plans from './20261208_213943_build_plans';
+import * as migration_20261208_223853_build_settings from './20261208_223853_build_settings';
 
 export const migrations = [
   {
@@ -262,6 +263,11 @@ export const migrations = [
   {
     up: migration_20261208_213943_build_plans.up,
     down: migration_20261208_213943_build_plans.down,
-    name: '20261208_213943_build_plans'
+    name: '20261208_213943_build_plans',
+  },
+  {
+    up: migration_20261208_223853_build_settings.up,
+    down: migration_20261208_223853_build_settings.down,
+    name: '20261208_223853_build_settings'
   },
 ];
