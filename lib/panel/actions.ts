@@ -12,6 +12,7 @@ import { layout, verifyEmailHtml } from '@/cms/emails';
 import { SESSION_COOKIE, clearResume, clearSessionCookie, getCustomer, getPayloadClient, getResume, requestMeta, requirePanel, setResume, setSessionCookie, setSignupProof, setTwoFactorPending } from './session';
 import { isTwoFactorRequired } from '@/lib/auth/two-factor-error';
 import { revokeTokenSession, sendEmailCode } from '@/lib/auth/two-factor-server';
+import { unlinkAllProviders } from '@/lib/auth/social-server';
 
 /**
  * Customer account actions, called from the panel's forms.
@@ -243,6 +244,9 @@ async function lockOutEveryoneElse(payload: Awaited<ReturnType<typeof getPayload
   const sid = keepToken ? (JSON.parse(Buffer.from(keepToken.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sid?: string }).sid : undefined;
   const raw = (await payload.db.findOne({ collection: 'customers', where: { id: { equals: customerId } } })) as { sessions?: { id: string }[] } | null;
   if (raw?.sessions) await payload.db.updateOne({ collection: 'customers', id: customerId, data: { sessions: raw.sessions.filter((x) => x.id === sid) }, returning: false });
+  // Google / GitHub / LinkedIn connected to the account are other ways in too: disconnected as well (reconnect in Settings)
+  const unlinked = await unlinkAllProviders(payload, customerId);
+  if (unlinked.length) await audit(payload, { action: 'auth.social_removed_on_reset', actorType: 'system', entity: 'customers', entityId: String(customerId), meta: { providers: unlinked } });
   const { totalDocs } = await payload.count({ collection: 'passkeys', where: { customer: { equals: customerId } }, overrideAccess: true });
   if (totalDocs) {
     await payload.delete({ collection: 'passkeys', where: { customer: { equals: customerId } }, overrideAccess: true });

@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload';
-import { anyStaff, customerStaff, isCustomerUser, nobody, ownerOrAdmin, staff, staffField } from '../access';
+import { anyStaff, customerStaff, isCustomerUser, nobody, ownerOrAdmin, staff, staffField, staffOnlyField } from '../access';
 import { TwoFactorRequired } from '../../lib/auth/two-factor-error';
 import { auditHooks } from '../audit';
 import { resetPasswordHtml, verifyEmailHtml } from '../emails';
@@ -47,6 +47,17 @@ export const Customers: CollectionConfig = {
       ({ user, context }) => {
         const method = (user as { twoFactorMethod?: string | null }).twoFactorMethod;
         if (method && method !== 'off' && !context?.twoFactorDone) throw new TwoFactorRequired();
+        return user;
+      },
+    ],
+    // A password sign-in or a finished password reset means the customer now knows a password (see `noPassword`)
+    afterLogin: [
+      async ({ user, req }) => {
+        if ((user as { noPassword?: boolean }).noPassword) {
+          // Same transaction as the sign-in (a separate write would wait on the row this sign-in has locked)
+          await req.payload.db.updateOne({ collection: 'customers', id: user.id, data: { noPassword: false }, req, returning: false }).catch(() => undefined);
+          (user as { noPassword?: boolean }).noPassword = false;
+        }
         return user;
       },
     ],
@@ -101,6 +112,26 @@ export const Customers: CollectionConfig = {
       type: 'json',
       hidden: true,
       access: { read: () => false, create: () => false, update: () => false },
+    },
+    {
+      // Google, GitHub and LinkedIn accounts this customer signs in with (stored in social-logins). Staff only.
+      name: 'socialLogins',
+      label: 'Sign in with',
+      type: 'join',
+      collection: 'social-logins',
+      on: 'customer',
+      access: { read: staffOnlyField },
+      admin: { description: 'Google, GitHub or LinkedIn accounts linked for one-click sign-in. The customer connects and disconnects them in Account Settings.' },
+    },
+    {
+      // Signed up with Google/GitHub/LinkedIn: the account has a random password nobody knows. Cleared by the first
+      // password sign-in or password reset (afterLogin above). Used so the last way to sign in can't be removed.
+      name: 'noPassword',
+      label: 'No password set',
+      type: 'checkbox',
+      defaultValue: false,
+      access: { read: staffOnlyField, create: () => false, update: () => false },
+      admin: { readOnly: true, position: 'sidebar', description: 'Signed up with Google, GitHub or LinkedIn and hasn’t set a password yet.' },
     },
     {
       name: 'memberships',

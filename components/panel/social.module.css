@@ -1,0 +1,30 @@
+/* One-click sign-in buttons, the passkey prompt and Settings → Sign-in methods */
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.button { gap: 10px; }
+.button svg { flex: none; }
+
+/* "Sign in next time with Face ID": a small card in the corner after signing in */
+.nudge {
+  position: fixed; right: 20px; bottom: 20px; z-index: 50; width: min(360px, calc(100vw - 32px));
+  background: var(--bg, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 14px;
+  box-shadow: 0 12px 40px rgb(20 20 19 / 0.14); display: flex; gap: 12px; align-items: flex-start;
+}
+@media (max-width: 560px) { .nudge { right: 16px; left: 16px; bottom: 16px; width: auto; } }
+.nudgeIcon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.nudgeBody { flex: 1; min-width: 0; }
+.nudgeBody h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; padding-right: 24px; }
+.nudgeBody p { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 12px; }
+.nudgeActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.close { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; background: none; border-radius: 8px; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.close:hover { background: var(--bg-2); color: var(--ink); }
+
+/* Settings → Sign-in methods */
+.methods { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.methods li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; flex-wrap: wrap; }
+.methods li + li { border-top: 1px solid var(--line); }
+.method { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.methodIcon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-2); color: var(--ink); }
+.methodText { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.methodText span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.on { color: var(--green); font-weight: 600; }

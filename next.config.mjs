@@ -52,11 +52,15 @@ const nextConfig = {
     ];
   },
   async headers() {
+    // "Continue with Google / GitHub / LinkedIn" is a form POST that redirects to the provider, and browsers apply
+    // form-action to that redirect too (app/(frontend)/api/auth/[provider]/start). The development stand-in, if set, as well.
+    const mockSignIn = process.env.NODE_ENV !== 'production' && process.env.SOCIAL_SIGNIN_MOCK_URL ? ` ${new URL(process.env.SOCIAL_SIGNIN_MOCK_URL).origin}` : '';
+    const signIn = `https://accounts.google.com https://github.com https://www.linkedin.com${mockSignIn}`;
     const security = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-      { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://checkout.stripe.com" },
+      { key: 'Content-Security-Policy', value: `frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://checkout.stripe.com ${signIn}` },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(self "https://checkout.stripe.com")' },
       ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
     ];
