@@ -57,6 +57,7 @@ export const LIMITS = {
   buildlive: { max: 20, windowMs: 60 * 60_000 },
   // Build plan checkout and upgrades, per account and per address (the $1.99 plan attracts card testing)
   buildcheckout: { max: 6, windowMs: 60 * 60_000 },
+  buildcode: { max: 30, windowMs: 60 * 60_000 },
 } as const;
 
 import { ipFrom } from './client-ip';

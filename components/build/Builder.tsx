@@ -25,7 +25,7 @@ function depsOf(files: Files): Record<string, string> {
   }
 }
 
-export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin, live: initialLive }: {
+export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin, live: initialLive, canDownload }: {
   project: { id: number; name: string; version: number; files: Files };
   messages: BuilderMessage[];
   versions: Version[];
@@ -34,6 +34,8 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   /** The preview's own address (BUILD_PREVIEW_ORIGIN); '' = a sandboxed frame on ours. */
   previewOrigin: string;
   live: LiveState;
+  /** The plan includes the code (Starter and up) */
+  canDownload: boolean;
 }) {
   const [messages, setMessages] = useState(initial);
   const [files, setFiles] = useState(project.files);
@@ -238,6 +240,11 @@ export function Builder({ project, messages: initial, versions: initialVersions,
             <button type="button" role="tab" aria-selected={view === 'preview'} className={view === 'preview' ? s.tabOn : ''} onClick={() => setView('preview')}>Preview</button>
             <button type="button" role="tab" aria-selected={view === 'code'} className={view === 'code' ? s.tabOn : ''} onClick={() => setView('code')}>Code</button>
           </div>
+          {view === 'code' && version > 0 && (
+            canDownload && canEdit
+              ? <a href={`/api/build/projects/${project.id}/code`} className={`btn btn--light btn--sm ${s.download}`} download><BuildIcon name="download" size={16} />Download code</a>
+              : <span className={s.locked}><Icon name="lock" size={15} />{canDownload ? 'Owners and developers can download the code.' : <>Download your code on Starter and up. <Link href={`/panel/build/plans?project=${project.id}`} className="link-inline">See plans</Link></>}</span>
+          )}
           {view === 'preview' && (
             <div className={s.tools}>
               <button type="button" aria-label="Desktop size" aria-pressed={device === 'desktop'} className={device === 'desktop' ? s.toolOn : ''} onClick={() => setDevice('desktop')}><Icon name="layout" size={17} /></button>

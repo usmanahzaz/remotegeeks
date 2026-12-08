@@ -49,6 +49,9 @@
 .tools .toolOn { background: var(--bg-2); color: var(--ink); }
 .versionPick { margin-left: auto; }
 .versionPick select { height: 32px; max-width: 260px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); padding: 0 8px; font-size: 13px; color: var(--ink-2); }
+.download { display: inline-flex; align-items: center; gap: 6px; }
+.locked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.locked svg { flex: none; }
 .previewArea { position: relative; flex: 1; min-height: 0; background: var(--bg-2); display: flex; justify-content: center; }
 .phoneArea { padding: 20px 0; }
 .frame { width: 100%; height: 100%; border: 0; background: #fff; }
