@@ -79,7 +79,7 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId }: {
           );
         })}
       </div>
-      <p className={ps.small}>Prices in US dollars, billed monthly; tax added where it applies. Cancel any time from Billing: your plan runs to the end of the month you paid for. Unused messages don’t carry over.</p>
+      <p className={ps.small}>Prices in US dollars, billed monthly; tax added where it applies. Cancel any time from Billing: your plan runs to the end of the month you paid for. Unused plan messages don’t carry over; top-up messages do, while your plan lasts.</p>
     </div>
   );
 }

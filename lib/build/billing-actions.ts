@@ -10,7 +10,8 @@ import { ensureStripeCustomer, syncSubscription } from '@/lib/billing/fulfil';
 import { isCardDecline } from '@/lib/billing/new-card';
 import { syncPlanToStripe } from '@/lib/billing/sync';
 import { buildOpen } from './flags';
-import { buildService } from './plans';
+import { buildEntitlements, buildService } from './plans';
+import { topUpFor } from './topups';
 
 /*
  * Buying a RemoteGeeks Build plan, on the organisation's existing Stripe customer (one card and one billing page for
@@ -83,6 +84,46 @@ export async function startBuildCheckout(slug: string, projectId?: number | null
       cancel_url: `${origin}/panel/build/plans?cancelled=1${back}`,
     }, { idempotencyKey: `build-checkout-${c.organisation.id}-${plan.id}-${Math.floor(Date.now() / 15000)}` });
     await audit(payload, { action: 'build.checkout_started', actorType: 'customer', actorId: String(c.customer.id), entity: 'plans', entityId: String(plan.id), meta: { session: session.id } });
+    return { ok: true, url: session.url! };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Stripe Checkout for extra messages (a one-off payment). Needs a paid-up Build plan: top-ups last as long as it does. */
+export async function startTopUp(projectId?: number | null): Promise<Result<{ url: string }>> {
+  if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
+  try {
+    const c = await requirePanel();
+    if (!canPay(c.role)) return { ok: false, error: 'Only account owners and billing members can buy messages.' };
+    if (!isStripeConfigured()) return { ok: false, error: OFF };
+    if (!(await allowed('buildcheckout', `org:${c.organisation.id}`)) || !(await allowed('buildcheckout', `ip:${await clientIp()}`))) return { ok: false, error: TOO_MANY };
+    const payload = await getPayloadClient();
+    const ent = await buildEntitlements(payload, c.organisation.id);
+    if (!ent.plan) return { ok: false, error: 'Choose a plan first: extra messages are added on top of it.' };
+    if (ent.state !== 'active') return { ok: false, error: 'Your plan has a payment overdue. Update your card in Billing first.' };
+    const t = topUpFor(ent.plan.slug);
+
+    const customer = await ensureStripeCustomer(payload, c.organisation);
+    const origin = await currentOrigin();
+    const back = Number.isInteger(Number(projectId)) && Number(projectId) > 0 ? `&project=${Number(projectId)}` : '';
+    const metadata = { product: 'build-topup', organisationId: String(c.organisation.id), customerId: String(c.customer.id), messages: String(t.messages), plan: ent.plan.slug };
+    const session = await getStripe().checkout.sessions.create({
+      mode: 'payment',
+      customer,
+      line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: t.priceCents, tax_behavior: 'exclusive', product_data: { name: `RemoteGeeks Build — ${t.messages} extra messages`, description: 'Kept from month to month while your plan lasts.' } } }],
+      metadata,
+      payment_intent_data: { metadata, description: `RemoteGeeks Build: ${t.messages} extra messages` },
+      client_reference_id: String(c.organisation.id),
+      payment_method_options: { card: { request_three_d_secure: 'any' } },
+      billing_address_collection: 'required',
+      customer_update: { address: 'auto', name: 'auto' },
+      automatic_tax: { enabled: automaticTax() },
+      invoice_creation: { enabled: true, invoice_data: { metadata } },
+      success_url: `${origin}/panel/build/plans?topup_session={CHECKOUT_SESSION_ID}${back}`,
+      cancel_url: `${origin}/panel/build/plans?cancelled=1${back}`,
+    }, { idempotencyKey: `build-topup-${c.organisation.id}-${Math.floor(Date.now() / 15000)}` });
+    await audit(payload, { action: 'build.topup_started', actorType: 'customer', actorId: String(c.customer.id), entity: 'organisations', entityId: String(c.organisation.id), meta: { session: session.id, messages: t.messages } });
     return { ok: true, url: session.url! };
   } catch (err) {
     return fail(err);

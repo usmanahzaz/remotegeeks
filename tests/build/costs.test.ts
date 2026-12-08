@@ -74,7 +74,7 @@ test('at the ceiling: building pauses until the next billing month, with an upgr
   const g = await costGate(payload, a.org.id);
   assert.equal(g.ok, false);
   assert.equal(!g.ok && g.upgrade, true);
-  assert.match((!g.ok && g.error) || '', /paused until \d+ \w+\. Upgrade/);
+  assert.match((!g.ok && g.error) || '', /paused until \d+ \w+\. Top up or upgrade/);
   // A bigger plan has its own, higher ceiling
   assert.equal((await costGate(payload, b.org.id)).ok, true);
 });

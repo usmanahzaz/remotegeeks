@@ -3,7 +3,7 @@ import type { Payload } from 'payload';
 import type Stripe from 'stripe';
 import type { Plan, Service } from '@/cms/payload-types';
 import { audit } from '@/cms/audit';
-import { creditBalance } from './credits';
+import { creditBalance, creditPools } from './credits';
 
 /**
  * RemoteGeeks Build plans: monthly messages and what the account may do (live sites, code, database, own domain).
@@ -74,7 +74,7 @@ export async function buildEntitlements(payload: Payload, organisationId: number
 
 const GRANTED_ON = ['subscription_create', 'subscription_cycle'];
 
-async function addEntry(payload: Payload, data: { organisation: number; kind: 'grant' | 'expire' | 'adjust'; amount: number; reason: string; period: string; ref: string }) {
+async function addEntry(payload: Payload, data: { organisation: number; kind: 'grant' | 'topup' | 'expire' | 'adjust'; amount: number; reason: string; period: string; ref: string }) {
   try {
     await payload.create({ collection: 'build-credits', overrideAccess: true, data });
     return true;
@@ -86,10 +86,28 @@ async function addEntry(payload: Payload, data: { organisation: number; kind: 'g
   }
 }
 
-/** Takes away messages left over (a new month starts, or the plan ended). */
-async function expireLeftover(payload: Payload, organisationId: number, ref: string, period: string, reason: string) {
-  const left = await creditBalance(payload, organisationId);
+/** Takes away messages left over: at a new month only the plan's (top-ups are kept); when the plan ends, all. */
+async function expireLeftover(payload: Payload, organisationId: number, ref: string, period: string, reason: string, planOnly = false) {
+  const left = planOnly ? (await creditPools(payload, organisationId)).plan : await creditBalance(payload, organisationId);
   if (left > 0) await addEntry(payload, { organisation: organisationId, kind: 'expire', amount: -left, reason, period, ref });
+}
+
+/* ---------- Top-ups ---------- */
+
+/**
+ * A paid top-up checkout adds its messages, once (called from the return page and from the Stripe webhook).
+ * Returns the organisation it was for, or null if the session isn't a paid top-up.
+ */
+export async function fulfilTopUp(payload: Payload, session: Stripe.Checkout.Session): Promise<number | null> {
+  const meta = session.metadata ?? {};
+  if (meta.product !== 'build-topup' || session.mode !== 'payment') return null;
+  if (session.status !== 'complete' || session.payment_status !== 'paid') return null;
+  const organisationId = Number(meta.organisationId);
+  const messages = Number(meta.messages);
+  if (!Number.isInteger(organisationId) || organisationId < 1 || !Number.isInteger(messages) || messages < 1) throw new Error(`Top-up session ${session.id} has bad metadata`);
+  const added = await addEntry(payload, { organisation: organisationId, kind: 'topup', amount: messages, reason: `Top-up: ${messages} messages`, period: new Date().toISOString().slice(0, 7), ref: `topup:${session.id}` });
+  if (added) await audit(payload, { action: 'build.topup_added', actorType: 'system', entity: 'organisations', entityId: String(organisationId), meta: { messages, session: session.id, amount: session.amount_total } });
+  return organisationId;
 }
 
 /**
@@ -106,7 +124,7 @@ export async function grantForInvoice(payload: Payload, inv: Stripe.Invoice, ser
   const already = await payload.count({ collection: 'build-credits', where: { ref: { equals: `invoice:${inv.id}` } }, overrideAccess: true });
   if (already.totalDocs) return;
   const period = new Date(((inv.period_end || inv.created) ?? Date.now() / 1000) * 1000).toISOString().slice(0, 7);
-  if (inv.billing_reason === 'subscription_cycle') await expireLeftover(payload, organisationId, `expire:${inv.id}`, period, 'Unused messages from last month');
+  if (inv.billing_reason === 'subscription_cycle') await expireLeftover(payload, organisationId, `expire:${inv.id}`, period, 'Unused messages from last month', true);
   const { messages } = allowanceOf(plan);
   if (messages > 0 && (await addEntry(payload, { organisation: organisationId, kind: 'grant', amount: messages, reason: `${plan.name} plan: ${messages} messages`, period, ref: `invoice:${inv.id}` }))) {
     await audit(payload, { action: 'build.messages_granted', actorType: 'system', entity: 'services', entityId: String(svc.id), meta: { plan: plan.slug, messages, invoice: inv.id } });

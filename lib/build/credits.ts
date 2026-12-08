@@ -27,3 +27,31 @@ export async function spendCredits(payload: Payload, a: { organisationId: number
   if (a.amount <= 0) return;
   await payload.create({ collection: 'build-credits', overrideAccess: true, data: { organisation: a.organisationId, kind: 'spend', amount: -a.amount, reason: a.reason.slice(0, 120), message: a.messageId, period: month() } });
 }
+
+/**
+ * The balance split in two: plan messages (reset each month) and top-up messages (kept while the plan lasts).
+ * Messages are used from the plan first, then from top-ups; anything taken away (an expiry, a staff adjustment)
+ * also comes off the plan first. `topupUsedSince`: top-up messages used since that moment.
+ */
+export async function creditPools(payload: Payload, organisationId: number, since?: Date): Promise<{ plan: number; topup: number; topupUsedSince: number }> {
+  const { docs } = await payload.find({ collection: 'build-credits', where: { organisation: { equals: organisationId } }, sort: ['createdAt', 'id'], limit: 10000, depth: 0, pagination: false, overrideAccess: true, select: { amount: true, kind: true, createdAt: true } });
+  let plan = 0;
+  let topup = 0;
+  let topupUsedSince = 0;
+  for (const d of docs) {
+    const amount = d.amount ?? 0;
+    if (amount >= 0) {
+      if (d.kind === 'topup') topup += amount;
+      else plan += amount;
+      continue;
+    }
+    const take = -amount;
+    const fromPlan = Math.min(Math.max(plan, 0), take);
+    plan -= fromPlan;
+    const fromTopup = Math.min(topup, take - fromPlan);
+    topup -= fromTopup;
+    plan -= take - fromPlan - fromTopup; // more than there was: shows as a debt on the plan side
+    if (d.kind === 'spend' && since && new Date(d.createdAt) >= since) topupUsedSince += fromTopup;
+  }
+  return { plan, topup, topupUsedSince };
+}

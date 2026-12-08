@@ -64,6 +64,10 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
         // Portal orders (domains, email): payment confirmed → the order engine takes over
         const { fulfilOrderSession } = await import('@/lib/orders/payments');
         await fulfilOrderSession(payload, session.id);
+      } else if (session.metadata?.product === 'build-topup') {
+        // RemoteGeeks Build extra messages (one-off payment)
+        const { fulfilTopUp } = await import('@/lib/build/plans');
+        await fulfilTopUp(payload, await getStripe().checkout.sessions.retrieve(session.id));
       } else {
         await fulfilCheckoutSession(payload, session.id);
       }

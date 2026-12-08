@@ -4,6 +4,8 @@ import { sql } from '@payloadcms/db-postgres';
 import type { BuildSetting } from '@/cms/payload-types';
 import { notifyStaff } from '@/lib/orders/notify';
 import { buildEntitlements, type BuildEntitlements } from './plans';
+import { creditPools } from './credits';
+import { shareMicrosPerMessage } from './topups';
 
 /**
  * What RemoteGeeks Build spends on AI, and the limits on it (docs/build-plan.md, 4.3):
@@ -83,19 +85,23 @@ export async function costGate(payload: Payload, organisationId: number, now = n
   }
 
   // This customer, this month
-  const ceiling = ceilingOf(ent, settings);
-  if (!ceiling) return { ok: true, budgetMicros: null, notice: null };
+  const planCeiling = ceilingOf(ent, settings);
+  if (!planCeiling) return { ok: true, budgetMicros: null, notice: null };
   const { start, end } = periodOf(ent, now);
+  // Top-up messages bring their own share: those still left, and those used this month
+  const pools = ent.plan ? await creditPools(payload, organisationId, start) : null;
+  const ceiling = planCeiling + (pools ? Math.round((Math.max(pools.topup, 0) + pools.topupUsedSince) * shareMicrosPerMessage(ent.plan?.slug)) : 0);
   const spent = await spendSince(payload, start, organisationId);
+  const more = ent.plan ? `Top up or upgrade to keep building now.` : '';
   if (spent >= ceiling) {
     return {
       ok: false, upgrade: true,
       error: ent.plan
-        ? `You’ve reached this month’s fair-use limit on the ${ent.plan.name} plan, so building is paused until ${day(end)}. Upgrade to keep building now.`
+        ? `You’ve reached this month’s fair-use limit on the ${ent.plan.name} plan, so building is paused until ${day(end)}. ${more}`
         : 'You’ve used this month’s test allowance. Choose a plan to keep building.',
     };
   }
-  const notice = spent >= ceiling * WARN_AT ? `You’re close to this month’s fair-use limit${ent.plan ? ` on the ${ent.plan.name} plan` : ''}. Building pauses when you reach it, until ${day(end)}. Upgrade for more room.` : null;
+  const notice = spent >= ceiling * WARN_AT ? `You’re close to this month’s fair-use limit${ent.plan ? ` on the ${ent.plan.name} plan` : ''}. Building pauses when you reach it, until ${day(end)}. ${ent.plan ? 'A top-up or a bigger plan gives more room.' : ''}`.trim() : null;
   return { ok: true, budgetMicros: Math.max(ceiling - spent, MIN_MESSAGE_MICROS), notice };
 }
 
