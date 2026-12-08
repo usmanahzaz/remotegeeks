@@ -10,6 +10,7 @@ import { createApp, templateDbName, upsertEnv, type Actor } from './service';
 import { TEMPLATES, findTemplate, ownerPassword, ownerUsername, templateBlocker, type Template } from './templates';
 import { createUploadApp } from './uploads';
 import { loginToken } from './login-token';
+import { launchpadAppsOf } from './build-sites';
 
 /**
  * "Start from a template": one click puts a ready-made app or a starter project online.
@@ -23,7 +24,7 @@ async function usage(organisationId: number) {
   const payload = await getPayloadClient();
   const [ent, apps, dbs] = await Promise.all([
     getEntitlements(organisationId),
-    payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: organisationId } }, overrideAccess: true }),
+    payload.count({ collection: 'launchpad-apps', where: launchpadAppsOf(organisationId), overrideAccess: true }),
     payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisationId } }, overrideAccess: true }),
   ]);
   return { maxApps: ent.maxApps, apps: apps.totalDocs, memoryMb: ent.memoryMb, maxDatabases: ent.maxDatabases, databases: dbs.totalDocs };

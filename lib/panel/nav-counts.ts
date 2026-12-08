@@ -1,5 +1,6 @@
 import 'server-only';
 import { getPayloadClient } from './session';
+import { launchpadAppsOf } from '@/lib/launchpad/build-sites';
 
 /**
  * What the account has of each product, for the sidebar: a number beside products in use, and a quieter look for
@@ -18,7 +19,7 @@ export async function navCounts(organisationId: number): Promise<NavCounts> {
       payload.count({ collection: 'domains', where: { and: [org, { status: { not_equals: 'gone' } }] }, overrideAccess: true }),
       services('email'),
       services('workspace'),
-      payload.count({ collection: 'launchpad-apps', where: org, overrideAccess: true }),
+      payload.count({ collection: 'launchpad-apps', where: launchpadAppsOf(organisationId), overrideAccess: true }),
       services('launchpad', ['active', 'provisioning', 'past_due', 'suspended']),
     ]);
     return {

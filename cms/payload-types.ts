@@ -1890,6 +1890,10 @@ export interface BuildProject {
    * The Launchpad app it went live as
    */
   app?: (number | null) | LaunchpadApp;
+  /**
+   * The version last sent live
+   */
+  liveVersion?: number | null;
   createdBy?: (number | null) | Customer;
   updatedAt: string;
   createdAt: string;
@@ -3295,6 +3299,7 @@ export interface BuildProjectsSelect<T extends boolean = true> {
   files?: T;
   version?: T;
   app?: T;
+  liveVersion?: T;
   createdBy?: T;
   updatedAt?: T;
   createdAt?: T;

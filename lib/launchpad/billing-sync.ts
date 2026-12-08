@@ -2,6 +2,7 @@ import type { Payload } from 'payload';
 import type { Service } from '@/cms/payload-types';
 import { audit } from '@/cms/audit';
 import { getEntitlements, overLimits } from './entitlements';
+import { launchpadAppsOf, notBuildSite } from './build-sites';
 
 /**
  * Keeps Launchpad in step with billing (docs/launchpad/BILLING_SYNC.md).
@@ -83,7 +84,7 @@ async function notify(payload: Payload, orgId: number, subject: string, text: st
 export async function suspendOrganisation(payload: Payload, orgId: number, reason: string) {
   const { getProvider } = await import('./provider');
   const provider = getProvider();
-  const apps = await payload.find({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: orgId } }, { status: { not_equals: 'suspended' } }] }, limit: 500, depth: 0, overrideAccess: true });
+  const apps = await payload.find({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: orgId } }, notBuildSite, { status: { not_equals: 'suspended' } }] }, limit: 500, depth: 0, overrideAccess: true });
   const failed: string[] = [];
   for (const a of apps.docs) {
     // A build in progress would start the app again when it finishes: cancel it first
@@ -133,7 +134,7 @@ export async function applyLimits(payload: Payload, orgId: number) {
   const { getProvider } = await import('./provider');
   const provider = getProvider();
   const ent = await getEntitlements(orgId);
-  const apps = await payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: orgId } }, limit: 500, depth: 0, overrideAccess: true });
+  const apps = await payload.find({ collection: 'launchpad-apps', where: launchpadAppsOf(orgId), limit: 500, depth: 0, overrideAccess: true });
   for (const a of apps.docs) {
     if (a.limits?.cpus === ent.cpus && a.limits?.memoryMb === ent.memoryMb) continue;
     if (a.providerRef) await provider.setResourceLimits(a.providerRef, { cpus: ent.cpus, memoryMb: ent.memoryMb }).catch((err) => console.error('[launchpad] limits failed', a.ref, err));

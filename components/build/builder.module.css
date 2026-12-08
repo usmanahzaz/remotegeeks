@@ -9,6 +9,11 @@
 .chatHead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .back { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
 .back:hover { background: var(--bg-2); color: var(--ink); }
+.liveBtn { margin-left: auto; flex: none; gap: 8px; }
+.liveBtn .spinner { border-color: rgba(255, 255, 255, 0.35); border-top-color: #fff; }
+.liveBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); background: var(--bg-2); overflow-wrap: anywhere; }
+.liveBarWarn { background: var(--accent-soft); }
+.liveDot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
 .titleBox { display: flex; flex-direction: column; min-width: 0; }
 .titleBox strong { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .titleBox span { font-size: 12.5px; color: var(--muted-2); }

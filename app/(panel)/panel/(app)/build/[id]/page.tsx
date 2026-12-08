@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { buildOpen, previewOrigin } from '@/lib/build/flags';
 import { creditBalance } from '@/lib/build/credits';
+import { liveState } from '@/lib/build/live';
 import { Builder, type BuilderMessage } from '@/components/build/Builder';
 import type { BuildStep } from '@/lib/build/agent';
 import type { Files } from '@/lib/build/template';
@@ -19,10 +20,11 @@ export default async function BuilderPage({ params }: { params: Promise<{ id: st
   const { docs } = await payload.find({ collection: 'build-projects', where: { and: [{ id: { equals: id } }, { organisation: { equals: organisation.id } }] }, limit: 1, depth: 0, user: customer, overrideAccess: false });
   const project = docs[0];
   if (!project) notFound();
-  const [msgs, versions, credits] = await Promise.all([
+  const [msgs, versions, credits, live] = await Promise.all([
     payload.find({ collection: 'build-messages', where: { project: { equals: id } }, sort: '-createdAt', limit: 60, depth: 0, overrideAccess: true }),
     payload.find({ collection: 'build-versions', where: { project: { equals: id } }, sort: '-number', limit: 50, depth: 0, overrideAccess: true, select: { number: true, summary: true, createdAt: true } }),
     creditBalance(payload, organisation.id),
+    liveState(payload, project),
   ]);
   const messages: BuilderMessage[] = msgs.docs.reverse().map((m) => ({ id: m.id, role: m.role, text: m.text, steps: (m.steps as BuildStep[] | null) ?? [], version: m.version ?? null, failed: m.status === 'failed', at: m.createdAt }));
   return (
@@ -33,6 +35,7 @@ export default async function BuilderPage({ params }: { params: Promise<{ id: st
       credits={credits}
       canEdit={role === 'owner' || role === 'developer'}
       previewOrigin={previewOrigin()}
+      live={live}
     />
   );
 }

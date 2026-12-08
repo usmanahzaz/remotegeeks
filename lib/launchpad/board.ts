@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Customer } from '@/cms/payload-types';
 import { getPayloadClient } from '@/lib/panel/session';
+import { launchpadAppsOf } from './build-sites';
 
 /** What the Launchpad board shows: projects, each with its apps as cards. */
 export type BoardApp = { ref: string; name: string; status: string; host: string | null; framework: string | null; repo: string | null; branch: string | null; deployedAt: string | null; uploaded: boolean };
@@ -13,7 +14,7 @@ export async function loadBoard(organisationId: number, customer: Customer): Pro
   const payload = await getPayloadClient();
   const [projects, apps] = await Promise.all([
     payload.find({ collection: 'launchpad-projects', where: { organisation: { equals: organisationId } }, sort: 'createdAt', limit: 100, depth: 0, user: customer, overrideAccess: false }),
-    payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: organisationId } }, sort: 'createdAt', limit: 200, depth: 0, user: customer, overrideAccess: false }),
+    payload.find({ collection: 'launchpad-apps', where: launchpadAppsOf(organisationId), sort: 'createdAt', limit: 200, depth: 0, user: customer, overrideAccess: false }),
   ]);
   const card = (a: (typeof apps.docs)[number]): BoardApp => ({
     ref: a.ref, name: a.name, status: a.status, host: a.network?.defaultHost ?? null, framework: a.build?.framework ?? null,

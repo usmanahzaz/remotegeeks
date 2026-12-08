@@ -5,6 +5,7 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { getEntitlements } from '@/lib/launchpad/entitlements';
 import { aiUsage } from '@/lib/launchpad/ai-actions';
 import s from '@/components/launchpad/portal.module.css';
+import { launchpadAppsOf } from '@/lib/launchpad/build-sites';
 
 export const metadata = { title: 'Usage · Launchpad' };
 
@@ -23,7 +24,7 @@ export default async function LaunchpadUsage() {
   const { customer, organisation } = await requirePanel();
   const payload = await getPayloadClient();
   const [apps, dbs, domains, ent, ai] = await Promise.all([
-    payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, sort: 'name', limit: 200, depth: 0, user: customer, overrideAccess: false }),
+    payload.find({ collection: 'launchpad-apps', where: launchpadAppsOf(organisation.id), sort: 'name', limit: 200, depth: 0, user: customer, overrideAccess: false }),
     payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisation.id } }, user: customer, overrideAccess: false }),
     payload.count({ collection: 'launchpad-app-domains', where: { organisation: { equals: organisation.id } }, user: customer, overrideAccess: false }),
     getEntitlements(organisation.id),

@@ -8,6 +8,8 @@ import { makePlan, refusedIdea, type Plan } from './plan';
 import { runBuild, type BuildStep, type HistoryTurn } from './agent';
 import { creditBalance, ensureTestCredits, spendCredits } from './credits';
 import { starterFiles, type Files } from './template';
+import { LiveRefusal, liveState, publish, type LiveState } from './live';
+import { ProviderError } from '@/lib/launchpad/provider';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; needCredits?: boolean };
 const MANAGE = ['owner', 'developer'];
@@ -46,7 +48,9 @@ async function manager() {
 class Refusal extends Error {}
 
 function fail(err: unknown): { ok: false; error: string } {
-  if (err instanceof Refusal) return { ok: false, error: err.message };
+  if (err instanceof Refusal || err instanceof LiveRefusal) return { ok: false, error: err.message };
+  // Launchpad's messages are written for customers (plan limits, files it can't build)
+  if (err instanceof ProviderError) return { ok: false, error: err.userMessage };
   console.error('[build] action failed', err);
   return { ok: false, error: SORRY };
 }
@@ -102,6 +106,8 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
     const firstBuild = (project.version ?? 0) === 0;
     const text = firstBuild ? 'Build it' : String(rawText ?? '').trim().slice(0, MAX_MESSAGE);
     if (!text) return { ok: false, error: 'Type what you’d like to change.' };
+    const refused = refusedIdea(text);
+    if (refused) return { ok: false, error: refused };
     if (!(await allowed('buildmsg', String(organisation.id)))) return { ok: false, error: TOO_MANY };
     if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };
     const balance = await creditBalance(payload, organisation.id);
@@ -161,6 +167,34 @@ export async function restoreVersion(projectId: number, number: number): Promise
     await payload.create({ collection: 'build-versions', overrideAccess: true, data: { organisation: organisation.id, project: project.id, number: version, summary: `Back to version ${docs[0].number}`, files } });
     await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { files, version } });
     return { ok: true, files, version };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/* ---------- Going live ---------- */
+
+/** Puts the current version online (Launchpad builds it in the background; poll checkLive for progress). */
+export async function goLive(projectId: number): Promise<Result<{ live: LiveState }>> {
+  if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
+  try {
+    const { payload, organisation, customer } = await manager();
+    const project = await projectFor(payload, organisation.id, Number(projectId));
+    if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };
+    if (!(await allowed('buildlive', String(organisation.id)))) return { ok: false, error: TOO_MANY };
+    await publish(payload, project, { customerId: customer.id, via: 'ai' });
+    return { ok: true, live: await liveState(payload, await projectFor(payload, organisation.id, project.id)) };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Where the site is: not live yet, going live, live at its address, or what went wrong. */
+export async function checkLive(projectId: number): Promise<Result<{ live: LiveState }>> {
+  try {
+    const { payload, organisation } = await requirePanel().then(async (c) => ({ ...c, payload: await getPayloadClient() }));
+    const project = await projectFor(payload, organisation.id, Number(projectId));
+    return { ok: true, live: await liveState(payload, project) };
   } catch (err) {
     return fail(err);
   }

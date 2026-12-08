@@ -14,6 +14,7 @@ import { cancelDeployment, createApp, deleteApp, setAppRunning, startDeployment,
 import { getEntitlements } from './entitlements';
 import { addAppDomain, autoConfigure, checkAppDomain, removeAppDomain } from './domains';
 import { checkAbuse } from './abuse';
+import { launchpadAppsOf } from './build-sites';
 import { connectionInfo, createDatabase, deleteDatabase, linkDatabase, parseDotEnv, revealEnv, setEnv, updateSettings, type SettingsInput } from './manage';
 
 /* Server actions behind the Launchpad portal. Each one checks the customer's role and that the record belongs to their organisation. */
@@ -579,7 +580,7 @@ export async function planFromPrompt(prompt: string): Promise<Result<{ plan: Pro
       commit = await gh.latestCommit(inst.installationId, repo.fullName, branch);
     }
     const [appsUsed, dbsUsed] = await Promise.all([
-      payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, overrideAccess: true }),
+      payload.count({ collection: 'launchpad-apps', where: launchpadAppsOf(organisation.id), overrideAccess: true }),
       payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisation.id } }, overrideAccess: true }),
     ]);
     const appsOk = appsUsed.totalDocs < ent.maxApps;

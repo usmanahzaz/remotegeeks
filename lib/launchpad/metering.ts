@@ -1,5 +1,6 @@
 import type { Payload } from 'payload';
 import { getEntitlements, launchpadService, type Entitlements } from './entitlements';
+import { isBuildSite } from './build-sites';
 
 /**
  * Usage metering for Launchpad: build minutes, assistant requests and outgoing bandwidth per
@@ -53,8 +54,12 @@ export async function usageThisMonth(payload: Payload, orgId: number, at = new D
   const [deps, ai, apps] = await Promise.all([
     payload.find({ collection: 'launchpad-deployments', where: { and: [{ organisation: { equals: orgId } }, { createdAt: { greater_than_equal: since } }, { createdAt: { less_than: until } }] }, limit: 5000, depth: 0, overrideAccess: true }),
     payload.count({ collection: 'launchpad-ai-messages', where: { and: [{ organisation: { equals: orgId } }, { role: { equals: 'user' } }, { createdAt: { greater_than_equal: since } }, { createdAt: { less_than: until } }] }, overrideAccess: true }),
-    payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: orgId } }, limit: 500, depth: 0, overrideAccess: true }),
+    payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: orgId } }, limit: 500, depth: 0, overrideAccess: true, select: { providerRef: true, status: true, source: true } }),
   ]);
+  // Build sites are paid for by the Build plan: their builds and traffic don't use the Launchpad allowance
+  const buildSites = new Set(apps.docs.filter(isBuildSite).map((a) => a.id));
+  deps.docs = deps.docs.filter((d) => !buildSites.has(typeof d.app === 'object' && d.app ? d.app.id : (d.app as number)));
+  apps.docs = apps.docs.filter((a) => !buildSites.has(a.id));
   // Every build counts, including cancelled and replaced ones (they used the builder too), plus time carried over
   // from apps deleted this month
   const buildMinutes = deps.docs.reduce((a, d) => a + buildSeconds(d), 0) / 60 + (await carried(payload, orgId, since.slice(0, 7)));

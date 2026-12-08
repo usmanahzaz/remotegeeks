@@ -13,7 +13,7 @@ export default async function BuildProjectsPage() {
   const payload = await getPayloadClient();
   await ensureTestCredits(payload, organisation.id);
   const [{ docs }, credits] = await Promise.all([
-    payload.find({ collection: 'build-projects', where: { organisation: { equals: organisation.id } }, sort: '-updatedAt', limit: 100, depth: 0, user: customer, overrideAccess: false, select: { name: true, status: true, version: true, updatedAt: true, idea: true } }),
+    payload.find({ collection: 'build-projects', where: { organisation: { equals: organisation.id } }, sort: '-updatedAt', limit: 100, depth: 0, user: customer, overrideAccess: false, select: { name: true, status: true, version: true, updatedAt: true, idea: true, app: true, liveVersion: true } }),
     creditBalance(payload, organisation.id),
   ]);
   return (
@@ -34,7 +34,7 @@ export default async function BuildProjectsPage() {
               <strong style={{ fontSize: 17, fontWeight: 600 }}>{p.name}</strong>
               <span className="muted" style={{ fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.idea}</span>
               <span style={{ fontSize: 13, color: 'var(--muted-2)' }}>
-                {p.status === 'building' ? 'Building…' : p.version ? `Version ${p.version}` : 'Not built yet'} · {new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                {p.status === 'building' ? 'Building…' : p.version ? `Version ${p.version}` : 'Not built yet'}{p.app && p.liveVersion ? ` · Live (version ${p.liveVersion})` : ''} · {new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
               </span>
             </Link>
           ))}

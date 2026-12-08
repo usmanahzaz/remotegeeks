@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
-import { restoreVersion, sendMessage } from '@/lib/build/actions';
+import { checkLive, goLive, restoreVersion, sendMessage } from '@/lib/build/actions';
+import type { LiveState } from '@/lib/build/live';
 import type { BuildStep } from '@/lib/build/agent';
 import type { Files } from '@/lib/build/template';
 import { BuildIcon } from './BuildIcon';
@@ -24,7 +25,7 @@ function depsOf(files: Files): Record<string, string> {
   }
 }
 
-export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin }: {
+export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin, live: initialLive }: {
   project: { id: number; name: string; version: number; files: Files };
   messages: BuilderMessage[];
   versions: Version[];
@@ -32,6 +33,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   canEdit: boolean;
   /** The preview's own address (BUILD_PREVIEW_ORIGIN); '' = a sandboxed frame on ours. */
   previewOrigin: string;
+  live: LiveState;
 }) {
   const [messages, setMessages] = useState(initial);
   const [files, setFiles] = useState(project.files);
@@ -48,6 +50,8 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   const [reload, setReload] = useState(0);
   const [previewError, setPreviewError] = useState('');
   const [openFile, setOpenFile] = useState('src/App.jsx');
+  const [live, setLive] = useState(initialLive);
+  const [publishing, setPublishing] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const started = useRef(false);
@@ -66,6 +70,26 @@ export function Builder({ project, messages: initial, versions: initialVersions,
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [files, previewOrigin]);
+
+  // While the site is going live, ask every few seconds how it's doing
+  useEffect(() => {
+    if (live.state !== 'working') return;
+    const t = window.setInterval(async () => {
+      const r = await checkLive(project.id).catch(() => null);
+      if (r?.ok) setLive(r.live);
+    }, 4000);
+    return () => window.clearInterval(t);
+  }, [live.state, project.id]);
+
+  const putLive = async () => {
+    if (publishing || busy) return;
+    setPublishing(true);
+    setError('');
+    const r = await goLive(project.id).catch(() => null);
+    setPublishing(false);
+    if (!r?.ok) { setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
+    setLive(r.live);
+  };
 
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [messages, busy]);
 
@@ -139,7 +163,16 @@ export function Builder({ project, messages: initial, versions: initialVersions,
             <strong>{project.name}</strong>
             <span>{credits} message{credits === 1 ? '' : 's'} left</span>
           </div>
+          {canEdit && version > 0 && <LiveButton live={live} version={version} working={publishing} disabled={busy} onClick={putLive} />}
         </header>
+        {live.url && live.state !== 'none' && (
+          <p className={`${s.liveBar} ${live.problem ? s.liveBarWarn : ''}`} role="status">
+            {live.state === 'working' ? <><span className={s.spinner} aria-hidden="true" />Putting version {live.version} live. This takes a minute or two.</>
+              : live.state === 'live' ? <><span className={s.liveDot} aria-hidden="true" />Live{live.version ? ` (version ${live.version})` : ''} at <a href={live.url} target="_blank" rel="noopener noreferrer" className="link-inline">{live.url.replace(/^https:\/\//, '')}</a></>
+              : null}
+            {live.problem && <span>{live.problem}</span>}
+          </p>
+        )}
 
         <div className={s.messages} ref={list} aria-live="polite">
           {messages.map((m) => (
@@ -244,5 +277,19 @@ export function Builder({ project, messages: initial, versions: initialVersions,
         )}
       </section>
     </div>
+  );
+}
+
+/** "Go live" the first time; then "Update live site" when there are changes that aren't live yet. */
+function LiveButton({ live, version, working, disabled, onClick }: { live: LiveState; version: number; working: boolean; disabled: boolean; onClick: () => void }) {
+  if (working || live.state === 'working') return <button type="button" className={`btn btn--dark btn--sm ${s.liveBtn}`} disabled><span className={s.spinner} aria-hidden="true" />Going live…</button>;
+  if (live.state === 'paused') return null;
+  const first = live.state === 'none' || (live.state === 'failed' && !live.version);
+  const upToDate = live.state === 'live' && live.version === version && !live.problem;
+  if (upToDate) return null;
+  return (
+    <button type="button" className={`btn btn--dark btn--sm ${s.liveBtn}`} onClick={onClick} disabled={disabled}>
+      {first ? 'Go live' : live.state === 'failed' ? 'Try again' : 'Update live site'}
+    </button>
   );
 }

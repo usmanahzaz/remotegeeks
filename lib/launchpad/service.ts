@@ -9,6 +9,7 @@ import { getProvider, ProviderError, type AppSpec, type BuildPack, type DeploySt
 import { oneAtATime, isGone } from '@/lib/db-lock';
 import { getEntitlements } from './entitlements';
 import { findTemplate } from './templates';
+import { BUILD_SITE, BUILD_SITE_LIMITS, isBuildSite, launchpadAppsOf } from './build-sites';
 
 /**
  * Launchpad business logic. Every infrastructure action goes through the DeploymentProvider; our
@@ -81,8 +82,10 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
   const payload = await getPayloadClient();
   const provider = getProvider();
   const ent = await getEntitlements(input.organisationId);
-  const count = await payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: input.organisationId } }, overrideAccess: true });
-  if (count.totalDocs >= ent.maxApps) throw new ProviderError(`Your plan allows ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'}. Delete an app or upgrade to add more.`);
+  // A Build site is paid for by the Build plan, which checks its own live-site allowance before calling this
+  const buildSite = input.source.kind === 'upload' && input.source.template === BUILD_SITE;
+  const count = await payload.count({ collection: 'launchpad-apps', where: launchpadAppsOf(input.organisationId), overrideAccess: true });
+  if (!buildSite && count.totalDocs >= ent.maxApps) throw new ProviderError(`Your plan allows ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'}. Delete an app or upgrade to add more.`);
 
   let project = input.projectId
     ? await payload.findByID({ collection: 'launchpad-projects', id: input.projectId, depth: 0, overrideAccess: true })
@@ -102,8 +105,8 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
   // The limit is checked again and the app row created one request at a time per account, so parallel requests can't
   // both see room for "one more"
   const app = await oneAtATime(payload, `lp-apps:${input.organisationId}`, async () => {
-    const now = await payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: input.organisationId } }, overrideAccess: true });
-    if (now.totalDocs >= ent.maxApps) throw new ProviderError(`Your plan allows ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'}. Delete an app or upgrade to add more.`);
+    const now = await payload.count({ collection: 'launchpad-apps', where: launchpadAppsOf(input.organisationId), overrideAccess: true });
+    if (!buildSite && now.totalDocs >= ent.maxApps) throw new ProviderError(`Your plan allows ${ent.maxApps} app${ent.maxApps === 1 ? '' : 's'}. Delete an app or upgrade to add more.`);
     return payload.create({
     collection: 'launchpad-apps',
     overrideAccess: true,
@@ -121,7 +124,7 @@ export async function createApp(input: CreateAppInput, actor: Actor) {
       network: { port: input.port, healthCheckPath: input.healthCheckPath || '/', defaultHost: `${ref}.${appDomain()}` },
       autoDeploy: input.source.kind === 'github', // uploads have no "push": a new version is a new upload
       previews: false,
-      limits: { cpus: ent.cpus, memoryMb: ent.memoryMb },
+      limits: buildSite ? BUILD_SITE_LIMITS : { cpus: ent.cpus, memoryMb: ent.memoryMb },
       createdBy: actor.customerId,
     },
   });
@@ -194,8 +197,8 @@ export async function startDeployment(appId: number, actor: Actor, opts: { commi
   }
   const appRef = app.providerRef as string;
   if (app.status === 'suspended') throw new ProviderError('This app is suspended. Resolve the billing issue to deploy again.');
-  if (!opts.rollbackOf) {
-    // Builds use build minutes: stop at the allowance unless the plan bills overage
+  if (!opts.rollbackOf && !isBuildSite(app)) {
+    // Builds use build minutes: stop at the allowance unless the plan bills overage (Build sites: the Build plan's)
     const { canBuild } = await import('./metering');
     const can = await canBuild(payload, idOf(app.organisation));
     if (!can.ok) throw new ProviderError(can.reason);

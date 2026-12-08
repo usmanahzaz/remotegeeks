@@ -1,6 +1,7 @@
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import type { Plan, Service } from '@/cms/payload-types';
+import { launchpadAppsOf } from './build-sites';
 
 /**
  * The one place that answers "what is this account allowed to do in Launchpad?".
@@ -85,7 +86,7 @@ export async function getEntitlements(organisationId: number): Promise<Entitleme
 export async function overLimits(organisationId: number, ent: Pick<Entitlements, 'maxApps' | 'maxDatabases' | 'customDomains'>) {
   const payload = await getPayload({ config });
   const [apps, dbs, domains] = await Promise.all([
-    payload.count({ collection: 'launchpad-apps', where: { organisation: { equals: organisationId } }, overrideAccess: true }),
+    payload.count({ collection: 'launchpad-apps', where: launchpadAppsOf(organisationId), overrideAccess: true }),
     payload.count({ collection: 'launchpad-databases', where: { organisation: { equals: organisationId } }, overrideAccess: true }),
     payload.count({ collection: 'launchpad-app-domains', where: { organisation: { equals: organisationId } }, overrideAccess: true }),
   ]);

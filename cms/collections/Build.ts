@@ -42,6 +42,7 @@ export const BuildProjects: CollectionConfig = {
     { name: 'plan', type: 'json', admin: { description: 'The plan shown before building: pages, features, look' } },
     { name: 'files', type: 'json', admin: { description: 'Current files: { "path": "text" }', readOnly: true } },
     { type: 'row', fields: [{ name: 'version', type: 'number', defaultValue: 0, admin: { readOnly: true } }, { name: 'app', type: 'relationship', relationTo: 'launchpad-apps', admin: { description: 'The Launchpad app it went live as' } }] },
+    { name: 'liveVersion', type: 'number', admin: { readOnly: true, description: 'The version last sent live' } },
     { name: 'createdBy', type: 'relationship', relationTo: 'customers' },
   ],
 };

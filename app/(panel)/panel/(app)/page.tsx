@@ -9,6 +9,7 @@ import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { launchpadVisible } from '@/lib/launchpad/visibility';
 import { LpStatus } from '@/components/launchpad/bits';
 import s from '@/components/panel/panel.module.css';
+import { launchpadAppsOf } from '@/lib/launchpad/build-sites';
 
 export const metadata = { title: 'Overview' };
 
@@ -55,7 +56,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   for (const tk of tickets.filter((x) => x.status === 'waiting_customer')) attention.push({ tone: 'warn', icon: 'headset', title: `We replied to “${tk.subject}”`, text: `Ticket ${tk.reference} is waiting for your answer.`, href: `/panel/support/${tk.reference}` });
   // Launchpad summary (only where customers can see Launchpad)
   const showLaunchpad = await launchpadVisible();
-  const lpApps = showLaunchpad ? (await payload.find({ collection: 'launchpad-apps', where: { organisation: { equals: organisation.id } }, sort: '-updatedAt', limit: 50, depth: 0, user: customer, overrideAccess: false })).docs : [];
+  const lpApps = showLaunchpad ? (await payload.find({ collection: 'launchpad-apps', where: launchpadAppsOf(organisation.id), sort: '-updatedAt', limit: 50, depth: 0, user: customer, overrideAccess: false })).docs : [];
   const lpLive = lpApps.filter((a) => a.status === 'live').length;
   const lpFailed = lpApps.filter((a) => a.status === 'failed').length;
 
