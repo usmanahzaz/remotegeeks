@@ -197,7 +197,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
         {error && (
           <p className={s.error} role="alert">
             {error}
-            {needCredits && <> <Link href="/#build-pricing" className="link-inline">See plans</Link></>}
+            {needCredits && <> <Link href={`/panel/build/plans?project=${project.id}`} className="link-inline">See plans</Link></>}
           </p>
         )}
 

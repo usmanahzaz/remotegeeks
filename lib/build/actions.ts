@@ -111,7 +111,7 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
     if (!(await allowed('buildmsg', String(organisation.id)))) return { ok: false, error: TOO_MANY };
     if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };
     const balance = await creditBalance(payload, organisation.id);
-    if (balance < 1) return { ok: false, error: 'You’ve used all your messages. Top up or upgrade to keep building.', needCredits: true };
+    if (balance < 1) return { ok: false, error: firstBuild ? 'Choose a plan to build your site. Your idea and plan are saved.' : 'You’ve used all your messages. Upgrade to keep building.', needCredits: true };
     locks.add(project.id);
     locked = true;
 

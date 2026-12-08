@@ -107,6 +107,8 @@ async function handle(payload: Awaited<ReturnType<typeof getPayload>>, event: St
           await notifyCustomer(payload, service.organisation as number, `Payment failed for ${service.label}`, paymentFailedHtml(service.label, inv.hosted_invoice_url));
         }
       }
+      // RemoteGeeks Build: a paid month adds that month's messages
+      if (event.type === 'invoice.paid' && service?.product === 'build') await (await import('@/lib/build/plans')).grantForInvoice(payload, inv, service);
       // A subscription period was paid: renew the email plan at the supplier
       if (event.type === 'invoice.paid' && (service?.product === 'email' || service?.product === 'workspace') && inv.billing_reason === 'subscription_cycle') {
         const { renewEmailService } = await import('@/lib/billing/renewals');

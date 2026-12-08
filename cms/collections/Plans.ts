@@ -40,7 +40,7 @@ export const Plans: CollectionConfig = {
     {
       type: 'row',
       fields: [
-        { name: 'product', type: 'select', required: true, options: [{ label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }, { label: 'Launchpad', value: 'launchpad' }] },
+        { name: 'product', type: 'select', required: true, options: [{ label: 'Web Hosting', value: 'web' }, { label: 'Cloud Hosting', value: 'cloud' }, { label: 'Launchpad', value: 'launchpad' }, { label: 'RemoteGeeks Build', value: 'build' }] },
         { name: 'sortOrder', type: 'number', defaultValue: 0, admin: { description: 'Lower shows first' } },
       ],
     },
@@ -102,6 +102,27 @@ export const Plans: CollectionConfig = {
             { name: 'stripeOveragePrices', access: { read: staffOnlyField }, type: 'json', admin: { readOnly: true, description: 'Metered Stripe prices (set by the sync)' } },
           ],
         },
+      ],
+    },
+    {
+      name: 'build',
+      type: 'group',
+      label: 'Build allowance',
+      admin: { condition: (data) => data?.product === 'build', description: 'What a RemoteGeeks Build customer on this plan gets. Read by lib/build/plans.ts for every message and every “Go live”.' },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'messages', type: 'number', min: 0, defaultValue: 10, label: 'Messages / month', admin: { description: 'Unused messages don’t carry over to the next month' } },
+          { name: 'liveSites', type: 'number', min: 0, defaultValue: 1, label: 'Live sites', admin: { description: '0 = unlimited (fair use)' } },
+          { name: 'mobileApps', type: 'number', min: 0, defaultValue: 0, label: 'Mobile apps' },
+          { name: 'engineerHours', type: 'number', min: 0, defaultValue: 0, label: 'Engineer hours / month' },
+        ] },
+        { type: 'row', fields: [
+          { name: 'code', type: 'checkbox', defaultValue: false, label: 'Code tab, download and GitHub' },
+          { name: 'database', type: 'checkbox', defaultValue: false, label: 'Database and sign-in' },
+          { name: 'customDomain', type: 'checkbox', defaultValue: false, label: 'Own domain' },
+          { name: 'badge', type: 'checkbox', defaultValue: true, label: '“Built with RemoteGeeks” badge' },
+        ] },
+        { name: 'costCapUsd', type: 'number', min: 0, access: { read: staffOnlyField }, label: 'Hidden AI cost ceiling (USD / month)', admin: { step: 0.01, description: 'Building pauses at this real AI cost until the next month or a top-up. Customers never see it.' } },
       ],
     },
     {

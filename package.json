@@ -19,7 +19,8 @@
     "stripe:sync": "tsx --env-file=.env scripts/stripe-sync.ts",
     "start:railway": "payload migrate && (tsx scripts/seed.ts || echo \"[seed] failed; starting anyway\") && next start -p ${PORT:-3000}",
     "test:launchpad": "tsx --test tests/launchpad/*.test.ts",
-    "test:auth": "tsx --conditions=react-server --test tests/auth/*.test.ts"
+    "test:auth": "tsx --conditions=react-server --test tests/auth/*.test.ts",
+    "test:build": "tsx --env-file=.env --conditions=react-server --test tests/build/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

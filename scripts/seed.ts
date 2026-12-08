@@ -233,6 +233,18 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
   }
 }
 
+// 2h-build. RemoteGeeks Build plans (Basic $1.99 … Geeks $299), only where Build is open: staging and local, or live once
+// BUILD_HOME=on is set there (same rule as lib/build/flags.ts). Creates the missing ones by slug; never changes saved plans.
+{
+  const flag = (process.env.BUILD_HOME ?? '').trim().toLowerCase();
+  const open = flag === 'on' || (flag !== 'off' && (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() !== 'live');
+  if (open) {
+    const { seedBuildPlans } = await import('../lib/build/plan-seeds');
+    const made = await seedBuildPlans(payload);
+    if (made) payload.logger.info(`Build: created ${made} plans`);
+  }
+}
+
 // 2i. Web Hosting and cPanel are gone and the docs were rewritten as separate guides (December 2026). Pages saved
 // before that still carry the old text; they are written again from the current defaults. Checked on live first:
 // nobody had edited any page in the admin, so nothing of anyone's is lost. Runs once per page: afterwards the old

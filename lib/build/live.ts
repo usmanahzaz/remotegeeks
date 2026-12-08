@@ -7,6 +7,7 @@ import { BUILD_SITE } from '@/lib/launchpad/build-sites';
 import { syncDeployment, type Actor } from '@/lib/launchpad/service';
 import { createUploadApp, deployNewVersion } from '@/lib/launchpad/uploads';
 import { siteProblem } from './site-check';
+import { buildEntitlements } from './plans';
 import type { Files } from './template';
 
 /**
@@ -21,12 +22,14 @@ const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number })
 const isLiveEnv = () => (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() === 'live';
 
 /**
- * How many live sites the account may have. Build plans aren't on sale yet: staging and local get a test allowance,
- * live gets none until the plans and checkout are in (then: Basic 1, Starter 3, Pro 10, Business/Geeks unlimited).
+ * How many live sites the account may have: from its Build plan (Infinity = unlimited, fair use). Without a plan,
+ * staging and local get a test allowance so the builder can be tried; live gets none.
  */
-export async function liveAllowance(_payload: Payload, _organisationId: number): Promise<{ sites: number; none: string }> {
+export async function liveAllowance(payload: Payload, organisationId: number): Promise<{ sites: number; none: string }> {
+  const ent = await buildEntitlements(payload, organisationId);
+  if (ent.plan) return { sites: ent.liveSites, none: 'Your plan doesn’t include live sites. Upgrade to put this one live.' };
   if (!isLiveEnv()) return { sites: 3, none: '' };
-  return { sites: 0, none: 'Pick a Build plan to put your site live.' };
+  return { sites: 0, none: 'Choose a Build plan to put your site live.' };
 }
 
 /* ---------- Checks before a site goes online ---------- */
@@ -72,7 +75,7 @@ export async function publish(payload: Payload, project: BuildProject, actor: Ac
       const { sites, none } = await liveAllowance(payload, organisationId);
       if (sites <= 0) throw new LiveRefusal(none);
       const used = await payload.count({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: organisationId } }, { 'source.template': { equals: BUILD_SITE } }] }, overrideAccess: true });
-      if (used.totalDocs >= sites) throw new LiveRefusal(`Your plan includes ${sites} live site${sites === 1 ? '' : 's'}, and ${sites === 1 ? 'it is' : 'they are'} in use. Take one offline or upgrade to add this one.`);
+      if (used.totalDocs >= sites) throw new LiveRefusal(`Your plan includes ${sites} live site${sites === 1 ? '' : 's'}, and ${sites === 1 ? 'it is' : 'they are'} in use. Upgrade to add this one.`);
       const r = await createUploadApp({ organisationId, name: project.name, files: bundle, via: 'ai', template: BUILD_SITE }, actor);
       const made = await payload.find({ collection: 'launchpad-apps', where: { ref: { equals: r.ref } }, limit: 1, depth: 0, overrideAccess: true });
       if (made.docs[0]) await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { app: made.docs[0].id } });

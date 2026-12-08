@@ -20,7 +20,7 @@ export default async function BuildProjectsPage() {
     <>
       <PageHead
         title="Build"
-        lead={<>Describe a website and we build it. You own the code. <b>{credits}</b> message{credits === 1 ? '' : 's'} left.</>}
+        lead={<>Describe a website and we build it. You own the code. <b>{credits}</b> message{credits === 1 ? '' : 's'} left. <Link href="/panel/build/plans" className="link-inline">Plans</Link></>}
         action={<Link href="/panel/build/new" className="btn btn--dark btn--sm">New project</Link>}
       />
       {docs.length === 0 ? (

@@ -75,15 +75,15 @@ export async function fulfilCheckoutSession(payload: Payload, sessionId: string)
         collection: 'services',
         overrideAccess: true,
         data: {
-          label: plan.product === 'launchpad' ? 'Launchpad' : meta.label || plan.name,
+          label: plan.product === 'launchpad' ? 'Launchpad' : plan.product === 'build' ? 'RemoteGeeks Build' : meta.label || plan.name,
           domain: meta.domain || undefined,
           organisation: Number(organisationId),
           plan: plan.id,
           product: plan.product,
           interval: (meta.interval as Interval) || 'month',
-          // Launchpad has nothing to set up at the supplier: the allowance applies as soon as it's paid
-          status: plan.product === 'launchpad' ? 'active' : 'provisioning',
-          ...(plan.product === 'launchpad' ? { activatedAt: new Date().toISOString() } : {}),
+          // Launchpad and Build have nothing to set up at a supplier: the allowance applies as soon as it's paid
+          status: plan.product === 'launchpad' || plan.product === 'build' ? 'active' : 'provisioning',
+          ...(plan.product === 'launchpad' || plan.product === 'build' ? { activatedAt: new Date().toISOString() } : {}),
           stripeCheckoutSessionId: sessionId,
           stripeSubscriptionId: idOf(session.subscription),
         },
@@ -99,7 +99,10 @@ export async function fulfilCheckoutSession(payload: Payload, sessionId: string)
 
   if (session.subscription && typeof session.subscription === 'object') await syncSubscription(payload, session.subscription);
   if (session.invoice && typeof session.invoice === 'object') await upsertInvoice(payload, session.invoice);
-  return findService(payload, { stripeCheckoutSessionId: sessionId });
+  const done = await findService(payload, { stripeCheckoutSessionId: sessionId });
+  // Build: the first month's messages (the webhook may have seen the invoice before this service existed)
+  if (done?.product === 'build' && session.invoice && typeof session.invoice === 'object') await (await import('@/lib/build/plans')).grantForInvoice(payload, session.invoice, done);
+  return done;
 }
 
 async function findService(payload: Payload, where: { stripeCheckoutSessionId?: string; stripeSubscriptionId?: string }) {
@@ -156,6 +159,7 @@ export async function syncSubscription(payload: Payload, sub: Stripe.Subscriptio
 
   const updated = await payload.update({ collection: 'services', id: service.id, overrideAccess: true, data });
   if (updated.product === 'launchpad') await (await import('@/lib/launchpad/billing-sync')).onLaunchpadServiceChange(payload, updated, service);
+  if (updated.product === 'build') await (await import('@/lib/build/plans')).onBuildServiceChange(payload, updated, service);
   if (status !== service.status) {
     await audit(payload, { action: 'billing.service_status', actorType: 'system', entity: 'services', entityId: String(service.id), meta: { from: service.status, to: status, stripeStatus: sub.status } });
   }

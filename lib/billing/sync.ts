@@ -17,7 +17,7 @@ export async function syncPlanToStripe(payload: Payload, plan: Plan, req?: Paylo
   const stripe = getStripe();
   try {
     const productData = {
-      name: `${plan.product === 'web' ? 'Web Hosting' : plan.product === 'launchpad' ? 'Launchpad' : 'Cloud Hosting'} — ${plan.name}`,
+      name: `${plan.product === 'web' ? 'Web Hosting' : plan.product === 'launchpad' ? 'Launchpad' : plan.product === 'build' ? 'RemoteGeeks Build' : 'Cloud Hosting'} — ${plan.name}`,
       description: plan.blurb,
       active: plan.active !== false,
       metadata: { planId: String(plan.id), planSlug: plan.slug, product: plan.product },

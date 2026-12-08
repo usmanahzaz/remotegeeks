@@ -100,6 +100,7 @@ export const BuildCredits: CollectionConfig = {
     { type: 'row', fields: [{ name: 'kind', type: 'select', required: true, index: true, options: [{ label: 'Plan allowance', value: 'grant' }, { label: 'Top-up', value: 'topup' }, { label: 'Used', value: 'spend' }, { label: 'Given back', value: 'refund' }, { label: 'Staff adjustment', value: 'adjust' }, { label: 'Expired', value: 'expire' }] }, { name: 'amount', type: 'number', required: true, admin: { description: 'Added (+) or used (−)' } }] },
     { name: 'reason', type: 'text' },
     { type: 'row', fields: [{ name: 'message', type: 'relationship', relationTo: 'build-messages' }, { name: 'period', type: 'text', index: true, admin: { description: 'Month it belongs to, YYYY-MM' } }] },
+    { name: 'ref', type: 'text', unique: true, admin: { readOnly: true, description: 'What it came from (e.g. a Stripe invoice), so it is never added twice' } },
   ],
 };
 

@@ -27,9 +27,9 @@ export type CatalogPlan = {
 export const getCatalog = cache(async (): Promise<CatalogPlan[]> => {
   try {
     const payload = await getPayload({ config });
-    const { docs } = await payload.find({ collection: 'plans', where: { active: { equals: true } }, sort: 'sortOrder', limit: 100, depth: 0 });
+    const { docs } = await payload.find({ collection: 'plans', where: { and: [{ active: { equals: true } }, { product: { not_equals: 'build' } }] }, sort: 'sortOrder', limit: 100, depth: 0 });
     if (docs.length) {
-      return docs.map((p) => ({
+      return docs.flatMap((p) => (p.product === 'build' ? [] : [{ ...p, product: p.product }])).map((p) => ({
         id: p.id, slug: p.slug, name: p.name, product: p.product, blurb: p.blurb, monthlyPrice: p.monthlyPrice, yearlyPrice: p.yearlyPrice,
         usageBased: p.usageBased, cta: p.cta, featured: p.featured, features: (p.features ?? []).map((f) => f.text),
         stripeMonthlyPriceId: p.stripeMonthlyPriceId, stripeYearlyPriceId: p.stripeYearlyPriceId,

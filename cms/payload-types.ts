@@ -440,7 +440,7 @@ export interface Service {
    * Hosting plans only; domains and email have none
    */
   plan?: (number | null) | Plan;
-  product: 'domain' | 'email' | 'workspace' | 'web' | 'cloud' | 'launchpad';
+  product: 'domain' | 'email' | 'workspace' | 'web' | 'cloud' | 'launchpad' | 'build';
   status: 'pending_payment' | 'provisioning' | 'active' | 'past_due' | 'suspended' | 'cancelled' | 'failed';
   interval?: ('month' | 'year') | null;
   domain?: string | null;
@@ -550,7 +550,7 @@ export interface Plan {
    * Used in checkout links, e.g. web-business
    */
   slug: string;
-  product: 'web' | 'cloud' | 'launchpad';
+  product: 'web' | 'cloud' | 'launchpad' | 'build';
   /**
    * Lower shows first
    */
@@ -625,6 +625,29 @@ export interface Plan {
       | number
       | boolean
       | null;
+  };
+  /**
+   * What a RemoteGeeks Build customer on this plan gets. Read by lib/build/plans.ts for every message and every “Go live”.
+   */
+  build?: {
+    /**
+     * Unused messages don’t carry over to the next month
+     */
+    messages?: number | null;
+    /**
+     * 0 = unlimited (fair use)
+     */
+    liveSites?: number | null;
+    mobileApps?: number | null;
+    engineerHours?: number | null;
+    code?: boolean | null;
+    database?: boolean | null;
+    customDomain?: boolean | null;
+    badge?: boolean | null;
+    /**
+     * Building pauses at this real AI cost until the next month or a top-up. Customers never see it.
+     */
+    costCapUsd?: number | null;
   };
   /**
    * Used when services are created automatically (milestones 2 and 5).
@@ -1978,6 +2001,10 @@ export interface BuildCredit {
    * Month it belongs to, YYYY-MM
    */
   period?: string | null;
+  /**
+   * What it came from (e.g. a Stripe invoice), so it is never added twice
+   */
+  ref?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2697,6 +2724,19 @@ export interface PlansSelect<T extends boolean = true> {
         overageAiRequest?: T;
         stripeOveragePrices?: T;
       };
+  build?:
+    | T
+    | {
+        messages?: T;
+        liveSites?: T;
+        mobileApps?: T;
+        engineerHours?: T;
+        code?: T;
+        database?: T;
+        customDomain?: T;
+        badge?: T;
+        costCapUsd?: T;
+      };
   provisioning?:
     | T
     | {
@@ -3353,6 +3393,7 @@ export interface BuildCreditsSelect<T extends boolean = true> {
   reason?: T;
   message?: T;
   period?: T;
+  ref?: T;
   updatedAt?: T;
   createdAt?: T;
 }
