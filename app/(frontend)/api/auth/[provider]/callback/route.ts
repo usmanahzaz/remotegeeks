@@ -113,6 +113,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
 
       case 'create': {
         const id = await createSocialAccount(payload, provider, profile, meta);
+        // Ad conversion "sign-up", as /api/panel/verify sets it after an email confirmation (the provider has already
+        // confirmed this address): picked up once by the page tags, and only if the visitor allowed them
+        const host = new URL(here).hostname;
+        jar.set('rg-conv', `sign_up:c${id}`, { path: '/', maxAge: 3600, sameSite: 'lax', secure: here.startsWith('https:'), httpOnly: false, ...(/(^|\.)remotegeeks\.com$/.test(host) ? { domain: '.remotegeeks.com' } : {}) });
         return signIn(payload, id, provider, st, true, go, fail);
       }
     }
