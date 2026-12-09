@@ -31,6 +31,24 @@ const MIN_PASSWORD = 10;
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const safeNext = (v: string) => (isSafeNext(v) ? v : '/panel');
 
+/**
+ * Payload's auth errors, recognised by name too: in the production build the class Payload throws isn't always the
+ * same object as the one imported here, so `instanceof` alone missed "email not confirmed" on staging and showed
+ * "That email and password don't match" for a right password.
+ */
+const isAuthError = (err: unknown, cls: typeof UnverifiedEmail | typeof LockedAuth, name: string) => err instanceof cls || (err as { name?: string } | null)?.name === name;
+
+/**
+ * Staging and local skip email confirmation: their emails only reach the test inbox, so confirming adds nothing while
+ * developing. The live site always requires it. REQUIRE_EMAIL_CONFIRM=on brings it back elsewhere (to test that flow).
+ */
+const skipEmailConfirm = () =>
+  (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() !== 'live' && (process.env.REQUIRE_EMAIL_CONFIRM ?? '').toLowerCase() !== 'on';
+
+async function markVerified(payload: Awaited<ReturnType<typeof getPayloadClient>>, id: number) {
+  await payload.update({ collection: 'customers', id, data: { _verified: true, _verificationToken: null } as never, overrideAccess: true, context: { skipAudit: true } });
+}
+
 function passwordProblem(pw: string) {
   if (pw.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
   if (pw.length > 200) return 'That password is too long.';
@@ -109,6 +127,16 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
 
   await setResume(next, values.email);
   if (customerId) await setSignupProof(customerId);
+  if (customerId && skipEmailConfirm()) {
+    // Staging and local: no confirmation step, straight in
+    await markVerified(payload, customerId);
+    const result = await payload.login({ collection: 'customers', data: { email: values.email, password } }).catch(() => null);
+    if (result?.token) {
+      await setSessionCookie(result.token);
+      await clearResume();
+      redirect(next);
+    }
+  }
   redirect(checkEmail);
 }
 
@@ -124,7 +152,18 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
   const meta = await requestMeta();
   let twoStep: { id: number; method: string } | undefined;
   try {
-    const result = await payload.login({ collection: 'customers', data: { email, password } });
+    const signIn = () => payload.login({ collection: 'customers', data: { email, password } });
+    let result: Awaited<ReturnType<typeof signIn>>;
+    try {
+      result = await signIn();
+    } catch (err) {
+      // Right password, email not confirmed: staging and local confirm it now and carry on
+      if (!isAuthError(err, UnverifiedEmail, 'UnverifiedEmail') || !skipEmailConfirm()) throw err;
+      const { docs } = await payload.find({ collection: 'customers', where: { email: { equals: email } }, limit: 1, depth: 0, overrideAccess: true });
+      if (!docs[0]) throw err;
+      await markVerified(payload, docs[0].id);
+      result = await signIn();
+    }
     if (!result.token || !result.user) throw new Error('no token');
     await setSessionCookie(result.token);
     await payload.update({ collection: 'customers', id: result.user.id, data: { lastLoginAt: new Date().toISOString() }, overrideAccess: true, context: { skipAudit: true } });
@@ -142,9 +181,9 @@ export async function logIn(_: FormState, fd: FormData): Promise<FormState> {
       await setTwoFactorPending(twoStep.id);
       if (twoStep.method === 'email') await sendEmailCode(payload, twoStep.id, 'signin').catch((e: unknown) => payload.logger.error({ err: e }, 'two-step email code failed'));
       await audit(payload, { action: 'auth.password_ok_two_step', actorType: 'anonymous', actorEmail: email, entity: 'customers', entityId: String(twoStep.id), ...meta });
-    } else if (err instanceof UnverifiedEmail) {
+    } else if (isAuthError(err, UnverifiedEmail, 'UnverifiedEmail')) {
       return { code: 'unverified', message: 'Please confirm your email first. We can send the link again.', values: { email } };
-    } else if (err instanceof LockedAuth) {
+    } else if (isAuthError(err, LockedAuth, 'LockedAuth')) {
       await audit(payload, { action: 'auth.locked', actorType: 'anonymous', actorEmail: email, entity: 'customers', ...meta });
       return { code: 'locked', message: 'Too many attempts. Your account is locked for 15 minutes — or reset your password.', values: { email } };
     } else {
