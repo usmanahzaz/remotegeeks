@@ -119,27 +119,14 @@
 .shotBar { height: 26px; display: flex; align-items: center; gap: 5px; padding: 0 10px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
 .shotBar i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); }
 .shotBar span { margin-left: 8px; font-size: 11px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot img { display: block; width: 400px; height: 250px; object-fit: cover; object-position: top; }
+.shot img { display: block; width: 480px; height: 270px; object-fit: cover; object-position: top; }
 
 .shotPhone { flex: none; padding: 8px; border-radius: 30px; background: var(--ink); align-self: flex-end; box-shadow: 0 12px 32px -12px rgba(20, 20, 19, 0.3); }
-.shotPhone img { display: block; width: 182px; height: 260px; border-radius: 22px; object-fit: cover; object-position: top; }
-
-.logoTile {
-  flex: none; width: 220px; height: 220px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.06), 0 12px 32px -12px rgba(20, 20, 19, 0.25); position: relative; overflow: hidden;
-}
-.logoTile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); pointer-events: none; }
-.logoTile svg { width: 76px; height: 76px; }
-.logoTile span { font: 700 21px/1.1 Georgia, 'Times New Roman', serif; letter-spacing: -0.01em; }
-.logoSm { width: 170px; height: 170px; gap: 10px; }
-.logoSm svg { width: 58px; height: 58px; }
-.logoSm span { font-size: 17px; }
+.shotPhone img { display: block; width: 168px; height: 299px; border-radius: 22px; object-fit: cover; object-position: top; }
 
 @media (max-width: 640px) {
-  .logoTile { width: 160px; height: 160px; } .logoTile svg { width: 56px; height: 56px; } .logoTile span { font-size: 16px; }
-  .logoSm { width: 124px; height: 124px; } .logoSm svg { width: 42px; height: 42px; } .logoSm span { font-size: 13px; }
-  .shot img { width: 300px; height: 188px; }
-  .shotPhone img { width: 136px; height: 194px; }
+  .shot img { width: 320px; height: 180px; }
+  .shotPhone img { width: 112px; height: 199px; }
 }
 
 .ownTitle { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }

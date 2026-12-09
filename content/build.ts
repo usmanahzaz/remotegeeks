@@ -43,10 +43,10 @@ export const build = {
     title: 'What will you build?',
     lead: 'Pick a starting point. We ask what it is for and write a strong first prompt for you.',
     items: [
-      { id: 'website', title: 'Websites', text: 'A site for your business that looks great on phones, with your menu, prices, gallery and reviews. Live on its own address in minutes.', cta: 'Build a website', img: 'crumb-bakery' },
-      { id: 'app', title: 'Apps', text: 'Bookings, client portals, orders and CRMs, with a database and sign-in for your customers and your team.', cta: 'Build an app', img: 'fretboard-progress' },
-      { id: 'dashboard', title: 'Dashboards', text: 'Sales, stock, money and projects as clear charts and totals, so you see how the business is doing at a glance.', cta: 'Build a dashboard', img: 'wick-and-wax-dashboard' },
-      { id: 'mobile', title: 'Mobile apps', text: 'Real iPhone and Android apps you try on your own phone while you build, then publish under your own name.', cta: 'Build a mobile app', img: 'bean-club-app', phone: true },
+      { id: 'website', title: 'Websites', text: 'A site for your business that looks great on phones, with your menu, prices, gallery and reviews. Live on its own address in minutes.', cta: 'Build a website', img: 'pixelnest' },
+      { id: 'app', title: 'Apps', text: 'Bookings, client portals, orders and CRMs, with a database and sign-in for your customers and your team.', cta: 'Build an app', img: 'artverse' },
+      { id: 'dashboard', title: 'Dashboards', text: 'Sales, stock, money and projects as clear charts and totals, so you see how the business is doing at a glance.', cta: 'Build a dashboard', img: 'chronotask' },
+      { id: 'mobile', title: 'Mobile apps', text: 'Real iPhone and Android apps you try on your own phone while you build, then publish under your own name.', cta: 'Build a mobile app', img: 'taskflow', phone: true },
     ],
   },
   stack: {
