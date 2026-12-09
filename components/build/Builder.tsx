@@ -193,7 +193,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
         </header>
         {live.url && live.state !== 'none' && (
           <p className={`${s.liveBar} ${live.problem ? s.liveBarWarn : ''}`} role="status">
-            {live.state === 'working' ? <><span className={s.spinner} aria-hidden="true" />Putting version {live.version} live. This takes a minute or two.</>
+            {live.state === 'working' ? <><span className={s.spinner} aria-hidden="true" />{live.step === 'securing' ? <>Version {live.version} is running. Setting up its secure address (https), which can take a few minutes the first time.</> : <>Putting version {live.version} live. This takes a minute or two.</>}</>
               : live.state === 'live' ? <><span className={s.liveDot} aria-hidden="true" />Live{live.version ? ` (version ${live.version})` : ''} at <a href={live.url} target="_blank" rel="noopener noreferrer" className="link-inline">{live.url.replace(/^https:\/\//, '')}</a></>
               : null}
             {live.problem && <span>{live.problem}</span>}

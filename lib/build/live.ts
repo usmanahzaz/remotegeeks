@@ -124,6 +124,8 @@ export type LiveState = {
   version: number | null;
   /** Shown when the last attempt failed */
   problem: string | null;
+  /** working: 'securing' once the site runs and its https certificate is on the way */
+  step?: 'securing';
 };
 
 const WORKING = ['queued', 'building', 'deploying'];
@@ -143,5 +145,30 @@ export async function liveState(payload: Payload, project: BuildProject): Promis
     // A failed update leaves the previous version online
     return { state: app.currentDeployment ? 'live' : 'failed', url, version, problem: 'The last attempt to go live didn’t work. Try again, or ask the builder to fix any errors in the preview first.' };
   }
-  return { state: app.currentDeployment ? 'live' : 'failed', url, version, problem: app.currentDeployment ? null : 'Your site didn’t start. Try again in a moment.' };
+  if (!app.currentDeployment) return { state: 'failed', url, version, problem: 'Your site didn’t start. Try again in a moment.' };
+  // A new address gets its https certificate a few minutes after the site starts; until then browsers warn. Say "live"
+  // once it works (or after a while anyway, so a slow certificate never leaves the site looking stuck)
+  const host = app.network?.defaultHost;
+  const finished = dep?.finishedAt ? Date.parse(dep.finishedAt) : 0;
+  if (host && Date.now() - finished < SECURE_WAIT_MS && !(await httpsReady(host))) return { state: 'working', step: 'securing', url, version, problem: null };
+  return { state: 'live', url, version, problem: null };
+}
+
+/** How long "live" waits for the https certificate after the site started. */
+const SECURE_WAIT_MS = 15 * 60_000;
+const secured = new Set<string>();
+
+/**
+ * Does https://host answer with a valid certificate? Any HTTP answer counts (the site's own errors aren't ours to
+ * judge here); a certificate the browser would warn about, or no answer, doesn't. Once valid, remembered.
+ */
+export async function httpsReady(host: string, timeoutMs = 4000): Promise<boolean> {
+  if (secured.has(host)) return true;
+  try {
+    await fetch(`https://${host}/`, { method: 'HEAD', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
+    secured.add(host);
+    return true;
+  } catch {
+    return false;
+  }
 }
