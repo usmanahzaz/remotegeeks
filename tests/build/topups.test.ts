@@ -17,11 +17,11 @@ import { topUpFor } from '@/lib/build/topups';
 const payload = await getPayload({ config });
 const tag = `u${Date.now()}`;
 const basic = (await payload.find({ collection: 'plans', where: { slug: { equals: 'build-basic' } }, limit: 1, overrideAccess: true })).docs[0];
-const org = await payload.create({ collection: 'organisations', overrideAccess: true, data: { name: `Top-up test ${tag}` } as never });
+const org = await payload.create({ collection: 'organisations', overrideAccess: true, data: { name: `Top-up test ${tag}`, stripeCustomerId: `cus_${tag}` } as never });
 const service = await payload.create({ collection: 'services', overrideAccess: true, data: { organisation: org.id, product: 'build', plan: basic.id, label: 'RemoteGeeks Build', status: 'active', interval: 'month', stripeSubscriptionId: `sub_${tag}`, currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000).toISOString() } as never });
 const project = await payload.create({ collection: 'build-projects', overrideAccess: true, data: { organisation: org.id, name: 'Top-up test', stack: 'site', status: 'ready', idea: 'A top-up test site', files: {}, version: 1 } as never });
 const inv = (id: string, reason: string) => ({ id: `in_${tag}_${id}`, status: 'paid', billing_reason: reason, period_end: Math.floor(Date.now() / 1000), created: Math.floor(Date.now() / 1000) }) as unknown as Stripe.Invoice;
-const session = (id: string, over: Partial<Stripe.Checkout.Session> = {}) => ({ id: `cs_${tag}_${id}`, mode: 'payment', status: 'complete', payment_status: 'paid', amount_total: 499, metadata: { product: 'build-topup', organisationId: String(org.id), messages: '15' }, ...over }) as unknown as Stripe.Checkout.Session;
+const session = (id: string, over: Partial<Stripe.Checkout.Session> = {}) => ({ id: `cs_${tag}_${id}`, customer: `cus_${tag}`, mode: 'payment', status: 'complete', payment_status: 'paid', amount_total: 499, metadata: { product: 'build-topup', organisationId: String(org.id), messages: '15' }, ...over }) as unknown as Stripe.Checkout.Session;
 const spendOne = async () => {
   const m = await payload.create({ collection: 'build-messages', overrideAccess: true, data: { organisation: org.id, project: project.id, role: 'assistant', kind: 'change', text: 'test', status: 'ok', engine: 'test', costMicros: 0 } as never });
   await spendCredits(payload, { organisationId: org.id, amount: 1, messageId: m.id, reason: 'test' });
@@ -42,6 +42,9 @@ test('a paid top-up adds its messages once; unpaid or other sessions add nothing
   assert.equal(await fulfilTopUp(payload, session('a')), org.id); // the webhook and the return page both call it
   assert.equal(await fulfilTopUp(payload, session('b', { payment_status: 'unpaid' })), null);
   assert.equal(await fulfilTopUp(payload, session('c', { metadata: { product: 'build' } })), null);
+  // Paid from another copy of the site (shared Stripe test account): a different customer, so nothing is added here
+  assert.equal(await fulfilTopUp(payload, session('d', { customer: 'cus_someone_else' })), null);
+  assert.equal((await payload.count({ collection: 'build-credits', where: { ref: { equals: `topup:cs_${tag}_d` } }, overrideAccess: true })).totalDocs, 0);
   assert.deepEqual(await creditPools(payload, org.id), { plan: 10, topup: 15, topupUsedSince: 0 });
 });
 

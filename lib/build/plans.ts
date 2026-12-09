@@ -105,6 +105,14 @@ export async function fulfilTopUp(payload: Payload, session: Stripe.Checkout.Ses
   const organisationId = Number(meta.organisationId);
   const messages = Number(meta.messages);
   if (!Number.isInteger(organisationId) || organisationId < 1 || !Number.isInteger(messages) || messages < 1) throw new Error(`Top-up session ${session.id} has bad metadata`);
+  // Staging and local share one Stripe test account, so a session can come from another copy of the site: only an
+  // account whose Stripe customer paid gets the messages (never a different account with the same number)
+  const org = await payload.findByID({ collection: 'organisations', id: organisationId, depth: 0, overrideAccess: true }).catch(() => null);
+  const paidBy = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+  if (!org || !paidBy || org.stripeCustomerId !== paidBy) {
+    payload.logger.warn(`[build] top-up ${session.id} ignored: it was paid by a Stripe customer that isn't account ${organisationId}'s here`);
+    return null;
+  }
   const added = await addEntry(payload, { organisation: organisationId, kind: 'topup', amount: messages, reason: `Top-up: ${messages} messages`, period: new Date().toISOString().slice(0, 7), ref: `topup:${session.id}` });
   if (added) await audit(payload, { action: 'build.topup_added', actorType: 'system', entity: 'organisations', entityId: String(organisationId), meta: { messages, session: session.id, amount: session.amount_total } });
   return organisationId;
