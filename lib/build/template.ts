@@ -7,6 +7,8 @@
  * it uses an in-memory router; everywhere else the normal browser router.
  */
 
+import { BACKEND_LOCKED, BACKEND_PACKAGES, README_BACKEND, backendFiles } from './backend';
+
 export type Files = Record<string, string>;
 
 /** Packages the AI may add, with the versions the preview and the build use. Anything else is refused. */
@@ -30,35 +32,61 @@ const DEV_PACKAGES: Record<string, string> = {
 
 export const BASE_DEPENDENCIES = ['react', 'react-dom', 'react-router-dom', 'lucide-react'];
 
-export function packageJson(name: string, deps: string[] = BASE_DEPENDENCIES): string {
-  const dependencies = Object.fromEntries([...new Set([...BASE_DEPENDENCIES, ...deps])].filter((d) => PACKAGES[d]).sort().map((d) => [d, `^${PACKAGES[d]}`]));
+/**
+ * package.json. With a backend (database and sign-in, see backend.ts) it is a Node app: `npm start` runs
+ * server/index.js, which serves the API and the built pages. Without, Launchpad serves the built files.
+ */
+export function packageJson(name: string, deps: string[] = BASE_DEPENDENCIES, backend = false): string {
+  const dependencies = Object.fromEntries([
+    ...[...new Set([...BASE_DEPENDENCIES, ...deps])].filter((d) => PACKAGES[d]).map((d) => [d, `^${PACKAGES[d]}`]),
+    ...(backend ? Object.entries(BACKEND_PACKAGES).map(([d, v]) => [d, `^${v}`]) : []),
+  ].sort(([a], [b]) => (a < b ? -1 : 1)));
   return `${JSON.stringify({
     name: slugName(name),
     private: true,
     version: '1.0.0',
     type: 'module',
-    scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
+    ...(backend ? { main: 'server/index.js', engines: { node: '>=24' } } : {}),
+    scripts: backend
+      ? { dev: 'vite', build: 'vite build', start: 'node server/index.js', server: 'node --watch server/index.js' }
+      : { dev: 'vite', build: 'vite build', preview: 'vite preview' },
     dependencies,
     devDependencies: Object.fromEntries(Object.entries(DEV_PACKAGES).map(([k, v]) => [k, `^${v}`])),
   }, null, 2)}\n`;
 }
 
-export const slugName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'my-site';
-
-/** Files the AI must not change: the build setup and the router switch. */
-export const LOCKED = new Set(['package.json', 'vite.config.js', 'src/main.jsx']);
-
-export function starterFiles(name: string): Files {
-  return {
-    'package.json': packageJson(name),
-    'vite.config.js': `import { defineConfig } from 'vite';
+export const viteConfig = (backend = false) => `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss()],${backend ? `
+  // While working locally (npm run dev), the pages call the server started with npm run server
+  server: { proxy: { '/api': 'http://localhost:3000' } },` : ''}
 });
-`,
+`;
+
+/** Adds the database and sign-in (backend.ts) to a project. Safe to call again: the AI's routes are kept. */
+export function withBackend(files: Files, name: string, deps: string[]): Files {
+  const readme = files['README.md'] ?? '';
+  return {
+    ...files,
+    ...backendFiles(files),
+    'package.json': packageJson(name, deps, true),
+    'vite.config.js': viteConfig(true),
+    'README.md': readme.includes('## Database and sign-in') ? readme : `${readme.trimEnd()}\n${README_BACKEND}`,
+  };
+}
+
+export const slugName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'my-site';
+
+/** Files the AI must not change: the build setup and the router switch. */
+export const LOCKED = new Set(['package.json', 'vite.config.js', 'src/main.jsx', ...BACKEND_LOCKED]);
+
+export function starterFiles(name: string): Files {
+  return {
+    'package.json': packageJson(name),
+    'vite.config.js': viteConfig(),
     'index.html': `<!doctype html>
 <html lang="en">
   <head>

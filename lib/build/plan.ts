@@ -148,7 +148,7 @@ export function standinPlan(idea: string): Plan {
     name,
     summary: `A ${theme.mood} ${app ? 'web app' : 'website'} for ${name}: ${idea.replace(/\s+/g, ' ').slice(0, 140)}${idea.length > 140 ? '…' : ''}`,
     stack: app ? 'app' : 'site',
-    needsStarterReason: app ? 'Sign-in and saved data need a database (Starter plan and up)' : null,
+    needsStarterReason: app ? 'Sign-in and saved data need a database' : null,
     pages: theme.pages.map((p) => ({ name: p, about: about[p] ?? '' })),
     features: ['Looks great on phones', 'Fast, clean design', 'Contact form', ...(app ? ['Accounts and sign-in', 'Saved data'] : ['Opening hours and location'])],
     look: { mood: theme.mood, accent: theme.accent, background: theme.background, font: theme.font },

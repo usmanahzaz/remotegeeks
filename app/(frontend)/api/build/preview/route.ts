@@ -13,6 +13,10 @@ const TAILWIND = '4.1.14';
 const REACT = '19.2.0';
 
 import { builderOrigins } from '@/lib/build/flags';
+import { PREVIEW_SWAPS } from '@/lib/build/backend';
+
+/** JSON that is safe inside a <script> */
+const inline = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
 
 const page = (parents: string[]) => `<!doctype html>
 <html lang="en">
@@ -58,6 +62,9 @@ window.addEventListener('unhandledrejection', (e) => showError(e.reason?.stack |
 
 const ready = esbuild.initialize({ wasmURL: 'https://unpkg.com/esbuild-wasm@${ESBUILD}/esbuild.wasm' });
 const EXT = ['', '.jsx', '.js', '.tsx', '.ts', '/index.jsx', '/index.js'];
+// Database and sign-in (lib/build/backend.ts): the server code runs here in the browser, with these two files swapped
+// for browser versions that keep the preview's test data in this browser, per project
+const SWAPS = ${inline(PREVIEW_SWAPS)};
 const REACT_SPECS = /^(react|react-dom)(\\/|$)/;
 
 function join(dir, rel) {
@@ -69,9 +76,51 @@ function join(dir, rel) {
   return parts.join('/');
 }
 
-async function run(files, deps) {
+/** Calls to /api/... go to the project's server code running in this page, not over the network. */
+function serveApi(app) {
+  const network = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const req = new Request(input, init);
+    const url = new URL(req.url);
+    if (url.host !== location.host || !url.pathname.startsWith('/api/')) return network(input, init);
+    try {
+      return await app.fetch(req);
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err && err.message || err) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    }
+  };
+}
+
+async function build(entry, files, deps) {
+  const out = await esbuild.build({ entryPoints: [entry], bundle: true, write: false, format: 'esm', jsx: 'automatic', target: 'es2022', plugins: [projectPlugin(files, deps)], logLevel: 'silent' })
+    .catch((err) => { showError((err.errors || []).map((e) => (e.location ? e.location.file + ':' + e.location.line + '  ' : '') + e.text).join('\\n') || String(err)); return null; });
+  return out && URL.createObjectURL(new Blob([out.outputFiles[0].text], { type: 'text/javascript' }));
+}
+
+async function run(files, deps, project) {
   await ready;
-  const plugin = {
+  if (files['server/app.js']) {
+    globalThis.__RG_PROJECT__ = String(project || 'project');
+    const server = await build('server/app.js', files, deps);
+    if (!server) return;
+    serveApi((await import(server)).default);
+  }
+  const out = await build('src/main.jsx', files, deps);
+  if (!out) return;
+  window.__PREVIEW__ = true;
+  const title = (files['index.html'] || '').match(/<title>([^<]*)<\\/title>/);
+  if (title) document.title = title[1];
+  try {
+    await import(out);
+    statusEl.style.display = 'none';
+    tell({ type: 'ok' });
+  } catch (err) {
+    showError(err?.stack || String(err));
+  }
+}
+
+function projectPlugin(files, deps) {
+  return {
     name: 'project',
     setup(b) {
       b.onResolve({ filter: /.*/ }, (args) => {
@@ -93,7 +142,7 @@ async function run(files, deps) {
         return { path: 'https://esm.sh/' + name + '@' + version + sub + '?external=react,react-dom', external: true };
       });
       b.onLoad({ filter: /.*/, namespace: 'p' }, (args) => {
-        const text = files[args.path];
+        const text = SWAPS[args.path] ?? files[args.path];
         if (args.path.endsWith('.css')) {
           const css = text.replace(/@import\\s+["']tailwindcss["'];?/g, '');
           return { contents: 'const s=document.createElement("style");s.type="text/tailwindcss";s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s);', loader: 'js' };
@@ -105,20 +154,6 @@ async function run(files, deps) {
       });
     },
   };
-  const out = await esbuild.build({ entryPoints: ['src/main.jsx'], bundle: true, write: false, format: 'esm', jsx: 'automatic', target: 'es2022', plugins: [plugin], logLevel: 'silent' })
-    .catch((err) => { showError((err.errors || []).map((e) => (e.location ? e.location.file + ':' + e.location.line + '  ' : '') + e.text).join('\\n') || String(err)); return null; });
-  if (!out) return;
-  window.__PREVIEW__ = true;
-  const title = (files['index.html'] || '').match(/<title>([^<]*)<\\/title>/);
-  if (title) document.title = title[1];
-  const url = URL.createObjectURL(new Blob([out.outputFiles[0].text], { type: 'text/javascript' }));
-  try {
-    await import(url);
-    statusEl.style.display = 'none';
-    tell({ type: 'ok' });
-  } catch (err) {
-    showError(err?.stack || String(err));
-  }
 }
 
 let started = false;
@@ -127,7 +162,7 @@ window.addEventListener('message', (e) => {
   const d = e.data;
   if (!d || d.source !== 'rg-builder' || d.type !== 'files' || typeof d.files !== 'object') return;
   started = true;
-  run(d.files, d.deps || {}).catch((err) => showError(err?.stack || String(err)));
+  run(d.files, d.deps || {}, d.project).catch((err) => showError(err?.stack || String(err)));
 });
 tell({ type: 'ready' });
 </script>

@@ -16,7 +16,7 @@ const PLAN_KEY = 'rg-build-plan';
  * /build: the idea from the home page → the free plan preview → "Build it". Signed-out visitors sign up first; the
  * idea and its plan are kept in this browser, so they come back to the same plan without asking for it again.
  */
-export function BuildStart({ signedIn }: { signedIn: boolean }) {
+export function BuildStart({ signedIn, database = false }: { signedIn: boolean; /** the account's plan includes a database */ database?: boolean }) {
   const router = useRouter();
   const [idea, setIdea] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -124,7 +124,9 @@ export function BuildStart({ signedIn }: { signedIn: boolean }) {
           {plan.needsStarterReason && (
             <p className={s.note}>
               <Icon name="database" size={16} />
-              <span><b>{plan.needsStarterReason}.</b> We’ll build the pages now; sign-in and saved data arrive with the Starter plan.</span>
+              {database
+                ? <span><b>{plan.needsStarterReason}.</b> Your plan includes them, so we’ll build them in.</span>
+                : <span><b>{plan.needsStarterReason}.</b> We’ll build the pages now; sign-in and saved data arrive with the Starter plan.</span>}
             </p>
           )}
 

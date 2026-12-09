@@ -1,5 +1,6 @@
 import { safePath } from '@/lib/launchpad/bundle';
-import { LOCKED, PACKAGES, packageJson, type Files } from './template';
+import { hasBackend } from './backend';
+import { LOCKED, PACKAGES, packageJson, withBackend, type Files } from './template';
 
 /**
  * Every change the AI makes to a project goes through here. Paths are checked, sizes are capped and the locked
@@ -29,6 +30,7 @@ function checkLimits(files: Files) {
 export function writeFile(files: Files, rawPath: string, content: string): Files {
   const path = checkPath(rawPath);
   if (LOCKED.has(path)) throw new FileError(`${path} is part of the fixed setup and can't be changed. Use add_package for packages.`);
+  if (/^server\//.test(path) && !hasBackend(files)) throw new FileError(`${path}: server files need the database. Call enable_database first.`);
   const text = String(content ?? '');
   if (Buffer.byteLength(text) > FILE_LIMITS.fileBytes) throw new FileError(`${path} is too long. Split it into smaller files.`);
   const next = { ...files, [path]: text };
@@ -49,7 +51,7 @@ export function editFile(files: Files, rawPath: string, oldText: string, newText
 
 export function deleteFile(files: Files, rawPath: string): Files {
   const path = checkPath(rawPath);
-  if (LOCKED.has(path) || path === 'index.html' || path === 'src/App.jsx') throw new FileError(`${path} is needed and can't be deleted.`);
+  if (LOCKED.has(path) || path === 'index.html' || path === 'src/App.jsx' || path === 'server/routes.js') throw new FileError(`${path} is needed and can't be deleted.`);
   if (files[path] === undefined) throw new FileError(`${path} doesn't exist.`);
   const next = { ...files };
   delete next[path];
@@ -68,7 +70,14 @@ export function dependencies(files: Files): string[] {
 export function addPackage(files: Files, name: string, projectName: string): Files {
   const pkg = String(name ?? '').trim();
   if (!PACKAGES[pkg]) throw new FileError(`${pkg} isn't available. Available packages: ${Object.keys(PACKAGES).join(', ')}.`);
-  return { ...files, 'package.json': packageJson(projectName, [...dependencies(files), pkg]) };
+  return { ...files, 'package.json': packageJson(projectName, [...dependencies(files), pkg], hasBackend(files)) };
+}
+
+/** Database and sign-in (backend.ts): only on plans that include a database. */
+export function enableDatabase(files: Files, projectName: string): Files {
+  const next = withBackend(files, projectName, dependencies(files));
+  checkLimits(next);
+  return next;
 }
 
 /** A short listing for the model: paths and sizes. */

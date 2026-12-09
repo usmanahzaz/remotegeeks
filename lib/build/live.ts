@@ -8,13 +8,14 @@ import { deleteApp, syncDeployment, type Actor } from '@/lib/launchpad/service';
 import { createUploadApp, deployNewVersion } from '@/lib/launchpad/uploads';
 import { siteProblem } from './site-check';
 import { buildEntitlements } from './plans';
+import { hasBackend } from './backend';
 import { withBadge } from './badge';
 import type { Files } from './template';
 
 /**
  * "Go live": the project's current files become a Launchpad app (a Build site, see lib/launchpad/build-sites.ts) at
  * <name>-<id>.remotegeeks.online, or a new version of the one it already has. Launchpad builds it (npm install, vite
- * build) and serves the static files.
+ * build) and serves the static files; a site with a database (backend.ts) runs as a Node app with its data in /data.
  */
 
 export class LiveRefusal extends Error {}
@@ -68,7 +69,9 @@ export async function publish(payload: Payload, project: BuildProject, actor: Ac
     await checkSite(payload, project, files);
     const organisationId = idOf(project.organisation);
     // The live copy carries the "Built with RemoteGeeks" badge on plans that show it (the project's files don't)
-    const { badge } = await buildEntitlements(payload, organisationId);
+    const { badge, database, plan } = await buildEntitlements(payload, organisationId);
+    // A database needs a plan that includes one (the staging and local test allowance has none either)
+    if (hasBackend(files) && !database) throw new LiveRefusal(plan ? 'This site saves data or has sign-in, which needs the Starter plan or higher. Upgrade to put it live.' : 'This site saves data or has sign-in, which needs the Starter plan or higher. Choose a plan to put it live.');
     const live = badge && files['index.html'] ? { ...files, 'index.html': withBadge(files['index.html']) } : files;
     const bundle = Object.entries(live).map(([path, text]) => ({ path, data: Buffer.from(text, 'utf8') }));
     const existing = await appOf(payload, project);

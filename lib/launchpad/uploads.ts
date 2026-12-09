@@ -3,6 +3,7 @@ import { getPayload } from 'payload';
 import config from '@payload-config';
 import { audit } from '@/cms/audit';
 import { BundleError, LIMITS, cleanFiles, filesView, type BundleFile } from './bundle';
+import { isBuildSite } from './build-sites';
 import { detectFramework } from './detect';
 import { uploadSupport } from './recipe';
 import { ProviderError } from './provider';
@@ -83,7 +84,10 @@ export async function createUploadApp(a: { organisationId: number; name: string;
   }
 }
 
-/** New version of an app that was deployed from files. The app's settings (commands, port) are kept. */
+const buildSettingsChanged = (app: LaunchpadApp, d: ReturnType<typeof prepare>['d']) =>
+  (app.build?.buildPack ?? null) !== (d.buildPack ?? null) || (app.build?.startCommand ?? null) !== (d.startCommand ?? null) || (app.build?.runtimeVersion ?? null) !== (d.runtimeVersion ?? null) || (app.network?.port ?? null) !== d.port;
+
+/** New version of an app that was deployed from files. The app's settings (commands, port) are kept, except Build sites'. */
 export async function deployNewVersion(app: LaunchpadApp, files: BundleFile[], via: 'upload' | 'ai', actor: Actor): Promise<UploadResult> {
   if (app.source?.kind !== 'upload') throw new ProviderError('This app deploys from GitHub. Push to its branch to update it.');
   const payload = await getPayloadClient();
@@ -91,7 +95,13 @@ export async function deployNewVersion(app: LaunchpadApp, files: BundleFile[], v
   const abuse = await checkAbuse({ organisationId: idOf(app.organisation), repo: `upload:${app.name}`, where: 'create', texts: [view.read('package.json'), view.read('Procfile')] });
   if (abuse) throw new ProviderError(abuse);
   const bundle = await saveBundle(payload, { organisationId: idOf(app.organisation), appId: app.id, files: cleaned.files, via, label: app.name, customerId: actor.customerId });
-  await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { source: { ...app.source, bundle: bundle.id } } });
+  // Build sites: we write their files, so their settings follow them (a site that gains a database becomes a Node app)
+  const settings = isBuildSite(app) && buildSettingsChanged(app, d) ? {
+    build: { ...app.build, framework: d.frameworkLabel, buildPack: d.buildPack, packageManager: d.packageManager, runtimeVersion: d.runtimeVersion, installCommand: d.installCommand, buildCommand: d.buildCommand, startCommand: d.startCommand, publishDirectory: d.publishDirectory },
+    network: { ...app.network, port: d.port },
+    settingsChangedAt: new Date().toISOString(),
+  } : {};
+  await payload.update({ collection: 'launchpad-apps', id: app.id, overrideAccess: true, data: { source: { ...app.source, bundle: bundle.id }, ...settings } });
   try {
     await startDeployment(app.id, actor);
   } finally {
