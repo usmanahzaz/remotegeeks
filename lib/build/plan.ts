@@ -96,12 +96,31 @@ const THEMES: { re: RegExp; mood: string; accent: string; background: string; fo
   { re: /portfolio|photograph|design|artist|studio/i, mood: 'minimal and bold', accent: '#111827', background: '#ffffff', font: 'serif', pages: ['Home', 'Work', 'About', 'Contact'] },
 ];
 
+/** Words that say what kind of thing it is, not what it's called ("A website for…" must not become its name). */
+const FILLER = new Set(['a', 'an', 'the', 'my', 'our', 'your', 'new', 'simple', 'small', 'modern', 'nice', 'website', 'site', 'web', 'app', 'page', 'landing', 'dashboard', 'online', 'for', 'with', 'and', 'that', 'to', 'of', 'build', 'make', 'create', 'me', 'i', 'want', 'need', 'please']);
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+
 function guessName(idea: string): string {
-  const named = idea.match(/(?:called|named)\s+["“]?([A-Z][\w'&.\- ]{1,30}?)["”]?(?:[,.]|\s+(?:with|for|that|where)\b|$)/);
+  const text = idea.replace(/\s+/g, ' ').trim();
+  const named = text.match(/(?:called|named)\s+["“]?([A-Z][\w'&.\- ]{1,30}?)["”]?(?:[,.:]|\s+(?:with|for|that|where)\b|$)/);
   if (named) return named[1].trim();
-  const forMy = idea.match(/for (?:my|our|a|an)\s+([a-z][a-z\s]{2,24}?)(?:\s+(?:with|that|where|in|to)\b|[,.]|$)/i);
-  const noun = forMy?.[1]?.trim() ?? idea.split(/\s+/).slice(0, 3).join(' ');
-  return noun.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 40);
+  // A proper name: "for Golive Test Bakery: …", "Crumb Bakery website with …"
+  const proper = (m: RegExpMatchArray | null) => m?.[1]?.split(' ').filter((w) => !FILLER.has(w.toLowerCase())).join(' ').trim();
+  const forName = proper(text.match(/\bfor\s+((?:[A-Z0-9][\w'&.-]*\s?){1,5})/));
+  if (forName) return forName.slice(0, 40);
+  const lead = proper(text.match(/^((?:[A-Z0-9][\w'&.-]*\s?){1,5})/));
+  if (lead) return lead.slice(0, 40);
+  // "A booking site for my barber shop with …" → "Barber Shop" (a "for" near the start, not "takes orders for weddings")
+  const early = text.split(' ').slice(0, 7).join(' ');
+  const forWhat = early.match(/\bfor\s+(?:(?:my|our|a|an|the)\s+)?([a-z][a-z\s]{2,24}?)(?=\s+(?:with|that|where|in|to|and|which|who|by)\b|[,.:]|$)/i);
+  if (forWhat && !/^(?:my|our|a|an|the)$/i.test(forWhat[1].trim())) return titleCase(forWhat[1].trim()).slice(0, 40);
+  // "A bakery in Lahore that …" → "Bakery": the words before the first "in / that / with …", minus the filler
+  const head = text.split(/\s+(?:that|in|with|which|who|where|to|by|for|and)\s+|[,.:;!?]/i)[0].split(' ').filter((w) => w && !FILLER.has(w.toLowerCase()));
+  if (head.length) return titleCase(head.slice(0, 3).join(' ')).slice(0, 40);
+  if (/dashboard/i.test(text)) return 'My dashboard';
+  if (/\b(?:store|shop)\b/i.test(text)) return 'My store';
+  if (/\bapp\b/i.test(text)) return 'My app';
+  return 'My website';
 }
 
 export function standinPlan(idea: string): Plan {

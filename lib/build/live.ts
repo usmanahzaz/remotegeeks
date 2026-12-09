@@ -4,10 +4,11 @@ import type { BuildProject, LaunchpadApp, LaunchpadDeployment } from '@/cms/payl
 import { audit } from '@/cms/audit';
 import { checkAbuse } from '@/lib/launchpad/abuse';
 import { BUILD_SITE } from '@/lib/launchpad/build-sites';
-import { syncDeployment, type Actor } from '@/lib/launchpad/service';
+import { deleteApp, syncDeployment, type Actor } from '@/lib/launchpad/service';
 import { createUploadApp, deployNewVersion } from '@/lib/launchpad/uploads';
 import { siteProblem } from './site-check';
 import { buildEntitlements } from './plans';
+import { withBadge } from './badge';
 import type { Files } from './template';
 
 /**
@@ -65,8 +66,11 @@ export async function publish(payload: Payload, project: BuildProject, actor: Ac
   try {
     const files = (project.files ?? {}) as Files;
     await checkSite(payload, project, files);
-    const bundle = Object.entries(files).map(([path, text]) => ({ path, data: Buffer.from(text, 'utf8') }));
     const organisationId = idOf(project.organisation);
+    // The live copy carries the "Built with RemoteGeeks" badge on plans that show it (the project's files don't)
+    const { badge } = await buildEntitlements(payload, organisationId);
+    const live = badge && files['index.html'] ? { ...files, 'index.html': withBadge(files['index.html']) } : files;
+    const bundle = Object.entries(live).map(([path, text]) => ({ path, data: Buffer.from(text, 'utf8') }));
     const existing = await appOf(payload, project);
     if (existing) {
       if (existing.status === 'suspended') throw new LiveRefusal('This site is paused. Contact support to put it back online.');
@@ -82,6 +86,26 @@ export async function publish(payload: Payload, project: BuildProject, actor: Ac
     }
     await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { liveVersion: project.version } });
     await audit(payload, { action: 'build.live', actorType: actor.customerId ? 'customer' : 'system', actorId: actor.customerId ? String(actor.customerId) : undefined, entity: 'build-projects', entityId: String(project.id), meta: { version: project.version, update: !!existing } });
+  } finally {
+    locks.delete(project.id);
+  }
+}
+
+/**
+ * Takes the site offline: its Launchpad app (and the files and history behind it) is removed and the address stops
+ * working. The project stays; going live again gives it a new address. Used by "Take offline" and "Delete project".
+ */
+export async function takeOffline(payload: Payload, project: BuildProject, actor: Actor): Promise<boolean> {
+  if (!project.app) return false;
+  if (locks.has(project.id)) throw new LiveRefusal('Already putting this site live. One moment.');
+  locks.add(project.id);
+  try {
+    const appId = idOf(project.app);
+    const app = await appOf(payload, project);
+    if (app) await deleteApp(appId, actor);
+    await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { app: null, liveVersion: null } });
+    await audit(payload, { action: 'build.offline', actorType: actor.customerId ? 'customer' : 'system', actorId: actor.customerId ? String(actor.customerId) : undefined, entity: 'build-projects', entityId: String(project.id), meta: { app: appId, host: app?.network?.defaultHost ?? null } });
+    return true;
   } finally {
     locks.delete(project.id);
   }

@@ -13,6 +13,10 @@
 .liveBtn .spinner { border-color: rgba(255, 255, 255, 0.35); border-top-color: #fff; }
 .liveBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); background: var(--bg-2); overflow-wrap: anywhere; }
 .liveBarWarn { background: var(--accent-soft); }
+.textBtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.textBtn:disabled { opacity: 0.5; cursor: default; }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; color: var(--ink-2); background: var(--accent-soft); }
+.liveBar > .confirm, .chat > .confirm { margin: 8px 12px 0; }
 .liveDot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
 .titleBox { display: flex; flex-direction: column; min-width: 0; }
 .titleBox strong { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
-import { checkLive, goLive, restoreVersion, sendMessage } from '@/lib/build/actions';
+import { checkLive, deleteProject, goLive, restoreVersion, sendMessage, takeSiteOffline } from '@/lib/build/actions';
 import type { LiveState } from '@/lib/build/live';
 import type { BuildStep } from '@/lib/build/agent';
 import type { Files } from '@/lib/build/template';
@@ -83,6 +83,26 @@ export function Builder({ project, messages: initial, versions: initialVersions,
     }, 4000);
     return () => window.clearInterval(t);
   }, [live.state, project.id]);
+
+  // "Take offline" and "Delete project" ask once more on the page before doing anything
+  const [confirm, setConfirm] = useState<'' | 'offline' | 'delete'>('');
+  const [managing, setManaging] = useState(false);
+  const offline = async () => {
+    setManaging(true);
+    setError('');
+    const r = await takeSiteOffline(project.id).catch(() => null);
+    setManaging(false);
+    setConfirm('');
+    if (!r?.ok) { setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
+    setLive(r.live);
+  };
+  const remove = async () => {
+    setManaging(true);
+    setError('');
+    const r = await deleteProject(project.id).catch(() => null);
+    if (!r?.ok) { setManaging(false); setConfirm(''); setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
+    window.location.assign('/panel/build?deleted=1');
+  };
 
   const putLive = async () => {
     if (publishing || busy) return;
@@ -175,7 +195,17 @@ export function Builder({ project, messages: initial, versions: initialVersions,
               : live.state === 'live' ? <><span className={s.liveDot} aria-hidden="true" />Live{live.version ? ` (version ${live.version})` : ''} at <a href={live.url} target="_blank" rel="noopener noreferrer" className="link-inline">{live.url.replace(/^https:\/\//, '')}</a></>
               : null}
             {live.problem && <span>{live.problem}</span>}
+            {canEdit && live.state !== 'working' && confirm !== 'offline' && (
+              <button type="button" className={s.textBtn} onClick={() => setConfirm('offline')} disabled={busy || publishing}>Take offline</button>
+            )}
           </p>
+        )}
+        {confirm === 'offline' && (
+          <div className={s.confirm} role="alertdialog" aria-label="Take the site offline">
+            <span>Take the site offline? The address stops working. Your project stays, and going live again gives it a new address.</span>
+            <button type="button" className="btn btn--dark btn--sm" onClick={offline} disabled={managing}>{managing ? 'Taking it offline…' : 'Take offline'}</button>
+            <button type="button" className={s.textBtn} onClick={() => setConfirm('')} disabled={managing}>Cancel</button>
+          </div>
         )}
 
         <div className={s.messages} ref={list} aria-live="polite">
@@ -213,6 +243,13 @@ export function Builder({ project, messages: initial, versions: initialVersions,
 
         {canEdit ? (
           <form className={s.composer} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            {confirm === 'delete' && (
+              <div className={s.confirm} role="alertdialog" aria-label="Delete this project">
+                <span>Delete “{project.name}”? {live.state !== 'none' ? 'Its live site goes offline, and its' : 'Its'} files, versions and conversation are removed. This can’t be undone.</span>
+                <button type="button" className="btn btn--dark btn--sm" onClick={remove} disabled={managing}>{managing ? 'Deleting…' : 'Delete project'}</button>
+                <button type="button" className={s.textBtn} onClick={() => setConfirm('')} disabled={managing}>Cancel</button>
+              </div>
+            )}
             <label htmlFor="build-msg" className="sr-only">Ask for a change</label>
             <textarea
               id="build-msg"
@@ -225,7 +262,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
               disabled={busy && !version}
             />
             <div className={s.composerBar}>
-              <span>1 message per change</span>
+              <span>1 message per change · <button type="button" className={s.textBtn} onClick={() => setConfirm('delete')} disabled={busy || publishing}>Delete project</button></span>
               <button type="submit" className="btn btn--dark btn--sm" disabled={busy || !text.trim()}>Send</button>
             </div>
           </form>

@@ -1,6 +1,7 @@
 'use server';
 
 import { allowed, hit, TOO_MANY } from '@/lib/rate-limit';
+import { audit } from '@/cms/audit';
 import { getCustomer, getPayloadClient, requirePanel } from '@/lib/panel/session';
 import type { BuildProject } from '@/cms/payload-types';
 import { buildOpen } from './flags';
@@ -11,7 +12,7 @@ import { creditBalance, ensureTestCredits, spendCredits } from './credits';
 import { costGate } from './costs';
 import { buildEntitlements } from './plans';
 import { starterFiles, type Files } from './template';
-import { LiveRefusal, liveState, publish, type LiveState } from './live';
+import { LiveRefusal, liveState, publish, takeOffline, type LiveState } from './live';
 import { ProviderError } from '@/lib/launchpad/provider';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; needCredits?: boolean };
@@ -195,6 +196,46 @@ export async function goLive(projectId: number): Promise<Result<{ live: LiveStat
     if (!(await allowed('buildlive', String(organisation.id)))) return { ok: false, error: TOO_MANY };
     await publish(payload, project, { customerId: customer.id, via: 'ai' });
     return { ok: true, live: await liveState(payload, await projectFor(payload, organisation.id, project.id)) };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Takes the live site offline (the project stays; going live again gives it a new address). */
+export async function takeSiteOffline(projectId: number): Promise<Result<{ live: LiveState }>> {
+  if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
+  try {
+    const { payload, organisation, customer } = await manager();
+    const project = await projectFor(payload, organisation.id, Number(projectId));
+    if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };
+    if (!(await allowed('buildlive', String(organisation.id)))) return { ok: false, error: TOO_MANY };
+    await takeOffline(payload, project, { customerId: customer.id, via: 'user' });
+    return { ok: true, live: await liveState(payload, await projectFor(payload, organisation.id, project.id)) };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Deletes a project: its live site goes offline, and its files, versions and conversation are removed. The record of
+ * what each message cost stays (without the text), so monthly limits and the account's history stay right.
+ */
+export async function deleteProject(projectId: number): Promise<Result<object>> {
+  if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
+  try {
+    const { payload, organisation, customer } = await manager();
+    const project = await projectFor(payload, organisation.id, Number(projectId));
+    if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };
+    if (!(await allowed('buildlive', String(organisation.id)))) return { ok: false, error: TOO_MANY };
+    await takeOffline(payload, project, { customerId: customer.id, via: 'user' });
+    const msgs = await payload.find({ collection: 'build-messages', where: { project: { equals: project.id } }, limit: 10_000, depth: 0, overrideAccess: true, select: { role: true } });
+    await payload.delete({ collection: 'build-versions', where: { project: { equals: project.id } }, overrideAccess: true });
+    await payload.delete({ collection: 'build-projects', id: project.id, overrideAccess: true });
+    // Last, once the project is gone: the messages lose their text but keep what they cost
+    const ids = msgs.docs.map((m) => m.id);
+    if (ids.length) await payload.update({ collection: 'build-messages', where: { id: { in: ids } }, overrideAccess: true, data: { text: '(deleted with the project)', steps: null } });
+    await audit(payload, { action: 'build.project_deleted', actorType: 'customer', actorId: String(customer.id), entity: 'build-projects', entityId: String(project.id), meta: { organisation: organisation.id, name: project.name } });
+    return { ok: true };
   } catch (err) {
     return fail(err);
   }

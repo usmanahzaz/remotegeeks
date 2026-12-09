@@ -43,6 +43,7 @@ import * as migration_20261208_204359_build_builder from './20261208_204359_buil
 import * as migration_20261208_212940_build_live_version from './20261208_212940_build_live_version';
 import * as migration_20261208_213943_build_plans from './20261208_213943_build_plans';
 import * as migration_20261208_223853_build_settings from './20261208_223853_build_settings';
+import * as migration_20261209_063232_build_messages_project_optional from './20261209_063232_build_messages_project_optional';
 
 export const migrations = [
   {
@@ -268,6 +269,11 @@ export const migrations = [
   {
     up: migration_20261208_223853_build_settings.up,
     down: migration_20261208_223853_build_settings.down,
-    name: '20261208_223853_build_settings'
+    name: '20261208_223853_build_settings',
+  },
+  {
+    up: migration_20261209_063232_build_messages_project_optional.up,
+    down: migration_20261209_063232_build_messages_project_optional.down,
+    name: '20261209_063232_build_messages_project_optional'
   },
 ];

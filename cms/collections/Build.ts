@@ -70,7 +70,8 @@ export const BuildMessages: CollectionConfig = {
   defaultSort: 'createdAt',
   fields: [
     organisation,
-    project,
+    // Empty once the project is deleted: the message stays (without its text) so what it cost still counts
+    { ...project, required: false },
     { type: 'row', fields: [{ name: 'role', type: 'select', required: true, options: [{ label: 'Customer', value: 'user' }, { label: 'Builder', value: 'assistant' }] }, { name: 'kind', type: 'select', defaultValue: 'change', options: [{ label: 'Plan', value: 'plan' }, { label: 'First build', value: 'build' }, { label: 'Change', value: 'change' }, { label: 'Question', value: 'chat' }] }] },
     { name: 'text', type: 'textarea', required: true },
     // What the builder did, shown under its answer: [{ action: 'write'|'edit'|'delete', path }]

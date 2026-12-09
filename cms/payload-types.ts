@@ -1953,7 +1953,7 @@ export interface BuildVersion {
 export interface BuildMessage {
   id: number;
   organisation: number | Organisation;
-  project: number | BuildProject;
+  project?: (number | null) | BuildProject;
   role: 'user' | 'assistant';
   kind?: ('plan' | 'build' | 'change' | 'chat') | null;
   text: string;

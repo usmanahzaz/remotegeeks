@@ -4,12 +4,14 @@ import { PageHead, EmptyState } from '@/components/panel/ui';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { buildOpen } from '@/lib/build/flags';
 import { creditBalance, ensureTestCredits } from '@/lib/build/credits';
+import ps from '@/components/build/plans.module.css';
 
 export const metadata = { title: 'Build' };
 
-export default async function BuildProjectsPage() {
+export default async function BuildProjectsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   if (!buildOpen()) notFound();
   const { organisation, customer } = await requirePanel();
+  const deleted = (await searchParams).deleted === '1';
   const payload = await getPayloadClient();
   await ensureTestCredits(payload, organisation.id);
   const [{ docs }, credits] = await Promise.all([
@@ -23,6 +25,7 @@ export default async function BuildProjectsPage() {
         lead={<>Describe a website and we build it. You own the code. <b>{credits}</b> message{credits === 1 ? '' : 's'} left. <Link href="/panel/build/plans" className="link-inline">Plans</Link></>}
         action={<Link href="/panel/build/new" className="btn btn--dark btn--sm">New project</Link>}
       />
+      {deleted && <p className={ps.notice} role="status">Project deleted.</p>}
       {docs.length === 0 ? (
         <EmptyState icon="sparkle" title="Build your first website" text="Describe it in a few sentences. We show you the plan first, then build it.">
           <Link href="/panel/build/new" className="btn btn--dark btn--sm">Start building</Link>
