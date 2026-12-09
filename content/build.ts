@@ -121,7 +121,7 @@ export const build = {
   cta: {
     title: 'What will you build first?',
     text: 'Start for $1.99. Keep the code.',
-    primary: { label: 'Start building', href: '/#build' },
+    primary: { label: 'Start building', href: '#build' },
     secondary: { label: 'See pricing', href: '/#pricing' },
   },
 };

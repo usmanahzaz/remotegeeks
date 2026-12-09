@@ -46,9 +46,9 @@ export function BuildKinds() {
             <article key={k.id} className={`${s.kind} ${i === 0 ? s.kindLead : ''}`}>
               <div className={s.kindArt} aria-hidden="true">
                 {'phone' in k && k.phone ? (
-                  <div className={s.kindPhone}><img src={`/images/build-showcase/${k.img}.webp`} alt="" width={400} height={564} loading="lazy" decoding="async" /></div>
+                  <div className={s.kindPhone}><img src={`/images/build-showcase/${k.img}.webp`} alt="" width={800} height={1200} loading="lazy" decoding="async" /></div>
                 ) : (
-                  <div className={s.kindShot}><img src={`/images/build-showcase/${k.img}.webp`} alt="" width={880} height={550} loading="lazy" decoding="async" /></div>
+                  <div className={s.kindShot}><img src={`/images/build-showcase/${k.img}.webp`} alt="" width={1536} height={1024} loading="lazy" decoding="async" /></div>
                 )}
               </div>
               <div className={s.kindBody}>
@@ -74,7 +74,7 @@ export function BuildStack() {
           <h2 id="stack-title" className="h2">{stack.title} <span className="serif-accent">{stack.titleAccent}</span></h2>
           <p className="lead">{stack.lead}</p>
           <div className={s.stackArt} aria-hidden="true">
-            <div className={s.stackShot}><img src="/images/build-showcase/fretboard-progress.webp" alt="" width={880} height={550} loading="lazy" decoding="async" /></div>
+            <div className={s.stackShot}><img src="/images/build-showcase/fretboard-progress.webp" alt="" width={1536} height={1024} loading="lazy" decoding="async" /></div>
             {stack.badges.map((b, i) => (
               <span key={b} className={s.stackBadge} style={{ ['--i' as string]: i }}><Icon name="check" size={14} strokeWidth={2.4} />{b}</span>
             ))}
@@ -145,7 +145,7 @@ export function BuildPricing() {
                 </div>
                 <p className={s.deckPrice}>{p.price}<span>/mo</span></p>
                 <p className={s.deckHead}>{p.headline.join(' · ')}</p>
-                <Link href={p.name === 'Geeks' ? '/contact' : '/#build'} className={`btn btn--sm ${p.tone === 'light' || p.tone === 'soft' ? 'btn--dark' : 'btn--white'} ${s.deckBtn}`}>
+                <Link href={p.name === 'Geeks' ? '/contact' : '#build'} className={`btn btn--sm ${p.tone === 'light' || p.tone === 'soft' ? 'btn--dark' : 'btn--white'} ${s.deckBtn}`}>
                   {p.cta}
                   <Icon name="arrow" size={16} strokeWidth={2} className="arrow" />
                 </Link>

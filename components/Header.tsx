@@ -85,7 +85,7 @@ export function Header({ site, lead }: { site: typeof SiteContent; lead?: { labe
 
         <nav className={`desk-only ${styles.nav}`} aria-label="Primary">
           {lead && (
-            <Link href={lead.href} className={`nav-link ${styles.lead}`}>
+            <Link href={lead.href} className={`nav-link ${styles.lead} ${isActive(lead.href) ? styles.active : ''}`}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z" /></svg>
               {lead.label}
               {lead.tag && <span className={styles.leadTag}>{lead.tag}</span>}

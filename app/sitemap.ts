@@ -4,6 +4,7 @@ import { ARTICLE_CATEGORIES } from '@/lib/resources/categories';
 import { getDocs } from '@/lib/cms/docs';
 import { LEGAL } from '@/content/legal';
 import { SITE_URL } from '@/lib/resources/site';
+import { buildOpen } from '@/lib/build/flags';
 
 // Read from the CMS on request (builds have no database)
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = (path: string) => `${SITE_URL}${path}`;
   const pages: MetadataRoute.Sitemap = [
     { url: url('/'), changeFrequency: 'weekly', priority: 1 },
+    ...(buildOpen() ? ['/geekie'] : []).map((p) => ({ url: url(p), changeFrequency: 'weekly' as const, priority: 0.9 })),
     ...['/launchpad', '/domains', '/premium-email', '/google-workspace', '/cloud-hosting'].map((p) => ({ url: url(p), changeFrequency: 'weekly' as const, priority: 0.9 })),
     { url: url('/resources'), changeFrequency: 'weekly', priority: 0.8 },
     { url: url('/docs'), changeFrequency: 'weekly', priority: 0.8 },

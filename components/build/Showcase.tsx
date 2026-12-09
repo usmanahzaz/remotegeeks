@@ -21,15 +21,15 @@ type Item =
 
 const items: Item[] = [
   { kind: 'shot', img: 'wick-and-wax-dashboard', host: 'wick-and-wax.remotegeeks.online', alt: 'A sales dashboard for a candle shop' },
-  { kind: 'logo', name: 'Bean Club', mark: 'cup', bg: '#5b3a1e', fg: '#f6e7d2' },
+  { kind: 'logo', name: 'Bean Club', mark: 'cup', bg: '#141413', fg: '#faf9f5' },
   { kind: 'shot', img: 'fade-and-co-barbers', host: 'fade-and-co.remotegeeks.online', alt: 'A booking site for a barber shop' },
-  { kind: 'logo', name: 'Crumb Bakery', mark: 'wheat', bg: 'linear-gradient(150deg, #ffe08a, #f2a65a 70%, #d9773a)', fg: '#4a230c', small: true },
+  { kind: 'logo', name: 'Crumb Bakery', mark: 'wheat', bg: '#f5e8e0', fg: '#a9502f', small: true },
   { kind: 'phone', img: 'bean-club-app', alt: 'A coffee loyalty stamp card app on a phone' },
-  { kind: 'logo', name: 'Wick & Wax', mark: 'flame', bg: '#c8793c', fg: '#fff7ee' },
+  { kind: 'logo', name: 'Wick & Wax', mark: 'flame', bg: '#a9502f', fg: '#faf9f5' },
   { kind: 'shot', img: 'crumb-bakery', host: 'crumb-bakery.remotegeeks.online', alt: 'A bakery website' },
-  { kind: 'logo', name: 'Fade & Co.', mark: 'scissors', bg: '#111110', fg: '#d4a94e', small: true },
+  { kind: 'logo', name: 'Fade & Co.', mark: 'scissors', bg: '#f0eee6', fg: '#141413', small: true },
   { kind: 'shot', img: 'fretboard-progress', host: 'fretboard-progress.remotegeeks.online', alt: 'A guitar teacher’s student tracker' },
-  { kind: 'logo', name: 'Fretboard', mark: 'guitar', bg: '#fbefe4', fg: '#e07a3f' },
+  { kind: 'logo', name: 'Fretboard', mark: 'guitar', bg: '#ffffff', fg: '#a9502f' },
 ];
 
 function Items({ eager }: { eager?: boolean }) {
@@ -50,12 +50,12 @@ function Items({ eager }: { eager?: boolean }) {
         const loading = eager ? 'eager' : 'lazy';
         return x.kind === 'phone' ? (
           <div key={x.img} className={s.shotPhone}>
-            <img src={src} alt="" width={400} height={564} loading={loading} decoding="async" />
+            <img src={src} alt="" width={800} height={1200} loading={loading} decoding="async" />
           </div>
         ) : (
           <figure key={x.img} className={s.shot}>
             <div className={s.shotBar}><i /><i /><i /><span>{x.host}</span></div>
-            <img src={src} alt="" width={880} height={550} loading={loading} decoding="async" />
+            <img src={src} alt="" width={1536} height={1024} loading={loading} decoding="async" />
           </figure>
         );
       })}
