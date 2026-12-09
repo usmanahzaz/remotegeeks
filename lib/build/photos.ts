@@ -63,7 +63,7 @@ function toPhoto(m: Meta): Photo {
     width: m.w,
     height: m.h,
     orientation: r > 1.15 ? 'landscape' : r < 0.87 ? 'portrait' : 'square',
-    about: m.tags,
+    about: [...new Set(m.tags.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))].slice(0, 8).join(', '),
   };
 }
 
