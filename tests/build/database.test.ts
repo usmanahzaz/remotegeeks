@@ -99,3 +99,13 @@ test('enable_database is only offered on plans with a database, and the AI is sh
   assert.ok(hasBackend(r.files));
   testHooks.reset();
 });
+
+test('oneAtATime runs calls for the same account one after another', async () => {
+  const { oneAtATime } = await import('@/lib/build/live');
+  const order: string[] = [];
+  const slow = (tag: string, ms: number) => () => new Promise<void>((r) => setTimeout(() => { order.push(tag); r(); }, ms));
+  await Promise.all([oneAtATime(1, slow('a', 30)), oneAtATime(1, slow('b', 1)), oneAtATime(2, slow('c', 5))]);
+  assert.deepEqual(order, ['c', 'a', 'b']);
+  await assert.rejects(oneAtATime(1, async () => { throw new Error('x'); }));
+  assert.equal(await oneAtATime(1, async () => 'next still runs'), 'next still runs');
+});

@@ -1,65 +1,32 @@
 import s from './build.module.css';
 
 /**
- * A moving strip of small example apps under the prompt box, drawn in HTML/CSS (no screenshots), so it stays sharp
- * and light. Decorative: screen readers get one sentence instead.
+ * A moving strip of real sites made with RemoteGeeks Build (screenshots of live test builds, see
+ * public/images/build-showcase). Decorative: screen readers get one sentence instead.
  */
-const bars = [38, 52, 44, 70, 62, 84, 76];
-const slots = [1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1];
+const sites = [
+  { img: 'wick-and-wax-dashboard', host: 'wick-and-wax.remotegeeks.online', alt: 'A sales dashboard for a candle shop' },
+  { img: 'fade-and-co-barbers', host: 'fade-and-co.remotegeeks.online', alt: 'A booking site for a barber shop' },
+  { img: 'bean-club-app', host: '', alt: 'A coffee loyalty stamp card app on a phone', phone: true },
+  { img: 'crumb-bakery', host: 'crumb-bakery.remotegeeks.online', alt: 'A bakery website' },
+  { img: 'fretboard-progress', host: 'fretboard-progress.remotegeeks.online', alt: 'A guitar teacher’s student tracker' },
+];
 
-function Tiles() {
+function Shots({ eager }: { eager?: boolean }) {
   return (
     <>
-      <div className={`${s.tile} ${s.tileDark}`}>
-        <span className={s.tileKicker}>Weekly sales</span>
-        <strong className={s.tileBig}>$12,480</strong>
-        <div className={s.bars}>{bars.map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</div>
-      </div>
-
-      <div className={s.tile}>
-        <span className={s.tileKicker}>Fade and Co. bookings</span>
-        <div className={s.cal}>{slots.map((on, i) => <i key={i} className={on ? s.calOn : ''} />)}</div>
-        <span className={s.tileBtn}>Book a chair</span>
-      </div>
-
-      <div className={`${s.tile} ${s.tileWarm}`}>
-        <span className={s.tileSerif}>Crumb Bakery</span>
-        <span className={s.tileText}>Fresh every morning from 7</span>
-        <ul className={s.menu}>
-          <li><span>Sourdough loaf</span><b>$7</b></li>
-          <li><span>Almond croissant</span><b>$4</b></li>
-          <li><span>Cinnamon bun</span><b>$3.5</b></li>
-        </ul>
-      </div>
-
-      <div className={s.tile}>
-        <span className={s.tileKicker}>Orders</span>
-        <ul className={s.orders}>
-          <li><span>#1042 Kitchen tiles</span><em className={s.pillGreen}>Delivered</em></li>
-          <li><span>#1043 Oak shelves</span><em className={s.pillAmber}>On the way</em></li>
-          <li><span>#1044 Wall paint</span><em className={s.pillGray}>Packing</em></li>
-          <li><span>#1045 Door handles</span><em className={s.pillGray}>Packing</em></li>
-        </ul>
-      </div>
-
-      <div className={`${s.tile} ${s.tilePhone}`}>
-        <div className={s.phone}>
-          <span className={s.tileKicker}>Bean Club</span>
-          <strong className={s.phoneBig}>7 / 10</strong>
-          <span className={s.tileText}>stamps to a free coffee</span>
-          <div className={s.stamps}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < 7 ? s.stampOn : ''} />)}</div>
-        </div>
-      </div>
-
-      <div className={s.tile}>
-        <span className={s.tileKicker}>Guitar lessons</span>
-        <ul className={s.progress}>
-          <li><span>Chords</span><i style={{ ['--p' as string]: '90%' }} /></li>
-          <li><span>Strumming</span><i style={{ ['--p' as string]: '65%' }} /></li>
-          <li><span>Scales</span><i style={{ ['--p' as string]: '40%' }} /></li>
-          <li><span>First song</span><i style={{ ['--p' as string]: '15%' }} /></li>
-        </ul>
-      </div>
+      {sites.map((x) =>
+        x.phone ? (
+          <div key={x.img} className={s.shotPhone}>
+            <img src={`/images/build-showcase/${x.img}.webp`} alt="" width={400} height={564} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+          </div>
+        ) : (
+          <figure key={x.img} className={s.shot}>
+            <div className={s.shotBar}><i /><i /><i /><span>{x.host}</span></div>
+            <img src={`/images/build-showcase/${x.img}.webp`} alt="" width={880} height={550} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+          </figure>
+        ),
+      )}
     </>
   );
 }
@@ -67,10 +34,10 @@ function Tiles() {
 export function Showcase() {
   return (
     <div className={s.showcase}>
-      <p className="sr-only">Examples of things people build: a sales dashboard, a booking site, a bakery website, an order tracker, a loyalty card app and a lessons site.</p>
+      <p className="sr-only">Real things built with RemoteGeeks Build: {sites.map((x) => x.alt.toLowerCase()).join(', ')}.</p>
       <div className={s.track} aria-hidden="true">
-        <Tiles />
-        <Tiles />
+        <Shots eager />
+        <Shots />
       </div>
     </div>
   );

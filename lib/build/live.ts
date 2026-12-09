@@ -60,6 +60,16 @@ async function appOf(payload: Payload, project: BuildProject): Promise<Launchpad
 }
 
 /** Puts the project's current version online (first time: a new site; after that: a new version of it). */
+const queues = new Map<number | string, Promise<unknown>>();
+/** Runs fn after any earlier call for the same key has finished (one app process; enough for the live-site count). */
+export function oneAtATime<T>(key: number | string, fn: () => Promise<T>): Promise<T> {
+  const run = (queues.get(key) ?? Promise.resolve()).catch(() => {}).then(fn);
+  const tail = run.catch(() => {});
+  queues.set(key, tail);
+  void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
+  return run;
+}
+
 export async function publish(payload: Payload, project: BuildProject, actor: Actor): Promise<void> {
   if (!project.version) throw new LiveRefusal('Build your site first.');
   if (locks.has(project.id)) throw new LiveRefusal('Already putting this site live. One moment.');
@@ -79,13 +89,16 @@ export async function publish(payload: Payload, project: BuildProject, actor: Ac
       if (existing.status === 'suspended') throw new LiveRefusal('This site is paused. Contact support to put it back online.');
       await deployNewVersion(existing, bundle, 'ai', actor);
     } else {
-      const { sites, none } = await liveAllowance(payload, organisationId);
-      if (sites <= 0) throw new LiveRefusal(none);
-      const used = await payload.count({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: organisationId } }, { 'source.template': { equals: BUILD_SITE } }] }, overrideAccess: true });
-      if (used.totalDocs >= sites) throw new LiveRefusal(`Your plan includes ${sites} live site${sites === 1 ? '' : 's'}, and ${sites === 1 ? 'it is' : 'they are'} in use. Upgrade to add this one.`);
-      const r = await createUploadApp({ organisationId, name: project.name, files: bundle, via: 'ai', template: BUILD_SITE }, actor);
-      const made = await payload.find({ collection: 'launchpad-apps', where: { ref: { equals: r.ref } }, limit: 1, depth: 0, overrideAccess: true });
-      if (made.docs[0]) await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { app: made.docs[0].id } });
+      // One new site at a time per account, so two projects going live together can't both pass the count
+      await oneAtATime(organisationId, async () => {
+        const { sites, none } = await liveAllowance(payload, organisationId);
+        if (sites <= 0) throw new LiveRefusal(none);
+        const used = await payload.count({ collection: 'launchpad-apps', where: { and: [{ organisation: { equals: organisationId } }, { 'source.template': { equals: BUILD_SITE } }] }, overrideAccess: true });
+        if (used.totalDocs >= sites) throw new LiveRefusal(`Your plan includes ${sites} live site${sites === 1 ? '' : 's'}, and ${sites === 1 ? 'it is' : 'they are'} in use. Upgrade to add this one.`);
+        const r = await createUploadApp({ organisationId, name: project.name, files: bundle, via: 'ai', template: BUILD_SITE }, actor);
+        const made = await payload.find({ collection: 'launchpad-apps', where: { ref: { equals: r.ref } }, limit: 1, depth: 0, overrideAccess: true });
+        if (made.docs[0]) await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { app: made.docs[0].id } });
+      });
     }
     await payload.update({ collection: 'build-projects', id: project.id, overrideAccess: true, data: { liveVersion: project.version } });
     await audit(payload, { action: 'build.live', actorType: actor.customerId ? 'customer' : 'system', actorId: actor.customerId ? String(actor.customerId) : undefined, entity: 'build-projects', entityId: String(project.id), meta: { version: project.version, update: !!existing } });

@@ -47,53 +47,27 @@
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
-.track { display: flex; gap: 16px; width: max-content; animation: drift 60s linear infinite; }
+.track { display: flex; align-items: flex-end; gap: 20px; width: max-content; animation: drift 60s linear infinite; }
 .showcase:hover .track { animation-play-state: paused; }
-@keyframes drift { to { transform: translateX(calc(-50% - 8px)); } }
+@keyframes drift { to { transform: translateX(calc(-50% - 10px)); } }
 @media (prefers-reduced-motion: reduce) { .track { animation: none; } }
 
-.tile {
-  flex: none; width: 260px; height: 200px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
-  padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+.shot {
+  flex: none; margin: 0; border-radius: 14px; overflow: hidden; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 12px 32px -12px rgba(20, 20, 19, 0.18);
 }
-.tileDark { background: var(--ink); border-color: var(--ink); color: #fff; }
-.tileWarm { background: var(--accent-soft); border-color: #ecd6c8; }
-.tileKicker { font-size: 12px; font-weight: 600; color: var(--muted-2); }
-.tileDark .tileKicker { color: var(--line-2); }
-.tileBig { font-size: 28px; font-weight: 500; letter-spacing: -0.03em; }
-.tileSerif { font: italic 400 26px/1.1 Georgia, 'Times New Roman', serif; color: var(--accent); }
-.tileText { font-size: 13px; color: var(--muted); }
-.tileBtn { margin-top: auto; align-self: flex-start; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--ink); color: #fff; }
+.shotBar { height: 26px; display: flex; align-items: center; gap: 5px; padding: 0 10px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+.shotBar i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); }
+.shotBar span { margin-left: 8px; font-size: 11px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot img { display: block; width: 400px; height: 250px; object-fit: cover; object-position: top; }
 
-.bars { margin-top: auto; height: 80px; display: flex; align-items: flex-end; gap: 8px; }
-.bars i { flex: 1; border-radius: 4px 4px 0 0; background: var(--peach); }
-.bars i:last-child { background: var(--accent-2); }
+.shotPhone { flex: none; padding: 8px; border-radius: 30px; background: var(--ink); align-self: flex-end; box-shadow: 0 12px 32px -12px rgba(20, 20, 19, 0.3); }
+.shotPhone img { display: block; width: 182px; height: 260px; border-radius: 22px; object-fit: cover; object-position: top; }
 
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.cal i { aspect-ratio: 1.4; border-radius: 4px; background: var(--bg-2); }
-.cal i.calOn { background: var(--green-light); }
-
-.menu, .orders, .progress { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
-.menu li, .orders li { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(20, 20, 19, 0.08); }
-.menu b { font-weight: 600; }
-.orders li { align-items: center; }
-.orders em { font-style: normal; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-.pillGreen { background: var(--green-soft); color: var(--green); }
-.pillAmber { background: #fdf0d5; color: #8a5a00; }
-.pillGray { background: var(--bg-2); color: var(--muted); }
-
-.tilePhone { background: var(--bg-2); align-items: center; padding: 12px 0 0; }
-.phone {
-  width: 150px; flex: 1; border-radius: 22px 22px 0 0; border: 6px solid var(--ink); border-bottom: 0; background: #fff;
-  padding: 14px 12px; display: flex; flex-direction: column; gap: 4px;
+@media (max-width: 640px) {
+  .shot img { width: 300px; height: 188px; }
+  .shotPhone img { width: 136px; height: 194px; }
 }
-.phoneBig { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; }
-.stamps { margin-top: 8px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-.stamps i { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--line-2); }
-.stamps i.stampOn { background: var(--accent-2); border-color: var(--accent-2); }
-
-.progress li { display: flex; flex-direction: column; gap: 4px; }
-.progress i { height: 7px; border-radius: 99px; background: linear-gradient(90deg, var(--green) var(--p), var(--bg-2) var(--p)); }
 
 /* ---------- You own your code ---------- */
 .ownGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
