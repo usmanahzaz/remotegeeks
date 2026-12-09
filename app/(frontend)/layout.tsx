@@ -7,6 +7,7 @@ import { comingSoonGate, robots } from '@/lib/coming-soon';
 import { siteVerification } from '@/lib/seo-verification';
 import { consentRegion, trackingConfig } from '@/lib/tracking/config';
 import { Tracking } from '@/components/tracking/Tracking';
+import { buildOpen } from '@/lib/build/flags';
 import '../styles/globals.css';
 
 // Pages render on request from the CMS, so builds don't need a database connection.
@@ -40,7 +41,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         )}
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-          <Header site={site} />
+          {/* Geekie (the AI builder) leads the menu while its home page is on; the rest of the menu is the CMS's */}
+          <Header site={site} lead={buildOpen() && !site.nav.some((l) => /geekie/i.test(l.label)) ? { label: 'Geekie', href: '/#build', tag: 'New' } : undefined} />
           <main style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>{children}</main>
           <Footer site={site} cookieSettings={!!tracking} />
         </div>

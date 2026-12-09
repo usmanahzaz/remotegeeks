@@ -7,7 +7,8 @@ import type { site as SiteContent } from '@/content/site';
 import { Icon } from './Icon';
 import styles from './Header.module.css';
 
-export function Header({ site }: { site: typeof SiteContent }) {
+/** `lead`: an item put first in the menu from code (Geekie while the builder home is on), whatever the CMS menu says */
+export function Header({ site, lead }: { site: typeof SiteContent; lead?: { label: string; href: string; tag?: string } }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -83,6 +84,13 @@ export function Header({ site }: { site: typeof SiteContent }) {
         </Link>
 
         <nav className={`desk-only ${styles.nav}`} aria-label="Primary">
+          {lead && (
+            <Link href={lead.href} className={`nav-link ${styles.lead}`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z" /></svg>
+              {lead.label}
+              {lead.tag && <span className={styles.leadTag}>{lead.tag}</span>}
+            </Link>
+          )}
           {!hasMenuSlot && dropdown('menu')}
           {site.nav.map((l) =>
             l.href === '#menu' ? (
@@ -112,7 +120,7 @@ export function Header({ site }: { site: typeof SiteContent }) {
 
       {mobileOpen && (
         <div className={`mob-only drop ${styles.mobile}`}>
-          {(hasMenuSlot ? site.nav.flatMap((l) => (l.href === '#menu' ? hostingMenu.items : [l])) : [...hostingMenu.items, ...site.nav]).map((l) => (
+          {[...(lead ? [lead] : []), ...(hasMenuSlot ? site.nav.flatMap((l) => (l.href === '#menu' ? hostingMenu.items : [l])) : [...hostingMenu.items, ...site.nav])].map((l) => (
             <Link key={l.label} href={l.href} className={styles.mobileLink}>
               {l.label}
               <Icon name="arrow" size={16} strokeWidth={2} />
