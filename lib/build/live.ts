@@ -24,14 +24,14 @@ const idOf = (v: unknown) => (typeof v === 'object' && v ? (v as { id: number })
 const isLiveEnv = () => (process.env.RAILWAY_ENVIRONMENT_NAME ?? '').toLowerCase() === 'live';
 
 /**
- * How many live sites the account may have: from its Build plan (Infinity = unlimited, fair use). Without a plan,
+ * How many live sites the account may have: from its Geekie plan (Infinity = unlimited, fair use). Without a plan,
  * staging and local get a test allowance so the builder can be tried; live gets none.
  */
 export async function liveAllowance(payload: Payload, organisationId: number): Promise<{ sites: number; none: string }> {
   const ent = await buildEntitlements(payload, organisationId);
   if (ent.plan) return { sites: ent.liveSites, none: 'Your plan doesn’t include live sites. Upgrade to put this one live.' };
   if (!isLiveEnv()) return { sites: 3, none: '' };
-  return { sites: 0, none: 'Choose a Build plan to put your site live.' };
+  return { sites: 0, none: 'Choose a Geekie plan to put your site live.' };
 }
 
 /* ---------- Checks before a site goes online ---------- */

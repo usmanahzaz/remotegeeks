@@ -13,13 +13,21 @@ import s from './start.module.css';
 const PLAN_KEY = 'rg-build-plan';
 
 /**
- * /build: the idea from the home page → the free plan preview → "Build it". Signed-out visitors sign up first; the
- * idea and its plan are kept in this browser, so they come back to the same plan without asking for it again.
+ * /build: the idea from the home page → an outline of the plan → "Build it". Until the account has a Geekie plan the
+ * outline is made without AI (free), and the button sends them to sign up, then to choose a plan; the idea and its
+ * outline are kept in this browser the whole way, so they come back to the same thing after paying.
  */
-export function BuildStart({ signedIn, database = false }: { signedIn: boolean; /** the account's plan includes a database */ database?: boolean }) {
+export function BuildStart({ signedIn, ready = false, database = false }: {
+  signedIn: boolean;
+  /** Signed in with a Geekie plan (or messages left): the plan comes from the AI and "Build it" starts */
+  ready?: boolean;
+  /** the account's plan includes a database */
+  database?: boolean;
+}) {
   const router = useRouter();
   const [idea, setIdea] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [auto, setAuto] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -29,13 +37,15 @@ export function BuildStart({ signedIn, database = false }: { signedIn: boolean; 
     setError('');
     if (!text) return;
     try {
-      const cached = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { idea: string; plan: Plan } | null;
-      if (cached?.idea === text) { setPlan(cached.plan); return; }
+      // Kept from before: reused, except the free outline once the account can have the AI plan it properly
+      const cached = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { idea: string; plan: Plan; auto?: boolean } | null;
+      if (cached?.idea === text && !(ready && cached.auto)) { setPlan(cached.plan); setAuto(!!cached.auto); return; }
     } catch { /* ignore */ }
     planIdea(text).then((r) => {
       if (!r.ok) { setError(r.error); return; }
       setPlan(r.plan);
-      try { localStorage.setItem(PLAN_KEY, JSON.stringify({ idea: text, plan: r.plan })); } catch { /* ignore */ }
+      setAuto(r.auto);
+      try { localStorage.setItem(PLAN_KEY, JSON.stringify({ idea: text, plan: r.plan, auto: r.auto })); } catch { /* ignore */ }
     }).catch(() => setError('We couldn’t reach the server. Check your connection and try again.'));
   };
 
@@ -57,6 +67,7 @@ export function BuildStart({ signedIn, database = false }: { signedIn: boolean; 
     setBusy(true);
     setError('');
     const r = await createProject(idea, plan).catch(() => null);
+    if (r && !r.ok && r.needCredits) { router.push('/panel/build/plans?next=build'); return; }
     if (!r?.ok) { setBusy(false); setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
     try { localStorage.removeItem(IDEA_KEY); localStorage.removeItem(PLAN_KEY); } catch { /* ignore */ }
     router.push(`/panel/build/${r.id}`);
@@ -121,6 +132,13 @@ export function BuildStart({ signedIn, database = false }: { signedIn: boolean; 
             </section>
           </div>
 
+          {auto && (
+            <p className={s.note}>
+              <Icon name="sparkle" size={16} />
+              <span>A quick outline from your words. Once you start, Geekie plans every page and feature in detail.</span>
+            </p>
+          )}
+
           {plan.needsStarterReason && (
             <p className={s.note}>
               <Icon name="database" size={16} />
@@ -131,18 +149,20 @@ export function BuildStart({ signedIn, database = false }: { signedIn: boolean; 
           )}
 
           <footer className={s.actions}>
-            {signedIn ? (
+            {ready ? (
               <button type="button" className="btn btn--dark" onClick={start} disabled={busy}>
                 {busy ? 'Starting…' : 'Build it'}
                 {!busy && <Icon name="arrow" size={16} strokeWidth={2} className="arrow" />}
               </button>
+            ) : signedIn ? (
+              <Link href="/panel/build/plans?next=build" className="btn btn--dark">Choose a plan to build it <Icon name="arrow" size={16} strokeWidth={2} className="arrow" /></Link>
             ) : (
               <>
                 <Link href="/panel/signup?next=%2Fbuild" className="btn btn--dark">Sign up to build it <Icon name="arrow" size={16} strokeWidth={2} className="arrow" /></Link>
                 <Link href="/panel/login?next=%2Fbuild" className="btn btn--light">Sign in</Link>
               </>
             )}
-            <span className="muted" style={{ fontSize: 14 }}>The first build uses 1 message.</span>
+            <span className="muted" style={{ fontSize: 14 }}>{ready ? 'The first build uses 1 message.' : 'Your idea is saved while you sign up and choose a plan.'}</span>
           </footer>
         </article>
       )}

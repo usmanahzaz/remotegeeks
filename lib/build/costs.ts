@@ -8,7 +8,7 @@ import { creditPools } from './credits';
 import { shareMicrosPerMessage } from './topups';
 
 /**
- * What RemoteGeeks Build spends on AI, and the limits on it (docs/build-plan.md, 4.3):
+ * What Geekie spends on AI, and the limits on it (docs/build-plan.md, 4.3):
  *  - each customer: a hidden monthly ceiling from their plan; near it they're told, at it building pauses until their
  *    next month (or they upgrade)
  *  - the whole business: a daily budget (staff emailed at 50/80/100%; Basic pauses at 100%, everyone at 200%), and a
@@ -116,7 +116,7 @@ async function budgetAlerts(payload: Payload, settings: BuildSetting, today: num
     await payload.updateGlobal({ slug: 'build-settings', overrideAccess: true, data: { alertDay: date, alertLevel: level } });
     const usd = (m: number) => `$${(m / 1_000_000).toFixed(2)}`;
     const what = level >= 100 ? 'Basic building is paused for the rest of the day (UTC); everyone else pauses at twice the budget.' : 'Nothing is paused yet.';
-    await notifyStaff(payload, `Build AI spend at ${level}% of today's budget`, `RemoteGeeks Build has spent ${usd(today)} on AI today, ${level}% of the ${usd(budget)} daily budget. ${what}\n\nSee Admin → dashboard → AI costs, or change the budget in Build settings.`, { today, budget, level });
+    await notifyStaff(payload, `Build AI spend at ${level}% of today's budget`, `Geekie has spent ${usd(today)} on AI today, ${level}% of the ${usd(budget)} daily budget. ${what}\n\nSee Admin → dashboard → AI costs, or change the budget in Build settings.`, { today, budget, level });
   } catch (err) {
     payload.logger.warn({ err }, 'build budget alert failed');
   }
@@ -127,7 +127,7 @@ async function budgetAlerts(payload: Payload, settings: BuildSetting, today: num
 const LIVE = sql.raw(`('active', 'past_due', 'provisioning')`);
 type Row = Record<string, unknown>;
 
-/** This calendar month's AI spend by message kind, by Build plan (with revenue), and the 20 costliest accounts. */
+/** This calendar month's AI spend by message kind, by Geekie plan (with revenue), and the 20 costliest accounts. */
 export async function costReport(payload: Payload, now = new Date()) {
   const since = startOfMonth(now).toISOString();
   const run = (q: unknown) => db(payload).execute(q).then((r) => r.rows).catch((err) => { payload.logger.warn({ err }, 'AI costs query failed'); return [] as Row[]; });

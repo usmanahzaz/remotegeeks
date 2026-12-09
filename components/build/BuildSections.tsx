@@ -6,7 +6,7 @@ import { SectionHead } from '@/components/ui';
 import { build } from '@/content/build';
 import { PromptBox } from './PromptBox';
 import { Showcase } from './Showcase';
-import { PickButton, PlanCards } from './BuildBits';
+import { PickButton } from './BuildBits';
 import s from './build.module.css';
 
 /** Home page hero for RemoteGeeks Build: headline, the prompt box and the strip of example apps. */
@@ -15,7 +15,8 @@ export function BuildHero() {
   return (
     <section id="build" className={s.hero}>
       <div className={`wrap ${s.heroInner}`}>
-        <h1 className={`display enter ${s.heroTitle}`}>
+        <p className={`enter ${s.heroBadge}`}><b>{hero.badge.name}</b>{hero.badge.text}</p>
+        <h1 className={`display enter ${s.heroTitle}`} style={{ ['--delay' as string]: '40ms' }}>
           {hero.title} <span className="serif-accent">{hero.titleAccent}</span>
         </h1>
         <p className={`enter ${s.heroLead}`} style={{ ['--delay' as string]: '80ms' }}>{hero.lead}</p>
@@ -118,67 +119,47 @@ export function BuildSteps() {
   );
 }
 
+/**
+ * Every plan as a wide card. On wide screens the heading stays put on the left and the cards pile up on each other
+ * as you scroll (each one sticks a little lower than the one before).
+ */
 export function BuildPricing() {
   const { plans } = build;
-  const { start, paid } = plans.intro;
-  const list = (items: string[]) => (
-    <ul className={s.introList}>{items.map((f) => <li key={f}><Icon name="check" size={16} strokeWidth={2.2} />{f}</li>)}</ul>
-  );
   return (
-    <section id="build-pricing" className="section" aria-labelledby="build-pricing-title">
+    <section id="pricing" className="section" aria-labelledby="build-pricing-title">
       <div className={`wrap ${s.introGrid}`}>
         <Reveal className={s.introHead}>
           <span className="eyebrow">{plans.eyebrow}</span>
           <h2 id="build-pricing-title" className={s.introTitle}>{plans.title}</h2>
           <p className="lead">{plans.lead}</p>
+          <p className={s.introSmall}>{plans.note}</p>
         </Reveal>
-        <PlanCards
-          show={paid.cta}
-          hide={paid.hide}
-          start={
-            <>
-              <div>
-                <p className={s.introLabel}>{start.label}</p>
-                <p className={s.introPrice}>{start.price}<span>{start.period}</span></p>
-                <Link href="/#build" className={`btn btn--dark btn--sm ${s.introBtn}`}>{start.cta}</Link>
+        <div className={s.deck}>
+          {plans.items.map((p, i) => (
+            <article key={p.name} className={`${s.deckCard} ${s[`tone_${p.tone}`]}`} style={{ ['--i' as string]: i }}>
+              <div className={s.deckMain}>
+                <div className={s.deckName}>
+                  <BuildIcon name={p.icon} size={18} />
+                  <h3>{p.name}</h3>
+                  {p.featured && <span className={s.deckBadge}>Most popular</span>}
+                </div>
+                <p className={s.deckPrice}>{p.price}<span>/mo</span></p>
+                <p className={s.deckHead}>{p.headline.join(' · ')}</p>
+                <Link href={p.name === 'Geeks' ? '/contact' : '/#build'} className={`btn btn--sm ${p.tone === 'light' || p.tone === 'soft' ? 'btn--dark' : 'btn--white'} ${s.deckBtn}`}>
+                  {p.cta}
+                  <Icon name="arrow" size={16} strokeWidth={2} className="arrow" />
+                </Link>
               </div>
-              {list(start.features)}
-            </>
-          }
-          paid={
-            <>
-              <div>
-                <p className={s.introLabel}>{paid.label}</p>
-                <p className={s.introPrice}>{paid.price}<span>{paid.period}</span></p>
-                <p className={s.introNote}>{paid.note}</p>
+              <div className={s.deckSide}>
+                <ul className={s.deckList}>
+                  {p.features.map((f) => <li key={f}><Icon name="check" size={16} strokeWidth={2.2} />{f}</li>)}
+                  {p.missing?.map((f) => <li key={f} className={s.deckMissing}><span aria-hidden="true">–</span>{f}</li>)}
+                </ul>
+                <div className={s.deckSmall}>{p.small.map((x) => <span key={x}>{x}</span>)}</div>
               </div>
-              {list(paid.features)}
-            </>
-          }
-          all={
-            <div className={s.planGrid}>
-              {plans.items.map((p) => (
-                <article key={p.name} className={`card ${s.plan} ${p.featured ? s.planFeatured : ''}`}>
-                  <div className={s.planName}>
-                    <BuildIcon name={p.icon} size={18} />
-                    <h3>{p.name}</h3>
-                    {p.featured && <span className={s.planBadge}>Most popular</span>}
-                  </div>
-                  <p className={s.planPrice}>{p.price} <span>{p.period}</span></p>
-                  <div className={s.planHead}>{p.headline.map((h) => <span key={h}>{h}</span>)}</div>
-                  <ul className={s.planList}>
-                    {p.features.map((f) => <li key={f}><Icon name="check" size={16} strokeWidth={2.2} />{f}</li>)}
-                    {p.missing?.map((f) => <li key={f} className={s.planMissing}><span aria-hidden="true">–</span>{f}</li>)}
-                  </ul>
-                  <div className={s.planSmall}>{p.small.map((t) => <span key={t}>{t}</span>)}</div>
-                  <Link href={p.name === 'Geeks' ? '/contact' : '/#build'} className={`btn btn--sm ${p.featured ? 'btn--dark' : 'btn--light'} btn--block`}>
-                    {p.cta}
-                  </Link>
-                </article>
-              ))}
-            </div>
-          }
-        />
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );

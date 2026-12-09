@@ -14,7 +14,7 @@ import { buildEntitlements, buildService } from './plans';
 import { topUpFor } from './topups';
 
 /*
- * Buying a RemoteGeeks Build plan, on the organisation's existing Stripe customer (one card and one billing page for
+ * Buying a Geekie plan, on the organisation's existing Stripe customer (one card and one billing page for
  * every product).
  *  - New plan: Stripe Checkout, monthly. The cheap Basic plan is a target for card testing, so: signed-in, confirmed
  *    accounts only, rate limits per account and per address, 3D Secure on every card where the bank supports it,
@@ -46,8 +46,8 @@ async function buildPlan(slug: string): Promise<Plan | null> {
   return plan;
 }
 
-/** Stripe Checkout for a new Build plan. `projectId`: where to come back to afterwards. */
-export async function startBuildCheckout(slug: string, projectId?: number | null): Promise<Result<{ url: string }>> {
+/** Stripe Checkout for a new Geekie plan. `projectId` / `toBuild` (the idea waiting on /build): where to come back to afterwards. */
+export async function startBuildCheckout(slug: string, projectId?: number | null, toBuild = false): Promise<Result<{ url: string }>> {
   if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
   try {
     const c = await requirePanel();
@@ -55,7 +55,7 @@ export async function startBuildCheckout(slug: string, projectId?: number | null
     if (!isStripeConfigured()) return { ok: false, error: OFF };
     if (!(await allowed('buildcheckout', `org:${c.organisation.id}`)) || !(await allowed('buildcheckout', `ip:${await clientIp()}`))) return { ok: false, error: TOO_MANY };
     const existing = await buildService(await getPayloadClient(), c.organisation.id);
-    if (existing && existing.status !== 'pending_payment') return { ok: false, error: 'You already have a Build plan. Change it below instead.' };
+    if (existing && existing.status !== 'pending_payment') return { ok: false, error: 'You already have a Geekie plan. Change it below instead.' };
     const plan = await buildPlan(slug);
     if (!plan) return { ok: false, error: 'That plan isn’t available.' };
     if (!plan.stripeMonthlyPriceId) return { ok: false, error: 'This plan isn’t ready for online payment yet. Please contact our team.' };
@@ -63,8 +63,8 @@ export async function startBuildCheckout(slug: string, projectId?: number | null
     const payload = await getPayloadClient();
     const customer = await ensureStripeCustomer(payload, c.organisation);
     const origin = await currentOrigin();
-    const back = Number.isInteger(Number(projectId)) && Number(projectId) > 0 ? `&project=${Number(projectId)}` : '';
-    const metadata = { organisationId: String(c.organisation.id), customerId: String(c.customer.id), planId: String(plan.id), interval: 'month', label: 'RemoteGeeks Build', product: 'build' };
+    const back = (Number.isInteger(Number(projectId)) && Number(projectId) > 0 ? `&project=${Number(projectId)}` : '') + (toBuild ? '&next=build' : '');
+    const metadata = { organisationId: String(c.organisation.id), customerId: String(c.customer.id), planId: String(plan.id), interval: 'month', label: 'Geekie', product: 'build' };
     const session = await getStripe().checkout.sessions.create({
       mode: 'subscription',
       customer,
@@ -90,7 +90,7 @@ export async function startBuildCheckout(slug: string, projectId?: number | null
   }
 }
 
-/** Stripe Checkout for extra messages (a one-off payment). Needs a paid-up Build plan: top-ups last as long as it does. */
+/** Stripe Checkout for extra messages (a one-off payment). Needs a paid-up Geekie plan: top-ups last as long as it does. */
 export async function startTopUp(projectId?: number | null): Promise<Result<{ url: string }>> {
   if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
   try {
@@ -111,9 +111,9 @@ export async function startTopUp(projectId?: number | null): Promise<Result<{ ur
     const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
       customer,
-      line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: t.priceCents, tax_behavior: 'exclusive', product_data: { name: `RemoteGeeks Build — ${t.messages} extra messages`, description: 'Kept from month to month while your plan lasts.' } } }],
+      line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: t.priceCents, tax_behavior: 'exclusive', product_data: { name: `Geekie — ${t.messages} extra messages`, description: 'Kept from month to month while your plan lasts.' } } }],
       metadata,
-      payment_intent_data: { metadata, description: `RemoteGeeks Build: ${t.messages} extra messages` },
+      payment_intent_data: { metadata, description: `Geekie: ${t.messages} extra messages` },
       client_reference_id: String(c.organisation.id),
       payment_method_options: { card: { request_three_d_secure: 'any' } },
       billing_address_collection: 'required',
@@ -140,7 +140,7 @@ export async function upgradeBuildPlan(slug: string): Promise<Result> {
     if (!(await allowed('buildcheckout', `org:${c.organisation.id}`))) return { ok: false, error: TOO_MANY };
     const payload = await getPayloadClient();
     const service = await buildService(payload, c.organisation.id);
-    if (!service?.stripeSubscriptionId || service.status === 'pending_payment') return { ok: false, error: 'You don’t have a Build plan yet. Choose one below.' };
+    if (!service?.stripeSubscriptionId || service.status === 'pending_payment') return { ok: false, error: 'You don’t have a Geekie plan yet. Choose one below.' };
     const current = typeof service.plan === 'object' && service.plan ? service.plan : null;
     const plan = await buildPlan(slug);
     if (!plan?.stripeMonthlyPriceId) return { ok: false, error: 'That plan isn’t available.' };

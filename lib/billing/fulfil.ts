@@ -75,7 +75,7 @@ export async function fulfilCheckoutSession(payload: Payload, sessionId: string)
         collection: 'services',
         overrideAccess: true,
         data: {
-          label: plan.product === 'launchpad' ? 'Launchpad' : plan.product === 'build' ? 'RemoteGeeks Build' : meta.label || plan.name,
+          label: plan.product === 'launchpad' ? 'Launchpad' : plan.product === 'build' ? 'Geekie' : meta.label || plan.name,
           domain: meta.domain || undefined,
           organisation: Number(organisationId),
           plan: plan.id,

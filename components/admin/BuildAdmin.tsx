@@ -3,7 +3,7 @@ import { costReport } from '@/lib/build/costs';
 import d from './dashboard.module.css';
 
 /**
- * "AI costs": what RemoteGeeks Build spends on the Claude API, against the daily budget and each plan's price.
+ * "AI costs": what Geekie spends on the Claude API, against the daily budget and each plan's price.
  * Every number comes from the cost recorded on each AI answer (build-messages), so it matches Anthropic's bill
  * (plan previews before sign-up, about $0.001 each, aren't included).
  */
@@ -29,12 +29,12 @@ export async function BuildAdmin({ payload }: { payload: Payload }) {
   return (
     <div className={d.grid} style={{ marginTop: 16 }}>
       <section className={d.card}>
-        <h3>AI costs (RemoteGeeks Build)</h3>
+        <h3>AI costs (Geekie)</h3>
         <ul className={d.list}>
           {pause && <li><a href="/admin/globals/build-settings" className={d.bad}>Building: {pause}</a></li>}
           <li className={todayTone}>Today: {usd(today)} {budget ? <>of the {usd(budget)} daily budget ({pct(today, budget)})</> : '(no daily budget set)'}</li>
           <li>This month: {usd(monthCost)} on {monthMessages} AI answer{monthMessages === 1 ? '' : 's'}{monthMessages ? `, ${usd(monthCost / monthMessages)} each on average` : ''}</li>
-          <li>Build plan revenue: {money(revenue)} a month · AI cost so far {pct(monthCost / 1_000_000, revenue)} of it</li>
+          <li>Geekie plan revenue: {money(revenue)} a month · AI cost so far {pct(monthCost / 1_000_000, revenue)} of it</li>
           {failed > 0 && <li><a href="/admin/collections/build-messages?where[status][equals]=failed">{failed} answer{failed === 1 ? '' : 's'} discarded this month (didn’t build, or the AI was unreachable); nothing was charged</a></li>}
           {fallbacks > 0 && <li className={d.warn}><a href="/admin/collections/build-messages?where[engine][like]=standin-fallback">{fallbacks} first build{fallbacks === 1 ? '' : 's'} used the plan-made site because the AI couldn’t produce one</a></li>}
           <li><a href="/admin/globals/build-settings">Build settings</a>: kill switch, daily budget{budget ? ` (${usd(budget)})` : ''}, ceiling without a plan ({usd(noPlanCap)})</li>
@@ -52,7 +52,7 @@ export async function BuildAdmin({ payload }: { payload: Payload }) {
       </section>
 
       <section className={d.card}>
-        <h3>Build plans: revenue and AI cost this month</h3>
+        <h3>Geekie plans: revenue and AI cost this month</h3>
         {plans.length === 0 ? <p className={d.muted}>No Build subscriptions yet.</p> : (
           <table className={d.table}>
             <thead><tr><td className={d.muted}>Plan</td><td className={d.muted}>Subscribers</td><td className={d.muted}>Revenue</td><td className={d.muted}>AI cost</td><td className={d.muted}>Left after AI</td><td className={d.muted}>Ceiling each</td></tr></thead>

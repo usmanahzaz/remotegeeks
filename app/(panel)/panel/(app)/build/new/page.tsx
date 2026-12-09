@@ -1,19 +1,19 @@
 import { notFound } from 'next/navigation';
 import { buildOpen } from '@/lib/build/flags';
-import { buildEntitlements } from '@/lib/build/plans';
-import { getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { requirePanel } from '@/lib/panel/session';
+import { buildAccess } from '@/lib/build/ready';
 import { BuildStart } from '@/components/build/BuildStart';
 
-export const metadata = { title: 'New project · Build' };
+export const metadata = { title: 'New project · Geekie' };
 
-/** "New project" inside the portal: the idea box and the free plan preview, then "Build it". */
+/** "New project" inside the portal: the idea box and the plan preview (no AI until the account has a plan), then "Build it". */
 export default async function NewBuildPage() {
   if (!buildOpen()) notFound();
-  const { organisation } = await requirePanel();
-  const { database } = await buildEntitlements(await getPayloadClient(), organisation.id);
+  await requirePanel();
+  const { ready, database } = await buildAccess();
   return (
     <div style={{ maxWidth: 860, width: '100%' }}>
-      <BuildStart signedIn database={database} />
+      <BuildStart signedIn ready={ready} database={database} />
     </div>
   );
 }

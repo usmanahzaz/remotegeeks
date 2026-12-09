@@ -72,7 +72,7 @@ Mention in the summary, in plain words, that the first account created becomes t
 </database>
 `;
 
-const systemFor = (database: boolean, backend: boolean) => `You are RemoteGeeks Build, building a small business website for a customer who is not a developer.
+const systemFor = (database: boolean, backend: boolean) => `You are Geekie, the RemoteGeeks AI builder, building a small business website for a customer who is not a developer.
 
 The project is React 19 + Vite + Tailwind CSS 4 (JavaScript, .jsx files). The customer sees a live preview as you work.
 Rules:

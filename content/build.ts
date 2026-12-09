@@ -6,6 +6,8 @@ import type { BuildIconName } from '@/components/build/BuildIcon';
  */
 export type BuildPlan = {
   name: string;
+  /** Card colour in the stacked plan cards on the home page */
+  tone: 'light' | 'soft' | 'accent' | 'green' | 'dark';
   icon: BuildIconName;
   price: string;
   period: string;
@@ -19,11 +21,12 @@ export type BuildPlan = {
 
 export const build = {
   meta: {
-    title: 'RemoteGeeks: Build websites and apps with AI. You own the code.',
+    title: 'Geekie by RemoteGeeks: build websites and apps with AI. You own the code.',
     description:
-      'Describe a website, app or dashboard and RemoteGeeks builds it, puts it online and hands you the code. Domains, business email and hosting in the same place.',
+      'Describe a website, app or dashboard and Geekie, the AI builder from RemoteGeeks, builds it, puts it online and hands you the code. Domains, business email and hosting in the same place.',
   },
   hero: {
+    badge: { name: 'Geekie', text: 'The AI builder from RemoteGeeks' },
     title: 'Describe it.',
     titleAccent: 'We build it. You own it.',
     lead: 'Websites, apps, dashboards and mobile apps from a few sentences. Live in minutes, and the code is yours to keep.',
@@ -73,34 +76,31 @@ export const build = {
     eyebrow: 'Pricing',
     title: 'Pick your plan.',
     lead: 'Start small and grow when you need to. Every message builds or changes something, and you never pay more than your plan.',
-    intro: {
-      start: { label: 'Start with one website', price: '$1.99', period: '/mo', cta: 'Start for $1.99', features: ['1 website, 10 messages', 'Live on its own address', 'Works on phones', 'Checked before you see it'] },
-      paid: { label: 'Paid plans from', price: '$20', period: '/mo', note: 'More messages, more features, more help.', cta: 'See all plans', hide: 'Hide plans', features: ['Unlimited projects', 'Database and user sign-in', 'Your own domain', 'Download your code'] },
-    },
+    note: 'Prices in US dollars, billed monthly. Cancel any time.',
     items: [
       {
-        name: 'Basic', icon: 'sparkle', price: '$1.99', period: '/ month', headline: ['10 messages', '1 website'],
+        name: 'Basic', tone: 'light', icon: 'sparkle', price: '$1.99', period: '/ month', headline: ['10 messages', '1 website'],
         features: ['Live on name.remotegeeks.online', 'Works on phones', 'Checked before you see it'],
         missing: ['No database or sign-in', 'No code, no own domain'],
         small: ['"Built with RemoteGeeks" badge', 'Top-up: 15 messages for $4.99'], cta: 'Start for $1.99',
       },
       {
-        name: 'Starter', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'],
+        name: 'Starter', tone: 'soft', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'],
         features: ['Database and user sign-in', 'Your own domain', 'Your code: download and GitHub', 'Installable on phones', 'No badge'],
         small: ['Live sites: 3', 'Top-up: 30 messages for $10'], cta: 'Choose Starter',
       },
       {
-        name: 'Pro', icon: 'bolt', price: '$50', period: '/ month', headline: ['250 messages', 'Unlimited projects'], featured: true,
+        name: 'Pro', tone: 'accent', icon: 'bolt', price: '$50', period: '/ month', headline: ['250 messages', 'Unlimited projects'], featured: true,
         features: ['Everything in Starter', 'iPhone and Android app', 'Opus mode for hard work', 'Priority builds'],
         small: ['Live sites: 10', 'Mobile apps: 1 · App Store builds: 10 a month', 'Opus message counts as 2'], cta: 'Choose Pro',
       },
       {
-        name: 'Business', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
+        name: 'Business', tone: 'green', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
         features: ['Everything in Pro', 'Team members', 'Priority human help'],
         small: ['Live sites: unlimited (fair use)', 'Mobile apps: 3 · App Store builds: 10 a month'], cta: 'Choose Business',
       },
       {
-        name: 'Geeks', icon: 'users', price: '$299', period: '/ month', headline: ['600 messages', 'Real engineers, 5 hours a month'],
+        name: 'Geeks', tone: 'dark', icon: 'users', price: '$299', period: '/ month', headline: ['600 messages', 'Real engineers, 5 hours a month'],
         features: ['Everything in Business', 'Fixes, features, code and security review', 'Private chat, reply in 4 working hours', 'App Store and Google Play publishing done for you', 'Monthly call'],
         small: ['Live sites: unlimited (fair use)', 'Mobile apps: 5 · Extra engineer hours ~$60'], cta: 'Talk to the Geeks',
       },
@@ -122,6 +122,6 @@ export const build = {
     title: 'What will you build first?',
     text: 'Start for $1.99. Keep the code.',
     primary: { label: 'Start building', href: '/#build' },
-    secondary: { label: 'See pricing', href: '/#build-pricing' },
+    secondary: { label: 'See pricing', href: '/#pricing' },
   },
 };

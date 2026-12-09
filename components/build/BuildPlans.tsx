@@ -13,13 +13,15 @@ const ICONS: Record<string, BuildIconName> = { 'build-basic': 'sparkle', 'build-
 const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 
 /** The Build plans in the portal: buy one (Stripe Checkout), or move up from the current one. */
-export function BuildPlans({ plans, current, canPay, billingOn, projectId }: {
+export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBuild = false }: {
   plans: BuildPlanCard[];
   /** The current plan's slug and price, or null */
   current: { slug: string; price: number } | null;
   canPay: boolean;
   billingOn: boolean;
   projectId: number | null;
+  /** Back to /build after paying: an idea is waiting there */
+  toBuild?: boolean;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -37,7 +39,7 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId }: {
       window.location.reload();
       return;
     }
-    const r = await startBuildCheckout(slug, projectId).catch(() => null);
+    const r = await startBuildCheckout(slug, projectId, toBuild).catch(() => null);
     if (!r?.ok) { setBusy(null); setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
     window.location.href = r.url;
   };

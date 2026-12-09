@@ -6,7 +6,7 @@ import { buildOpen } from '@/lib/build/flags';
 import { creditBalance, ensureTestCredits } from '@/lib/build/credits';
 import ps from '@/components/build/plans.module.css';
 
-export const metadata = { title: 'Build' };
+export const metadata = { title: 'Geekie' };
 
 export default async function BuildProjectsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   if (!buildOpen()) notFound();
@@ -21,8 +21,8 @@ export default async function BuildProjectsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHead
-        title="Build"
-        lead={<>Describe a website and we build it. You own the code. <b>{credits}</b> message{credits === 1 ? '' : 's'} left. <Link href="/panel/build/plans" className="link-inline">Plans</Link></>}
+        title="Geekie"
+        lead={<>Describe a website or app and Geekie builds it. You own the code. <b>{credits}</b> message{credits === 1 ? '' : 's'} left. <Link href="/panel/build/plans" className="link-inline">Plans</Link></>}
         action={<Link href="/panel/build/new" className="btn btn--dark btn--sm">New project</Link>}
       />
       {deleted && <p className={ps.notice} role="status">Project deleted.</p>}

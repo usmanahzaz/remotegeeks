@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import s from './build.module.css';
 
 /**
- * A moving strip of real sites made with RemoteGeeks Build (screenshots of live test builds, see
+ * A moving strip of real sites made with Geekie (screenshots of live test builds, see
  * public/images/build-showcase), with each one's logo on a tile in its own colours. Decorative: screen readers
  * get one sentence instead.
  */
@@ -67,7 +67,7 @@ export function Showcase() {
   const described = items.flatMap((x) => (x.kind === 'logo' ? [] : [x.alt.toLowerCase()]));
   return (
     <div className={s.showcase}>
-      <p className="sr-only">Real things built with RemoteGeeks Build: {described.join(', ')}.</p>
+      <p className="sr-only">Real things built with Geekie: {described.join(', ')}.</p>
       <div className={s.track} aria-hidden="true">
         <Items eager />
         <Items />

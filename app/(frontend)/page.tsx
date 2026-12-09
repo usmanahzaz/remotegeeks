@@ -13,6 +13,7 @@ import { formatUsd } from '@/lib/pricing/rules';
 import { getArticles } from '@/lib/resources/articles';
 import { TEMPLATES } from '@/lib/launchpad/templates';
 import s from '@/components/home/home.module.css';
+import bs from '@/components/build/build.module.css';
 import { faqLd, organizationLd, pageMeta, websiteLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 import type { Metadata } from 'next';
@@ -63,7 +64,7 @@ export default async function HomePage() {
   const plans = launchpadPlans.map((p) => toDisplay(p, 'month'));
   // RemoteGeeks Build home page (staging and local until it launches): the prompt box leads, other services follow
   const buildOn = buildOpen();
-  const faqItems = buildOn ? [...build.faq, ...faq.items] : faq.items;
+  const faqItems = buildOn ? build.faq : faq.items;
   const posts = articles.slice(0, Math.max(1, latest.count || 3)).map(toCard);
 
   return (
@@ -118,9 +119,22 @@ export default async function HomePage() {
       <section id="products" className={s.products}>
         <div className="wrap stack" style={{ gap: 48 }}>
           {buildOn ? <BuildServicesHead /> : <SectionHead eyebrow={products.eyebrow} title={products.title} lead={products.lead} />}
+          {buildOn ? (
+            // With the builder home: one light row, no pictures or prices (those live on each product's page)
+            <Reveal stagger className={bs.services}>
+              {products.items.map((p) => (
+                <Link key={p.name} href={p.link.href} className={`card card--hover ${bs.service}`}>
+                  <span className={bs.serviceLabel}>{p.name}</span>
+                  <h3 className={bs.serviceTitle}>{p.title}</h3>
+                  <span className="muted">{p.text}</span>
+                  <span className={bs.serviceMore}>{p.link.label}<Icon name="arrow" size={14} strokeWidth={2} /></span>
+                </Link>
+              ))}
+            </Reveal>
+          ) : (
           <Reveal stagger className={s.productGrid}>
             {products.items.map((p) => {
-              const price = priceLine(p.kind, p.price);
+              const price = buildOn ? null : priceLine(p.kind, p.price);
               return (
                 <article key={p.name} className={`card card--hover ${s.product}`}>
                   <div className={s.productMedia}>
@@ -130,7 +144,7 @@ export default async function HomePage() {
                     <span className={s.productLabel}>{p.name}</span>
                     <h3 className="h3">{p.title}</h3>
                     <p className="muted" style={{ lineHeight: 1.55 }}>{p.text}</p>
-                    <CheckList items={p.features} />
+                    {!buildOn && <CheckList items={p.features} />}
                   </div>
                   <div className={s.productFoot}>
                     {price ? <span className={s.price}>{price}</span> : <span />}
@@ -140,11 +154,12 @@ export default async function HomePage() {
               );
             })}
           </Reveal>
+          )}
         </div>
       </section>
 
       {/* ---------- Launchpad templates (from the catalogue the portal uses) ---------- */}
-      <section className="section section--tint" aria-labelledby="templates-title">
+      {!buildOn && <section className="section section--tint" aria-labelledby="templates-title">
         <div className="wrap stack" style={{ gap: 40 }}>
           <Reveal className="section-head">
             <span className="eyebrow">{templates.eyebrow}</span>
@@ -168,7 +183,7 @@ export default async function HomePage() {
           </Reveal>
           <div><ArrowLink href={templates.link.href}>{templates.link.label}</ArrowLink></div>
         </div>
-      </section>
+      </section>}
 
       {/* ---------- AI assistant ---------- */}
       {!buildOn && <section className="section">
@@ -211,8 +226,8 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* ---------- Pricing (the site menu links here) ---------- */}
-      <section id="pricing" className="section section--tint" style={{ borderBottom: 0 }}>
+      {/* ---------- Pricing (the site menu links here; with the builder home, its own pricing has this id) ---------- */}
+      {!buildOn && <section id="pricing" className="section section--tint" style={{ borderBottom: 0 }}>
         <div className="wrap stack" style={{ gap: 36, alignItems: 'center' }}>
           <SectionHead center eyebrow={pricing.eyebrow} title={pricing.title} lead={pricing.lead} />
           {plans.length > 0 && <PlanGrid plans={plans} />}
@@ -221,7 +236,7 @@ export default async function HomePage() {
             {pricing.others.map((l) => <Link key={l.href} href={l.href} className="link-inline">{l.label}</Link>)}
           </nav>
         </div>
-      </section>
+      </section>}
 
       {/* ---------- FAQ ---------- */}
       <section className="section">

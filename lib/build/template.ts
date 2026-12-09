@@ -129,7 +129,7 @@ createRoot(document.getElementById('root')).render(
 `,
     'README.md': `# ${name}
 
-Built with RemoteGeeks Build. This is a standard React + Vite + Tailwind project: it's yours, and it runs anywhere.
+Built with Geekie by RemoteGeeks. This is a standard React + Vite + Tailwind project: it's yours, and it runs anywhere.
 
 \`\`\`bash
 npm install

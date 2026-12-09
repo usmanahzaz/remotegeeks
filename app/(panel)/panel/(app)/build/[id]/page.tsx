@@ -9,7 +9,7 @@ import type { BuildStep } from '@/lib/build/agent';
 import type { Files } from '@/lib/build/template';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-  return { title: `Build #${(await params).id}` };
+  return { title: `Project #${(await params).id} · Geekie` };
 }
 
 export default async function BuilderPage({ params }: { params: Promise<{ id: string }> }) {

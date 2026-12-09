@@ -5,7 +5,8 @@ import { audit } from '@/cms/audit';
 import { getCustomer, getPayloadClient, requirePanel } from '@/lib/panel/session';
 import type { BuildProject } from '@/cms/payload-types';
 import { buildOpen } from './flags';
-import { makePlan, refusedIdea, type Plan } from './plan';
+import { makePlan, refusedIdea, standinPlan, type Plan } from './plan';
+import { buildAccess } from './ready';
 import { runBuild, type BuildStep, type HistoryTurn, type RunResult } from './agent';
 import { NO_USAGE } from './model';
 import { creditBalance, ensureTestCredits, spendCredits } from './credits';
@@ -22,19 +23,25 @@ const MAX_IDEA = 4000;
 const MAX_MESSAGE = 4000;
 const SORRY = 'Something went wrong on our side. Please try again in a moment.';
 
-/* ---------- Plan preview (free, signed out too) ---------- */
+/* ---------- Plan preview ---------- */
 
-export async function planIdea(raw: string): Promise<Result<{ plan: Plan }>> {
+/**
+ * The plan shown before building. Accounts with a Geekie plan get it from the AI. Everyone else (signed out, or no
+ * plan yet) gets the outline made from the idea's words without AI (`auto`), so a visitor can't spend our AI budget.
+ */
+export async function planIdea(raw: string): Promise<Result<{ plan: Plan; auto: boolean }>> {
   if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
   const idea = String(raw ?? '').trim().slice(0, MAX_IDEA);
   if (idea.length < MIN_IDEA) return { ok: false, error: 'Tell us a little more about what you want to build.' };
   const refused = refusedIdea(idea);
   if (refused) return { ok: false, error: refused };
+  const { ready } = await buildAccess().catch(() => ({ ready: false }));
+  if (!ready) return { ok: true, plan: standinPlan(idea), auto: true };
   if (!(await allowed('buildplan')) || !hit('buildplanall', 'all')) return { ok: false, error: TOO_MANY };
   try {
     const { plan, engine, costMicros } = await makePlan(idea);
     if (costMicros) console.info(`[build] plan preview ${engine} ${costMicros}µ$`);
-    return { ok: true, plan };
+    return { ok: true, plan, auto: false };
   } catch (err) {
     console.error('[build] plan failed', err);
     return { ok: false, error: SORRY };
@@ -69,6 +76,9 @@ export async function createProject(rawIdea: string, plan: Plan): Promise<Result
     const refused = refusedIdea(idea);
     if (refused) return { ok: false, error: refused };
     if (!(await allowed('buildmsg', String(organisation.id)))) return { ok: false, error: TOO_MANY };
+    // A project only for accounts that can build it: a Geekie plan, or messages left (staging test messages)
+    await ensureTestCredits(payload, organisation.id);
+    if (!(await buildAccess()).ready) return { ok: false, error: 'Choose a plan to build it. Your idea is saved.', needCredits: true };
     // The plan comes back from the browser, so it's checked again rather than trusted
     const { cleanPlan } = await import('./plan');
     const safePlan = cleanPlan(plan as unknown as Record<string, unknown>, idea);
@@ -76,7 +86,6 @@ export async function createProject(rawIdea: string, plan: Plan): Promise<Result
       collection: 'build-projects', overrideAccess: true,
       data: { organisation: organisation.id, name: safePlan.name, stack: 'site', status: 'draft', idea, plan: safePlan, files: starterFiles(safePlan.name), version: 0, createdBy: customer.id },
     });
-    await ensureTestCredits(payload, organisation.id);
     return { ok: true, id: doc.id };
   } catch (err) {
     return fail(err);

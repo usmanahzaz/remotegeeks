@@ -1,26 +1,23 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { buildOpen } from '@/lib/build/flags';
-import { buildEntitlements } from '@/lib/build/plans';
-import { getCustomer, getPayloadClient, requirePanel } from '@/lib/panel/session';
+import { buildAccess } from '@/lib/build/ready';
 import { BuildStart } from '@/components/build/BuildStart';
 
-export const metadata: Metadata = { title: 'Build', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Geekie', robots: { index: false, follow: false } };
 
 /**
- * Where the home page prompt box leads: the free plan preview, then "Build it" (signed in) or "Sign up to build it".
+ * Where the home page prompt box leads: an outline of the plan (made without AI until the account has a plan), then
+ * "Sign up to build it", "Choose a plan to build it" or "Build it". The idea stays in this browser throughout.
  * Hidden on live until Build launches (lib/build/flags.ts).
  */
 export default async function BuildPage() {
   if (!buildOpen()) notFound();
-  const customer = await getCustomer().catch(() => null);
-  // Signed in on a plan with a database: the plan preview says it's included (no redirect from here if not set up)
-  const org = customer ? await requirePanel().then((p) => p.organisation.id, () => null) : null;
-  const database = org ? (await buildEntitlements(await getPayloadClient(), org)).database : false;
+  const access = await buildAccess().catch(() => ({ signedIn: false, ready: false, database: false }));
   return (
     <section className="section" style={{ paddingTop: 64 }}>
       <div className="wrap" style={{ maxWidth: 860 }}>
-        <BuildStart signedIn={!!customer} database={database} />
+        <BuildStart signedIn={access.signedIn} ready={access.ready} database={access.database} />
       </div>
     </section>
   );

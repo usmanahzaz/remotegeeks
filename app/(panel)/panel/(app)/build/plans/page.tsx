@@ -12,11 +12,12 @@ import { BuildTopUp } from '@/components/build/BuildTopUp';
 import { creditPools } from '@/lib/build/credits';
 import ps from '@/components/build/plans.module.css';
 
-export const metadata = { title: 'Plans · Build' };
+export const metadata = { title: 'Plans · Geekie' };
 
-export default async function BuildPlansPage({ searchParams }: { searchParams: Promise<{ session_id?: string; topup_session?: string; topped?: string; cancelled?: string; project?: string }> }) {
+export default async function BuildPlansPage({ searchParams }: { searchParams: Promise<{ session_id?: string; topup_session?: string; topped?: string; cancelled?: string; project?: string; next?: string }> }) {
   if (!buildOpen()) notFound();
-  const { session_id, topup_session, topped, cancelled, project } = await searchParams;
+  const { session_id, topup_session, topped, cancelled, project, next } = await searchParams;
+  const toBuild = next === 'build';
   const { organisation, role } = await requirePanel();
   const payload = await getPayloadClient();
   const projectId = Number.isInteger(Number(project)) && Number(project) > 0 ? Number(project) : null;
@@ -25,7 +26,7 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
     // Back from Stripe Checkout: confirm now rather than waiting for the webhook, then back to building
     const svc = await fulfilCheckoutSession(payload, session_id).catch((err) => { console.error('[build] checkout fulfil failed', err); return null; });
     const orgId = svc ? (typeof svc.organisation === 'object' ? svc.organisation.id : svc.organisation) : null;
-    if (svc && orgId === organisation.id) redirect(projectId ? `/panel/build/${projectId}` : '/panel/build?welcome=1');
+    if (svc && orgId === organisation.id) redirect(toBuild ? '/build' : projectId ? `/panel/build/${projectId}` : '/panel/build?welcome=1');
   }
 
   if (topup_session && isStripeConfigured()) {
@@ -48,9 +49,9 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHead
-        title="Build plans"
+        title="Geekie plans"
         lead="Every message builds or changes something. You never pay more than your plan."
-        action={<Link href={projectId ? `/panel/build/${projectId}` : '/panel/build'} className="btn btn--light btn--sm">Back to {projectId ? 'your project' : 'projects'}</Link>}
+        action={<Link href={toBuild ? '/build' : projectId ? `/panel/build/${projectId}` : '/panel/build'} className="btn btn--light btn--sm">Back to {toBuild ? 'your idea' : projectId ? 'your project' : 'projects'}</Link>}
       />
       <div className={ps.wrap}>
         <p className={ps.status}>
@@ -58,10 +59,11 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
           <span>Messages left: <b>{credits}</b>{pools.topup > 0 ? ` (${pools.topup} from top-ups)` : ''}</span>
           {ent.plan && <span>Live sites: <b>{ent.liveSites === Infinity ? 'unlimited' : ent.liveSites}</b></span>}
         </p>
+        {toBuild && !ent.plan && <p className={ps.notice} role="status">Choose a plan and Geekie starts on your idea straight after. Your idea is saved.</p>}
         {cancelled && <p className={ps.notice}>Checkout was cancelled. Nothing was charged.</p>}
         {topped && <p className={ps.notice} role="status">Done: your extra messages are added.</p>}
         {topUp && <BuildTopUp messages={topUp.messages} price={topUpPrice(topUp)} canPay={(role === 'owner' || role === 'billing') && isStripeConfigured()} projectId={projectId} />}
-        <BuildPlans plans={plans} current={current} canPay={role === 'owner' || role === 'billing'} billingOn={isStripeConfigured()} projectId={projectId} />
+        <BuildPlans plans={plans} current={current} canPay={role === 'owner' || role === 'billing'} billingOn={isStripeConfigured()} projectId={projectId} toBuild={toBuild} />
       </div>
     </>
   );
