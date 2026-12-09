@@ -74,7 +74,7 @@ export function BuildStack() {
           <h2 id="stack-title" className="h2">{stack.title} <span className="serif-accent">{stack.titleAccent}</span></h2>
           <p className="lead">{stack.lead}</p>
           <div className={s.stackArt} aria-hidden="true">
-            <div className={s.stackShot}><img src="/images/build-showcase/nortravel.webp" alt="" width={1600} height={900} loading="lazy" decoding="async" /></div>
+            <div className={s.stackShot}><img src="/images/build-showcase/artverse.webp" alt="" width={1600} height={900} loading="lazy" decoding="async" /></div>
             {stack.badges.map((b, i) => (
               <span key={b} className={s.stackBadge} style={{ ['--i' as string]: i }}><Icon name="check" size={14} strokeWidth={2.4} />{b}</span>
             ))}

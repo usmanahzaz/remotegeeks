@@ -12,6 +12,7 @@ const items: Item[] = [
   { kind: 'shot', img: 'chronotask', host: 'chronotask.remotegeeks.online', alt: 'A task and project management site' },
   { kind: 'shot', img: 'learnly', host: 'learnly.remotegeeks.online', alt: 'A learning dashboard for students' },
   { kind: 'shot', img: 'nortravel', host: 'nortravel.remotegeeks.online', alt: 'A travel site for Norway and Iceland' },
+  { kind: 'shot', img: 'mediview', host: 'mediview.remotegeeks.online', alt: 'A patient portal for a clinic' },
   { kind: 'phone', img: 'taskflow', alt: 'A daily planner app' },
   { kind: 'shot', img: 'pixelnest', host: 'pixelnest.remotegeeks.online', alt: 'A creative studio website' },
 ];

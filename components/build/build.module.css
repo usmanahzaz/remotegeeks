@@ -165,7 +165,7 @@
 @media (max-width: 960px) { .stackGrid { grid-template-columns: 1fr; gap: 40px; } }
 .stackIntro { display: flex; flex-direction: column; gap: 18px; }
 .stackArt { position: relative; margin-top: 18px; height: 300px; border-radius: 22px; background: var(--accent); overflow: hidden; }
-.stackShot { position: absolute; left: 150px; top: 44px; width: 110%; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 50px -20px rgba(20, 20, 19, 0.5); }
+.stackShot { position: absolute; left: 128px; right: 24px; top: 50%; transform: translateY(-50%); border-radius: 12px; overflow: hidden; box-shadow: 0 24px 50px -20px rgba(20, 20, 19, 0.5); }
 .stackShot img { display: block; width: 100%; height: auto; }
 .stackBadge {
   position: absolute; left: calc(18px + var(--i) * 4px); top: calc(26px + var(--i) * 62px); z-index: 1;
@@ -176,7 +176,7 @@
 .stackBadge svg { color: var(--green); }
 @keyframes badgeIn { from { opacity: 0; transform: translateX(-10px); } }
 @media (prefers-reduced-motion: reduce) { .stackBadge { animation: none; } }
-@media (max-width: 560px) { .stackArt { height: 250px; } .stackShot { left: 120px; width: 150%; } .stackBadge { top: calc(20px + var(--i) * 52px); } }
+@media (max-width: 560px) { .stackArt { height: 250px; } .stackShot { left: 104px; right: 14px; } .stackBadge { top: calc(20px + var(--i) * 52px); } }
 
 .rows { border-top: 1px solid var(--ink); }
 .row { border-bottom: 1px solid var(--ink); }
