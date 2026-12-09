@@ -20,7 +20,7 @@ export function BuildHero() {
         </h1>
         <p className={`enter ${s.heroLead}`} style={{ ['--delay' as string]: '80ms' }}>{hero.lead}</p>
         <div className="enter" style={{ ['--delay' as string]: '160ms', width: '100%', position: 'relative', zIndex: 5 }}>
-          <PromptBox placeholders={hero.placeholders} button={hero.button} hint={hero.hint} />
+          <PromptBox placeholders={hero.placeholders} button={hero.button} />
         </div>
       </div>
       <div className="enter" style={{ ['--delay' as string]: '260ms' }}>

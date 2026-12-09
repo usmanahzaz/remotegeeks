@@ -23,8 +23,7 @@
 }
 .prompt textarea::placeholder { color: var(--faint); }
 .promptBar { display: flex; align-items: center; gap: 12px; }
-.promptHint { font-size: 13px; color: var(--muted-2); margin-right: auto; }
-.promptSend { flex: none; }
+.promptSend { flex: none; margin-left: auto; }
 .promptFlash { animation: promptFlash 900ms var(--ease-out); }
 @keyframes promptFlash { 0% { box-shadow: 0 0 0 0 rgba(169, 80, 47, 0.35), var(--shadow-pop); } 100% { box-shadow: 0 0 0 14px rgba(169, 80, 47, 0), var(--shadow-pop); } }
 .shuffle {
@@ -90,8 +89,6 @@
 @media (max-width: 640px) {
   .prompt { padding: 14px 14px 10px 16px; border-radius: 18px; }
   .prompt textarea { font-size: 16px; min-height: 96px; }
-  .promptHint { display: none; }
-  .promptSend { margin-left: auto; }
   .picker { padding: 14px; border-radius: 16px; }
   .pickerItem { padding: 10px 11px; }
   .pickerItem span { display: none; }

@@ -22,12 +22,10 @@ const MAX = 4000;
 export function PromptBox({
   placeholders,
   button,
-  hint,
   onIdea,
 }: {
   placeholders: string[];
   button: string;
-  hint: string;
   /** Instead of opening /build: hand the idea to the page this box is on */
   onIdea?: (idea: string) => void;
 }) {
@@ -178,7 +176,6 @@ export function PromptBox({
             </svg>
             Shuffle
           </button>
-          <span className={s.promptHint}>{hint}</span>
           <button type="submit" className={`btn btn--dark btn--sm ${s.promptSend}`}>
             {button}
             <Icon name="arrow" size={16} strokeWidth={2} className="arrow" />

@@ -35,7 +35,6 @@ export const build = {
       'A members area where my students see their lessons',
     ],
     button: 'Build it',
-    hint: 'From $1.99. No card needed to see the plan.',
   },
   kinds: {
     title: 'What will you build?',
