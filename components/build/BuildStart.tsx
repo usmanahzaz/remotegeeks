@@ -68,7 +68,7 @@ export function BuildStart({ signedIn, database = false }: { signedIn: boolean; 
     return (
       <div className={s.empty}>
         <h1 className="h2">What do you want to build?</h1>
-        <PromptBox placeholders={build.hero.placeholders} button={build.hero.button} hint={build.hero.hint} chips={build.hero.chips} onIdea={load} />
+        <PromptBox placeholders={build.hero.placeholders} button={build.hero.button} hint={build.hero.hint} onIdea={load} />
       </div>
     );
   }

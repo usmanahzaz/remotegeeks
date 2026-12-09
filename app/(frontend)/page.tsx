@@ -18,7 +18,7 @@ import { JsonLd } from '@/components/JsonLd';
 import type { Metadata } from 'next';
 import { buildOpen } from '@/lib/build/flags';
 import { build } from '@/content/build';
-import { BuildHero, BuildOwn, BuildSteps, BuildPricing, BuildServicesHead } from '@/components/build/BuildSections';
+import { BuildHero, BuildKinds, BuildStack, BuildSteps, BuildPricing, BuildServicesHead } from '@/components/build/BuildSections';
 
 export async function generateMetadata(): Promise<Metadata> {
   if (buildOpen()) return pageMeta({ title: build.meta.title, description: build.meta.description, path: '/', absoluteTitle: true });
@@ -73,7 +73,8 @@ export default async function HomePage() {
       {buildOn && (
         <>
           <BuildHero />
-          <BuildOwn />
+          <BuildKinds />
+          <BuildStack />
           <BuildSteps />
           <BuildPricing />
         </>

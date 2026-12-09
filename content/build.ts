@@ -36,25 +36,30 @@ export const build = {
     ],
     button: 'Build it',
     hint: 'From $1.99. No card needed to see the plan.',
-    chips: [
-      { label: 'Website', icon: 'globe', prompt: 'A website for my business with ' },
-      { label: 'App', icon: 'layers', prompt: 'An app where my customers can ' },
-      { label: 'Dashboard', icon: 'trend', prompt: 'A dashboard that shows ' },
-      { label: 'Mobile app', icon: 'phone', prompt: 'An iPhone and Android app that ' },
-      { label: 'Online store', icon: 'box', prompt: 'An online store that sells ' },
-      { label: 'Booking', icon: 'calendar', prompt: 'A booking site where people can book ' },
-    ] satisfies { label: string; icon: BuildIconName; prompt: string }[],
   },
-  own: {
-    eyebrow: 'You own your code',
-    title: 'Built by AI. Owned by you.',
-    lead: 'Other builders keep your app on their platform. We hand it over.',
+  kinds: {
+    title: 'What will you build?',
+    lead: 'Pick a starting point. We ask what it is for and write a strong first prompt for you.',
     items: [
-      { icon: 'code', title: 'Download the code', text: 'Plain React and Node code, no RemoteGeeks parts inside. Download it any time, or push it to your GitHub.' },
-      { icon: 'database', title: 'Your data goes with it', text: 'Download your database whenever you like. Your customers and records are yours, not ours.' },
-      { icon: 'migrate', title: 'Runs anywhere', text: 'One standard Dockerfile. Host it with us, on your own server, or anywhere else.' },
-      { icon: 'users', title: 'Real engineers when you need them', text: 'Stuck, or need it checked before launch? Our engineers finish, fix and review it for you.' },
-    ] satisfies { icon: BuildIconName; title: string; text: string }[],
+      { id: 'website', title: 'Websites', text: 'A site for your business that looks great on phones, with your menu, prices, gallery and reviews. Live on its own address in minutes.', cta: 'Build a website', img: 'crumb-bakery' },
+      { id: 'app', title: 'Apps', text: 'Bookings, client portals, orders and CRMs, with a database and sign-in for your customers and your team.', cta: 'Build an app', img: 'fretboard-progress' },
+      { id: 'dashboard', title: 'Dashboards', text: 'Sales, stock, money and projects as clear charts and totals, so you see how the business is doing at a glance.', cta: 'Build a dashboard', img: 'wick-and-wax-dashboard' },
+      { id: 'mobile', title: 'Mobile apps', text: 'Real iPhone and Android apps you try on your own phone while you build, then publish under your own name.', cta: 'Build a mobile app', img: 'bean-club-app', phone: true },
+    ],
+  },
+  stack: {
+    title: 'Everything it needs.',
+    titleAccent: 'Nothing to set up.',
+    lead: 'Hosting, a database and sign-in come with it, so you never touch a server. And unlike other builders, you can take it all with you.',
+    badges: ['Database', 'Sign-in', 'https', 'Your code'],
+    items: [
+      { title: 'Database and sign-in, built in', text: 'Customers create accounts, your team gets its own access, and every record is saved in a real database. The first account becomes the admin. On Starter and up.' },
+      { title: 'Live in one click', text: 'Every site gets its own secure address on remotegeeks.online. Change something, then update the live site with one more click.' },
+      { title: 'Your own domain and email', text: 'Connect a domain you already own or buy one here, and add business email for your team in the same account.' },
+      { title: 'Your code and your data', text: 'Download the full React and Node code and your database at any time. No RemoteGeeks parts inside, so it runs anywhere. On Starter and up.' },
+      { title: 'iPhone and Android apps', text: 'Pro and up build real phone apps. Try them on your phone while you build and publish them under your own App Store and Google Play accounts.' },
+      { title: 'Real engineers when you need them', text: 'Stuck, or want it checked before launch? Our engineers finish, fix and review it. Included on the Geeks plan, available to order on the others.' },
+    ],
   },
   steps: {
     eyebrow: 'How it works',
@@ -67,8 +72,12 @@ export const build = {
   },
   plans: {
     eyebrow: 'Pricing',
-    title: 'Start for $1.99. Grow when you need to.',
-    lead: 'Every message builds or changes something. No surprise bills: you never pay more than your plan.',
+    title: 'Pick your plan.',
+    lead: 'Start small and grow when you need to. Every message builds or changes something, and you never pay more than your plan.',
+    intro: {
+      start: { label: 'Start with one website', price: '$1.99', period: '/mo', cta: 'Start for $1.99', features: ['1 website, 10 messages', 'Live on its own address', 'Works on phones', 'Checked before you see it'] },
+      paid: { label: 'Paid plans from', price: '$20', period: '/mo', note: 'More messages, more features, more help.', cta: 'See all plans', hide: 'Hide plans', features: ['Unlimited projects', 'Database and user sign-in', 'Your own domain', 'Download your code'] },
+    },
     items: [
       {
         name: 'Basic', icon: 'sparkle', price: '$1.99', period: '/ month', headline: ['10 messages', '1 website'],
