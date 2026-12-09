@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { startBuildCheckout, upgradeBuildPlan } from '@/lib/build/billing-actions';
 import { BuildIcon, type BuildIconName } from './BuildIcon';
-import s from './build.module.css';
 import ps from './plans.module.css';
 
 export type BuildPlanCard = { slug: string; name: string; price: number; blurb: string; features: string[]; cta: string; featured: boolean };
@@ -63,15 +62,15 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBui
           const mine = current?.slug === p.slug;
           const off = !billingOn || !canPay || !!busy || mine || (!!current && p.price < current.price);
           return (
-            <article key={p.slug} className={`card ${s.plan} ${p.featured && !current ? s.planFeatured : ''} ${mine ? ps.mine : ''}`}>
-              <div className={s.planName}>
+            <article key={p.slug} className={`card ${ps.plan} ${p.featured && !current ? ps.featured : ''} ${mine ? ps.mine : ''}`}>
+              <div className={ps.name}>
                 <BuildIcon name={ICONS[p.slug] ?? 'sparkle'} size={18} />
                 <h3>{p.name}</h3>
-                {mine ? <span className={s.planBadge}>Your plan</span> : p.featured && !current ? <span className={s.planBadge}>Most popular</span> : null}
+                {mine ? <span className={ps.badge}>Your plan</span> : p.featured && !current ? <span className={ps.badge}>Most popular</span> : null}
               </div>
-              <p className={s.planPrice}>{money(p.price)} <span>/ month</span></p>
+              <p className={ps.price}>{money(p.price)} <span>/ month</span></p>
               <p className={ps.blurb}>{p.blurb}</p>
-              <ul className={s.planList}>
+              <ul className={ps.list}>
                 {p.features.map((f) => <li key={f}><Icon name="check" size={16} strokeWidth={2.2} />{f}</li>)}
               </ul>
               <button type="button" className={`btn btn--sm ${p.featured && !current ? 'btn--dark' : 'btn--light'} btn--block`} disabled={off} onClick={() => void choose(p.slug)}>

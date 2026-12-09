@@ -6,6 +6,7 @@ import { SectionHead } from '@/components/ui';
 import { build } from '@/content/build';
 import { PromptBox } from './PromptBox';
 import { Showcase } from './Showcase';
+import { phoneImg, shotImg } from './showcase-img';
 import { PickButton } from './BuildBits';
 import s from './build.module.css';
 
@@ -46,9 +47,9 @@ export function BuildKinds() {
             <article key={k.id} className={`${s.kind} ${i === 0 ? s.kindLead : ''}`}>
               <div className={s.kindArt} aria-hidden="true">
                 {'phone' in k && k.phone ? (
-                  <div className={s.kindPhone}><img src={`/images/build-showcase/${k.img}.webp`} alt="" width={800} height={1422} loading="lazy" decoding="async" /></div>
+                  <div className={s.kindPhone}><img {...phoneImg(k.img, '130px')} alt="" loading="lazy" decoding="async" /></div>
                 ) : (
-                  <div className={s.kindShot}><img src={`/images/build-showcase/${k.img}.webp`} alt="" width={1600} height={900} loading="lazy" decoding="async" /></div>
+                  <div className={s.kindShot}><img {...shotImg(k.img, '(max-width: 700px) 90vw, 240px')} alt="" loading="lazy" decoding="async" /></div>
                 )}
               </div>
               <div className={s.kindBody}>
@@ -74,7 +75,7 @@ export function BuildStack() {
           <h2 id="stack-title" className="h2">{stack.title} <span className="serif-accent">{stack.titleAccent}</span></h2>
           <p className="lead">{stack.lead}</p>
           <div className={s.stackArt} aria-hidden="true">
-            <div className={s.stackShot}><img src="/images/build-showcase/artverse.webp" alt="" width={1600} height={900} loading="lazy" decoding="async" /></div>
+            <div className={s.stackShot}><img {...shotImg('artverse', '(max-width: 560px) 260px, 360px')} alt="" loading="lazy" decoding="async" /></div>
             {stack.badges.map((b, i) => (
               <span key={b} className={s.stackBadge} style={{ ['--i' as string]: i }}><Icon name="check" size={14} strokeWidth={2.4} />{b}</span>
             ))}

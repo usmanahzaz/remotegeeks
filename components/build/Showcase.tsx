@@ -1,4 +1,5 @@
 import s from './build.module.css';
+import { phoneImg, shotImg } from './showcase-img';
 
 /**
  * A moving strip of example sites and apps (public/images/build-showcase): websites in a browser frame, apps on a
@@ -17,20 +18,21 @@ const items: Item[] = [
   { kind: 'shot', img: 'pixelnest', host: 'pixelnest.remotegeeks.online', alt: 'A creative studio website' },
 ];
 
-function Items({ eager }: { eager?: boolean }) {
-  const loading = eager ? 'eager' : 'lazy';
+/** `first`: the copy on screen when the page opens. Its first few screens load straight away; everything else when it scrolls near. */
+function Items({ first }: { first?: boolean }) {
   return (
     <>
-      {items.map((x) => {
-        const src = `/images/build-showcase/${x.img}.webp`;
+      {items.map((x, i) => {
+        const now = first && i < 4;
+        const load = { loading: now ? ('eager' as const) : ('lazy' as const), fetchPriority: now && i < 2 ? ('high' as const) : undefined, decoding: 'async' as const };
         return x.kind === 'phone' ? (
           <div key={x.img} className={s.shotPhone}>
-            <img src={src} alt="" width={800} height={1422} loading={loading} decoding="async" />
+            <img {...phoneImg(x.img, '(max-width: 640px) 112px, 168px')} alt="" {...load} />
           </div>
         ) : (
           <figure key={x.img} className={s.shot}>
             <div className={s.shotBar}><i /><i /><i /><span>{x.host}</span></div>
-            <img src={src} alt="" width={1600} height={900} loading={loading} decoding="async" />
+            <img {...shotImg(x.img, '(max-width: 640px) 320px, 480px')} alt="" {...load} />
           </figure>
         );
       })}
@@ -43,7 +45,7 @@ export function Showcase() {
     <div className={s.showcase}>
       <p className="sr-only">Examples of what you can build with Geekie: {items.map((x) => x.alt.toLowerCase()).join(', ')}.</p>
       <div className={s.track} aria-hidden="true">
-        <Items eager />
+        <Items first />
         <Items />
       </div>
     </div>

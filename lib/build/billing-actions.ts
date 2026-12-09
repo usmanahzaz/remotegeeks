@@ -1,6 +1,7 @@
 'use server';
 
 import type { Plan } from '@/cms/payload-types';
+import { PAUSED_PLANS } from './plan-seeds';
 import { audit } from '@/cms/audit';
 import { allowed, clientIp, TOO_MANY } from '@/lib/rate-limit';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
@@ -35,6 +36,7 @@ function fail(err: unknown): { ok: false; error: string; declined?: boolean } {
 }
 
 async function buildPlan(slug: string): Promise<Plan | null> {
+  if (PAUSED_PLANS.includes(String(slug))) return null;
   const payload = await getPayloadClient();
   const { docs } = await payload.find({ collection: 'plans', where: { and: [{ slug: { equals: String(slug) } }, { product: { equals: 'build' } }, { active: { equals: true } }] }, limit: 1, depth: 0, overrideAccess: true });
   let plan = docs[0] ?? null;

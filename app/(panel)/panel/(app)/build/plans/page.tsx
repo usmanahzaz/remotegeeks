@@ -11,6 +11,7 @@ import { topUpFor, topUpPrice } from '@/lib/build/topups';
 import { BuildTopUp } from '@/components/build/BuildTopUp';
 import { creditPools } from '@/lib/build/credits';
 import ps from '@/components/build/plans.module.css';
+import { PAUSED_PLANS, withoutPaused } from '@/lib/build/plan-seeds';
 
 export const metadata = { title: 'Plans · Geekie' };
 
@@ -43,7 +44,10 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
   ]);
   const credits = pools.plan + pools.topup;
   const topUp = ent.plan && ent.state === 'active' ? topUpFor(ent.plan.slug) : null;
-  const plans: BuildPlanCard[] = docs.map((d) => ({ slug: d.slug, name: d.name, price: d.monthlyPrice, blurb: d.blurb, features: (d.features ?? []).map((f) => f.text), cta: d.cta, featured: !!d.featured }));
+  const offered = docs.filter((d) => !PAUSED_PLANS.includes(d.slug) || ent.plan?.slug === d.slug);
+  const plans: BuildPlanCard[] = offered.map((d) => ({ slug: d.slug, name: d.name, price: d.monthlyPrice, blurb: d.blurb, features: withoutPaused((d.features ?? []).map((f) => f.text)), cta: d.cta, featured: !!d.featured }));
+  // The featured plan may be paused: Starter takes its place
+  if (!plans.some((p) => p.featured)) plans.forEach((p) => { p.featured = p.slug === 'build-starter'; });
   const current = ent.plan ? { slug: ent.plan.slug, price: ent.plan.monthlyPrice } : null;
 
   return (

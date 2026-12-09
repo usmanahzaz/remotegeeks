@@ -11,6 +11,18 @@ export const BUILD_PLAN_SEEDS = [
   { slug: 'build-geeks', name: 'Geeks', monthlyPrice: 299, cta: 'Choose Geeks', blurb: 'The builder plus real engineers, 5 hours a month.', features: ['600 messages a month', 'Real engineers, 5 hours a month', 'Everything in Business', 'App Store and Google Play publishing done for you', '5 mobile apps, monthly call'], build: { messages: 600, liveSites: 0, mobileApps: 5, engineerHours: 5, code: true, database: true, customDomain: true, badge: false, costCapUsd: 95 } },
 ] as const;
 
+/**
+ * Plans not offered right now (December 2026: Pro is paused). Hidden on the site and in the portal, and checkout and
+ * upgrades refuse them. Anyone already on one keeps it. Remove a slug here to offer it again.
+ */
+export const PAUSED_PLANS: readonly string[] = ['build-pro'];
+
+/** While a plan is paused, lines that point at it ("Everything in Pro") point at the plan below it instead. */
+export function withoutPaused(features: string[]): string[] {
+  if (!PAUSED_PLANS.includes('build-pro')) return features;
+  return features.flatMap((f) => (f === 'Everything in Pro' ? ['Everything in Starter', 'iPhone and Android app', 'Priority builds'] : [f]));
+}
+
 /** Creates the Build plans that don't exist yet (by slug). Stripe products are made when a plan is first bought or saved in the admin. */
 export async function seedBuildPlans(payload: Payload): Promise<number> {
   let created = 0;

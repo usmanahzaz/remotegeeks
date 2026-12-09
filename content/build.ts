@@ -59,7 +59,7 @@ export const build = {
       { title: 'Live in one click', text: 'Every site gets its own secure address on remotegeeks.online. Change something, then update the live site with one more click.' },
       { title: 'Your own domain and email', text: 'Connect a domain you already own or buy one here, and add business email for your team in the same account.' },
       { title: 'Your code and your data', text: 'Download the full React and Node code and your database at any time. No RemoteGeeks parts inside, so it runs anywhere. On Starter and up.' },
-      { title: 'iPhone and Android apps', text: 'Pro and up build real phone apps. Try them on your phone while you build and publish them under your own App Store and Google Play accounts.' },
+      { title: 'iPhone and Android apps', text: 'Business and up build real phone apps. Try them on your phone while you build and publish them under your own App Store and Google Play accounts.' },
       { title: 'Real engineers when you need them', text: 'Stuck, or want it checked before launch? Our engineers finish, fix and review it. Included on the Geeks plan, available to order on the others.' },
     ],
   },
@@ -85,18 +85,13 @@ export const build = {
         small: ['"Built with RemoteGeeks" badge', 'Top-up: 15 messages for $4.99'], cta: 'Start for $1.99',
       },
       {
-        name: 'Starter', tone: 'light', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'],
+        name: 'Starter', tone: 'accent', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'], featured: true,
         features: ['Database and user sign-in', 'Your own domain', 'Your code: download and GitHub', 'Installable on phones', 'No badge'],
         small: ['Live sites: 3', 'Top-up: 30 messages for $10'], cta: 'Choose Starter',
       },
       {
-        name: 'Pro', tone: 'accent', icon: 'bolt', price: '$50', period: '/ month', headline: ['250 messages', 'Unlimited projects'], featured: true,
-        features: ['Everything in Starter', 'iPhone and Android app', 'Opus mode for hard work', 'Priority builds'],
-        small: ['Live sites: 10', 'Mobile apps: 1 · App Store builds: 10 a month', 'Opus message counts as 2'], cta: 'Choose Pro',
-      },
-      {
         name: 'Business', tone: 'soft', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
-        features: ['Everything in Pro', 'Team members', 'Priority human help'],
+        features: ['Everything in Starter', 'iPhone and Android app', 'Opus mode for hard work', 'Priority builds', 'Team members', 'Priority human help'],
         small: ['Live sites: unlimited (fair use)', 'Mobile apps: 3 · App Store builds: 10 a month'], cta: 'Choose Business',
       },
       {
@@ -115,7 +110,7 @@ export const build = {
     { q: 'Do I really own the code?', a: 'Yes. On Starter and up you can download the full code and database, or push it to your GitHub, at any time. It is standard React and Node code with no RemoteGeeks parts, so it runs anywhere. If you leave, you keep everything you downloaded.' },
     { q: 'What do I get for $1.99?', a: 'One website, built and changed with 10 messages, live on its own name.remotegeeks.online address. Upgrade any time to add a database, sign-in, your own domain and the code.' },
     { q: 'What is a message?', a: 'Each thing you ask for (build the site, add a page, change the colours, fix something) is one message. Small changes and big changes cost the same.' },
-    { q: 'Can it build mobile apps?', a: 'Yes. Pro and up build real iPhone and Android apps. You try them on your phone while you build, and publish them under your own App Store and Google Play accounts. On the Geeks plan we publish them for you.' },
+    { q: 'Can it build mobile apps?', a: 'Yes. Business and up build real iPhone and Android apps. You try them on your phone while you build, and publish them under your own App Store and Google Play accounts. On the Geeks plan we publish them for you.' },
     { q: 'What if the AI gets stuck?', a: 'Ask it to try again, or hand it to our engineers. The Geeks plan includes 5 engineer hours a month; on other plans you can order help when you need it.' },
   ],
   cta: {
