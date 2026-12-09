@@ -9,6 +9,7 @@ import { runBuild, type BuildStep, type HistoryTurn, type RunResult } from './ag
 import { NO_USAGE } from './model';
 import { creditBalance, ensureTestCredits, spendCredits } from './credits';
 import { costGate } from './costs';
+import { buildEntitlements } from './plans';
 import { starterFiles, type Files } from './template';
 import { LiveRefusal, liveState, publish, type LiveState } from './live';
 import { ProviderError } from '@/lib/launchpad/provider';
@@ -127,7 +128,7 @@ export async function sendMessage(projectId: number, rawText: string): Promise<R
 
     const files = (project.files ?? {}) as Files;
     // A run that breaks off (the AI service down) still gets an answer and leaves the project usable; it costs nothing
-    const run = await runBuild({ files, plan: (project.plan ?? null) as Plan | null, history, message: text, projectName: project.name, firstBuild, budgetMicros: gate.budgetMicros })
+    const run = await runBuild({ files, plan: (project.plan ?? null) as Plan | null, history, message: text, projectName: project.name, firstBuild, budgetMicros: gate.budgetMicros, database: (await buildEntitlements(payload, organisation.id)).database })
       .catch((err): RunResult => {
         console.error('[build] run broke off', err);
         return { ok: false, files, reply: 'I couldn’t reach the builder just now, so nothing changed and nothing was used from your messages. Please try again in a moment.', steps: [], engine: 'none', usage: NO_USAGE, costMicros: 0 };

@@ -110,3 +110,18 @@ test('first build: a refusal is not replaced by a site', async () => {
   assert.equal(run.refused, true);
   testHooks.reset();
 });
+
+test('the AI is only told to suggest Starter on a plan without a database', async () => {
+  const systems: string[] = [];
+  testHooks.setStep(async (a) => {
+    systems.push(a.system);
+    const calls = [{ id: `toolu_s${systems.length}`, name: 'finish', input: { summary: 'Done.' } }];
+    return { content: calls.map((c) => ({ type: 'tool_use', ...c })) as unknown as Anthropic.ContentBlock[], text: '', calls, stop: 'tool_use', usage: NO_USAGE, model: 'claude-sonnet-5-5' } as Step;
+  });
+  await runBuild({ ...args(starter), database: false });
+  await runBuild({ ...args(starter), database: true });
+  assert.match(systems[0], /need the Starter plan/);
+  assert.doesNotMatch(systems[1], /Starter plan/);
+  assert.match(systems[1], /Never suggest upgrading/);
+  testHooks.reset();
+});

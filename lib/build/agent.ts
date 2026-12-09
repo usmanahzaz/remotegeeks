@@ -41,7 +41,16 @@ const TOOLS: ToolDef[] = [
   { name: 'finish', description: 'Call once when the change is complete. The summary is shown to the customer.', input_schema: { type: 'object', additionalProperties: false, required: ['summary'], properties: { summary: { type: 'string', description: 'One or two plain sentences on what changed, for a non-technical owner' } } } },
 ];
 
-const SYSTEM = `You are RemoteGeeks Build, building a small business website for a customer who is not a developer.
+/**
+ * What the AI tells the customer about parts it can't build yet (saved data, sign-in, payments, sending email). Basic is
+ * told they come with Starter; plans that include them (database: true) are never told to buy the plan they have.
+ */
+const BACKEND_RULE = {
+  basic: '- No backend, database, sign-in, payments or sending email: this plan builds front-end websites only. If asked for those, build the visible parts and say in the summary that saving data, sign-in and payments need the Starter plan.',
+  included: '- Saving data, sign-in, payments and sending email aren\'t connected in the builder yet. If asked for those, build the visible parts and say in the summary that this part isn\'t connected yet. Never suggest upgrading or buying a plan.',
+};
+
+const systemFor = (database: boolean) => `You are RemoteGeeks Build, building a small business website for a customer who is not a developer.
 
 The project is React 19 + Vite + Tailwind CSS 4 (JavaScript, .jsx files). The customer sees a live preview as you work.
 Rules:
@@ -49,7 +58,8 @@ Rules:
 - Never change package.json, vite.config.js or src/main.jsx (they are locked). Add packages only with add_package.
 - Routing uses react-router-dom (<Routes>, <Route>, <Link>, <NavLink>); the router itself is set up in src/main.jsx.
 - Style with Tailwind classes. Make every page look good on phones first. Use lucide-react for icons.
-- No backend, database, sign-in or payments: this plan builds front-end websites only. If asked for those, build the visible parts and say in the summary that they need the Starter plan.
+${database ? BACKEND_RULE.included : BACKEND_RULE.basic}
+- If a package isn't available, build the feature without it. Say so simply; it has nothing to do with the customer's plan.
 - Images: use a gradient, colour block or icon rather than an image URL you aren't sure exists.
 - Write real, specific content for the business (not lorem ipsum).
 - Keep files short and focused; put each page in src/pages/ and shared parts in src/components/.
@@ -99,7 +109,7 @@ async function runClaude(a: RunArgs): Promise<RunResult> {
   };
 
   for (let i = 0; i < MAX_STEPS; i++) {
-    const step = await modelStep({ role: 'build', system: SYSTEM, tools: TOOLS, messages, maxTokens: 16000 });
+    const step = await modelStep({ role: 'build', system: systemFor(!!a.database), tools: TOOLS, messages, maxTokens: 16000 });
     model = step.model;
     usage = addUsage(usage, step.usage);
     if (step.stop === 'refusal') return { ok: false, refused: true, files: a.files, reply: 'I can’t help with that. I can build and change pages, content and design for your site.', steps: [], engine: model, usage, costMicros: spent() };
@@ -169,7 +179,7 @@ function runStandin(a: { files: Files; plan: Plan | null; message: string; first
 }
 
 /** budgetMicros: what's left under the account's monthly AI ceiling (null = no ceiling); a message never spends more */
-type RunArgs = { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean; budgetMicros?: number | null };
+type RunArgs = { files: Files; plan: Plan | null; history: HistoryTurn[]; message: string; projectName: string; firstBuild: boolean; budgetMicros?: number | null; /** the customer's plan includes a database (Starter and up) */ database?: boolean };
 
 /** Tests swap in a scripted model or a whole fake run (see tests/build); nothing else changes these. */
 let modelStep = claudeStep;
