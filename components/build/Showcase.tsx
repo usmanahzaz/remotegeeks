@@ -2,20 +2,20 @@ import s from './build.module.css';
 import { phoneImg, shotImg } from './showcase-img';
 
 /**
- * A moving strip of example sites and apps (public/images/build-showcase): websites in a browser frame, apps on a
+ * A moving strip of example sites and apps (public/images/build-showcase): websites as rounded screens, apps on a
  * phone. Decorative: screen readers get one sentence instead.
  */
-type Item = { kind: 'shot'; img: string; host: string; alt: string } | { kind: 'phone'; img: string; alt: string };
+type Item = { kind: 'shot'; img: string; alt: string } | { kind: 'phone'; img: string; alt: string };
 
 const items: Item[] = [
-  { kind: 'shot', img: 'artverse', host: 'artverse.remotegeeks.online', alt: 'A digital art marketplace' },
+  { kind: 'shot', img: 'artverse', alt: 'A digital art marketplace' },
   { kind: 'phone', img: 'pulseplay', alt: 'A music streaming app' },
-  { kind: 'shot', img: 'chronotask', host: 'chronotask.remotegeeks.online', alt: 'A task and project management site' },
-  { kind: 'shot', img: 'learnly', host: 'learnly.remotegeeks.online', alt: 'A learning dashboard for students' },
-  { kind: 'shot', img: 'nortravel', host: 'nortravel.remotegeeks.online', alt: 'A travel site for Norway and Iceland' },
-  { kind: 'shot', img: 'mediview', host: 'mediview.remotegeeks.online', alt: 'A patient portal for a clinic' },
+  { kind: 'shot', img: 'chronotask', alt: 'A task and project management site' },
+  { kind: 'shot', img: 'learnly', alt: 'A learning dashboard for students' },
+  { kind: 'shot', img: 'nortravel', alt: 'A travel site for Norway and Iceland' },
+  { kind: 'shot', img: 'mediview', alt: 'A patient portal for a clinic' },
   { kind: 'phone', img: 'taskflow', alt: 'A daily planner app' },
-  { kind: 'shot', img: 'pixelnest', host: 'pixelnest.remotegeeks.online', alt: 'A creative studio website' },
+  { kind: 'shot', img: 'pixelnest', alt: 'A creative studio website' },
 ];
 
 /** `first`: the copy on screen when the page opens. Its first few screens load straight away; everything else when it scrolls near. */
@@ -31,8 +31,7 @@ function Items({ first }: { first?: boolean }) {
           </div>
         ) : (
           <figure key={x.img} className={s.shot}>
-            <div className={s.shotBar}><i /><i /><i /><span>{x.host}</span></div>
-            <img {...shotImg(x.img, '(max-width: 640px) 320px, 480px')} alt="" {...load} />
+            <img {...shotImg(x.img, '(max-width: 640px) 336px, 528px')} alt="" {...load} />
           </figure>
         );
       })}
