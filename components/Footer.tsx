@@ -26,7 +26,8 @@ export function Footer({ site, cookieSettings = false }: { site: typeof SiteCont
         </div>
         <div className={styles.bottom}>
           <span>{site.footer.copyright}{cookieSettings && <> · <CookieSettingsLink /></>}</span>
-          <span>{site.tagline}</span>
+          {/* Set in code, not the CMS, so it shows everywhere */}
+          <span>A company by <b className={styles.parent}>Digital Otters</b></span>
         </div>
       </div>
     </footer>
