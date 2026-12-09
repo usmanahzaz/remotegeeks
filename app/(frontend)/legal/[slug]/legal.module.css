@@ -4,7 +4,7 @@
 .nav a:hover { background: var(--bg-2); color: var(--ink); }
 .nav a[aria-current='page'] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .doc { max-width: 720px; display: flex; flex-direction: column; gap: 14px; }
-.doc h1 { font: 400 clamp(36px, 4vw, 52px)/1.05 var(--font-display); letter-spacing: -0.04em; }
+.doc h1 { font: 800 clamp(36px, 4vw, 52px)/1.05 var(--font-display); letter-spacing: -0.04em; }
 .doc h2 { font-size: 18px; font-weight: 600; margin: 22px 0 6px; }
 .doc p { font-size: 15px; line-height: 1.7; color: var(--ink-2); }
 .doc section p + p { margin-top: 10px; }

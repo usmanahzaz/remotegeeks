@@ -1,7 +1,7 @@
 /* The Launchpad board: a canvas of project frames and app cards, and the app panel that opens beside it. */
 
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; }
-.head h1 { font: 400 34px/1.1 var(--font-display); letter-spacing: -0.03em; }
+.head h1 { font: 800 34px/1.1 var(--font-display); letter-spacing: -0.03em; }
 .head p { color: var(--muted); font-size: 14.5px; margin-top: 6px; }
 .headRight { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--ink-2); white-space: nowrap; }
@@ -36,7 +36,7 @@ a.chip:hover { border-color: var(--line-2); }
 
 /* Nothing deployed yet */
 .empty { margin: auto; width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 30px 26px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
-.empty h2 { font: 400 24px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.empty h2 { font: 800 24px/1.2 var(--font-display); letter-spacing: -0.02em; }
 .empty p { color: var(--muted); font-size: 14px; line-height: 1.55; }
 .emptySteps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 12.5px; color: var(--ink-2); }
 .emptySteps span { display: inline-flex; align-items: center; gap: 6px; }

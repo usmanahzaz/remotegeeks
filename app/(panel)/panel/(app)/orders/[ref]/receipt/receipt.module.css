@@ -3,7 +3,7 @@
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .logo { height: 24px; width: auto; }
 .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; color: var(--muted); }
-.meta strong { font: 400 28px/1.1 var(--font-display); letter-spacing: -0.03em; color: var(--ink); margin-bottom: 4px; }
+.meta strong { font: 800 28px/1.1 var(--font-display); letter-spacing: -0.03em; color: var(--ink); margin-bottom: 4px; }
 .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 14px; }
 .parties > div { display: flex; flex-direction: column; gap: 2px; }
 .parties span { color: var(--ink-2); }

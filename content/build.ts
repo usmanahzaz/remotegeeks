@@ -27,8 +27,8 @@ export const build = {
   },
   hero: {
     badge: { name: 'Geekie', text: 'The AI builder from RemoteGeeks' },
-    title: 'Describe it.',
-    titleAccent: 'We build it. You own it.',
+    title: 'Imagine.',
+    titleAccent: 'Build. Own.',
     lead: 'Websites, apps, dashboards and mobile apps from a few sentences. Live in minutes, and the code is yours to keep.',
     placeholders: [
       'A booking site for my barber shop with online payments',

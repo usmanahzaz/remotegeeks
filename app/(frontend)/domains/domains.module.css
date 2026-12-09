@@ -14,7 +14,7 @@
 .table small { color: var(--muted); font-size: 12px; margin-left: 2px; }
 .table s { color: var(--faint); margin-right: 4px; }
 .transfer { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; padding: 32px; border-radius: 20px; background: #fff; border: 1px solid var(--line); }
-.transfer h2 { font: 400 clamp(26px, 3vw, 36px)/1.1 var(--font-display); letter-spacing: -0.03em; margin: 6px 0; }
+.transfer h2 { font: 800 clamp(26px, 3vw, 36px)/1.1 var(--font-display); letter-spacing: -0.03em; margin: 6px 0; }
 .transfer p { color: var(--muted); max-width: 520px; }
 
 /* Search results (public search) */

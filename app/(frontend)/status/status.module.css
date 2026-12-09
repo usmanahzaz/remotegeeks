@@ -1,6 +1,6 @@
 .wrap { max-width: 820px; display: flex; flex-direction: column; gap: 22px; }
 .banner { display: flex; align-items: center; gap: 16px; padding: 22px 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
-.banner h1 { font: 500 clamp(24px, 3.2vw, 32px)/1.15 var(--font-display); letter-spacing: -0.02em; color: var(--ink); }
+.banner h1 { font: 700 clamp(24px, 3.2vw, 32px)/1.15 var(--font-display); letter-spacing: -0.02em; color: var(--ink); }
 .banner p { margin-top: 4px; font-size: 15px; color: var(--muted); }
 .banner .dot { width: 14px; height: 14px; flex: none; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }

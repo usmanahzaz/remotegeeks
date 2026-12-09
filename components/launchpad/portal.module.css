@@ -7,7 +7,7 @@
 .planCurrent { border-color: var(--green) !important; }
 .planTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .planTop strong { font-size: 17px; font-weight: 600; }
-.planPrice { font: 400 32px/1 var(--font-display); letter-spacing: -0.03em; }
+.planPrice { font: 800 32px/1 var(--font-display); letter-spacing: -0.03em; }
 .planPrice small { font: 400 13px var(--font-sans); color: var(--muted); margin-left: 4px; }
 .planLines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--ink-2); flex: 1; }
 .planLines li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
@@ -42,7 +42,7 @@
 .usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .usageItem { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .usageItem span { font-size: 13px; color: var(--muted); }
-.usageItem strong { font: 400 24px/1 var(--font-display); letter-spacing: -0.02em; }
+.usageItem strong { font: 800 24px/1 var(--font-display); letter-spacing: -0.02em; }
 .usageItem small { font-size: 12px; color: var(--faint); }
 .bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--ink); border-radius: 3px; transition: width 400ms var(--ease-out); }
@@ -111,7 +111,7 @@ a.option:hover { border-color: var(--ink); transform: translateY(-2px); box-shad
 /* App header + tabs */
 .appHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .appTitle { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.appTitle h1 { font: 400 30px/1.1 var(--font-display); letter-spacing: -0.03em; }
+.appTitle h1 { font: 800 30px/1.1 var(--font-display); letter-spacing: -0.03em; }
 .appTitle .mark { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
 .appSub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .appSub a { color: var(--ink-2); }

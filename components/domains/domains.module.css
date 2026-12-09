@@ -85,7 +85,7 @@
 .sumRow { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .sumRow span:first-child { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sumTotal { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; border-top: 1px solid var(--line); }
-.sumTotal strong { font: 400 32px/1 var(--font-display); letter-spacing: -0.03em; }
+.sumTotal strong { font: 800 32px/1 var(--font-display); letter-spacing: -0.03em; }
 .fine { font-size: 12px; color: var(--faint); line-height: 1.5; }
 
 /* Order progress */

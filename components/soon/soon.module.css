@@ -8,7 +8,7 @@
 
 .grid { position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(32px, 6vw, 88px); align-items: start; padding-top: clamp(24px, 6vh, 72px); padding-bottom: 64px; }
 .text { display: flex; flex-direction: column; gap: 22px; }
-.title { font: 400 clamp(44px, 6vw, 84px)/1 var(--font-display); letter-spacing: -0.045em; }
+.title { font: 800 clamp(44px, 6vw, 84px)/1 var(--font-display); letter-spacing: -0.045em; }
 .lead { font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 560px; }
 .perks { display: flex; flex-direction: column; gap: 12px; font-size: 16px; color: var(--ink-2); }
 .perks li { display: flex; align-items: center; gap: 12px; }
@@ -18,7 +18,7 @@
 .formCard { position: sticky; top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: clamp(24px, 3.4vw, 40px); box-shadow: var(--shadow-card); }
 .form { display: flex; flex-direction: column; gap: 18px; }
 .formHead { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
-.formTitle { font: 400 30px/1.1 var(--font-display); letter-spacing: -0.03em; }
+.formTitle { font: 800 30px/1.1 var(--font-display); letter-spacing: -0.03em; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .optional { color: var(--faint); font-weight: 400; }
 .invalid, .invalid:hover { border-color: var(--accent-2); }
@@ -29,7 +29,7 @@
 
 .success { min-height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
 .successIcon { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; }
-.successTitle { font: 400 28px/1.15 var(--font-display); letter-spacing: -0.03em; }
+.successTitle { font: 800 28px/1.15 var(--font-display); letter-spacing: -0.03em; }
 .successText { max-width: 340px; font-size: 16px; line-height: 1.55; color: var(--muted); }
 
 .foot { position: relative; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 24px; padding-bottom: 32px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }

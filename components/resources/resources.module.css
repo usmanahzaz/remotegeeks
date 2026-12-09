@@ -7,7 +7,7 @@
 .heroGlow img { width: 100%; height: 100%; object-fit: cover; }
 .heroInner { position: relative; display: flex; flex-wrap: wrap; gap: 56px; align-items: center; }
 .heroText { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
-.heroTitle { font: 400 clamp(44px, 5.6vw, 76px)/1.03 var(--font-display); letter-spacing: -0.045em; color: var(--ink); }
+.heroTitle { font: 800 clamp(44px, 5.6vw, 76px)/1.03 var(--font-display); letter-spacing: -0.045em; color: var(--ink); }
 .heroLead { max-width: 560px; font-size: 19px; line-height: 1.6; color: var(--muted); }
 .heroCtas { display: flex; flex-wrap: wrap; gap: 12px; }
 .heroMedia { flex: 1 1 480px; min-width: 0; }
@@ -61,7 +61,7 @@
   display: flex; flex-wrap: wrap; gap: 28px; align-items: center; justify-content: space-between;
 }
 .newsText { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
-.newsTitle { font: 400 clamp(24px, 2.8vw, 32px)/1.15 var(--font-display); letter-spacing: -0.03em; }
+.newsTitle { font: 800 clamp(24px, 2.8vw, 32px)/1.15 var(--font-display); letter-spacing: -0.03em; }
 .newsSub { font-size: 16px; color: var(--muted); }
 .form { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 360px; min-width: 0; max-width: 480px; }
 .formField { flex: 1 1 220px; min-width: 0; display: flex; }

@@ -22,11 +22,11 @@
 .cards { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 0; margin: -48px 18px 0; background: #fff; border-radius: 28px; box-shadow: 0 1px 3px rgba(60,64,67,0.15), 0 8px 30px -12px rgba(60,64,67,0.25); position: relative; }
 .card { display: flex; flex-direction: column; padding: 40px 30px 34px; border-radius: 28px; border: 2px solid transparent; min-width: 0; }
 .featured { border-color: #a8c7fa; box-shadow: inset 0 0 0 1px #d3e3fd; margin: -6px 0; padding-top: 46px; background: #fff; }
-.card h3 { font: 500 40px/1.1 var(--font-display); letter-spacing: -0.02em; color: #1f1f1f; margin: 0; }
+.card h3 { font: 700 40px/1.1 var(--font-display); letter-spacing: -0.02em; color: #1f1f1f; margin: 0; }
 .badgeRow { min-height: 36px; margin: 14px 0 10px; display: flex; align-items: center; }
 .badge { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; background: #e6f4ea; color: #137333; font-size: 14px; font-weight: 500; }
 .price { display: flex; align-items: baseline; gap: 10px; }
-.price strong { font: 500 40px/1 var(--font-display); letter-spacing: -0.02em; color: #1f1f1f; }
+.price strong { font: 700 40px/1 var(--font-display); letter-spacing: -0.02em; color: #1f1f1f; }
 .price s { color: #5f6368; font-size: 20px; }
 .unit { color: #444746; font-size: 17px; margin-top: 8px; }
 .cta { margin-top: 26px; height: 52px; border-radius: 999px; border: 1px solid #747775; display: flex; align-items: center; justify-content: center; color: #0b57d0; font-size: 16px; font-weight: 500; transition: background-color 160ms, box-shadow 160ms; }

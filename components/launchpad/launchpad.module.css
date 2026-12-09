@@ -12,7 +12,7 @@
 }
 .heroGrid { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 56px; align-items: center; }
 .heroText { display: flex; flex-direction: column; gap: 22px; }
-.heroTitle { font: 400 clamp(44px, 6vw, 84px)/1.02 var(--font-display); letter-spacing: -0.045em; }
+.heroTitle { font: 800 clamp(44px, 6vw, 84px)/1.02 var(--font-display); letter-spacing: -0.045em; }
 .heroLead { max-width: 560px; font-size: 19px; line-height: 1.6; color: var(--muted); }
 .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
 .heroNote { font-size: 14px; color: var(--faint); }
@@ -81,7 +81,7 @@
 .waysGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .way { padding: 28px; display: flex; flex-direction: column; gap: 14px; }
 .wayLabel { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--accent); }
-.wayTitle { font: 400 24px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.wayTitle { font: 800 24px/1.2 var(--font-display); letter-spacing: -0.02em; }
 .wayText { font-size: 15px; line-height: 1.55; color: var(--muted); flex: 1; }
 .wayTerm { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; font-size: 12.5px; line-height: 1.45; border-radius: 12px; margin-top: 6px; }
 .wayTerm span { overflow-wrap: anywhere; }

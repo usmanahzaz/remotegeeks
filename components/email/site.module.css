@@ -27,6 +27,6 @@
 
 .setup { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 40px; align-items: center; }
 .setupHead { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
-.setupHead h2 { font: 400 clamp(30px, 3.4vw, 44px)/1.08 var(--font-display); letter-spacing: -0.04em; }
+.setupHead h2 { font: 800 clamp(30px, 3.4vw, 44px)/1.08 var(--font-display); letter-spacing: -0.04em; }
 @media (max-width: 860px) { .setup { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .mail, .receipt { animation: none; } }
