@@ -86,6 +86,17 @@ export function Shell({
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setOpen(false); setMenu(false); }, [pathname]);
 
+  // Full-width pages (the Geekie workspace) start with the menu hidden. Hiding or showing it is remembered,
+  // separately for full-width pages and the rest. Desktop only: on small screens the menu is a drawer.
+  const wide = /^\/panel\/build\/\d+/.test(pathname);
+  const sideKey = wide ? 'rg-nav-wide' : 'rg-nav';
+  const [collapsed, setCollapsed] = useState(wide);
+  useEffect(() => {
+    const saved = window.localStorage.getItem(sideKey);
+    setCollapsed(saved ? saved === 'hidden' : wide);
+  }, [sideKey, wide]);
+  const toggleSide = () => setCollapsed((c) => { window.localStorage.setItem(sideKey, c ? 'shown' : 'hidden'); return !c; });
+
   useEffect(() => {
     if (!menu) return;
     const onDown = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
@@ -99,7 +110,7 @@ export function Shell({
   const current = items.find((i) => (i.href === '/panel' ? pathname === '/panel' : pathname.startsWith(i.href)));
 
   return (
-    <div className={s.shell}>
+    <div className={`${s.shell} ${collapsed ? s.shellCollapsed : ''}`}>
       {open && <div className={s.scrim} onClick={() => setOpen(false)} aria-hidden="true" />}
       <aside className={`${s.sidebar} ${open ? s.sidebarOpen : ''}`} aria-label="Portal navigation">
         <div className={s.sideTop}>
@@ -162,6 +173,9 @@ export function Shell({
             <button className={s.menuBtn} onClick={() => setOpen(true)} aria-label="Open navigation" aria-expanded={open}>
               <Icon name="menu" size={18} strokeWidth={2} />
             </button>
+            <button className={s.sideToggle} onClick={toggleSide} aria-label={collapsed ? 'Show the menu' : 'Hide the menu'} title={collapsed ? 'Show the menu' : 'Hide the menu'} aria-expanded={!collapsed}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9.5 4v16" /></svg>
+            </button>
             <span className={s.crumbs}>
               <span className={s.crumbOrg}>{organisation.name}</span>
               <span aria-hidden="true" className={s.crumbOrg}>/</span>
@@ -184,7 +198,7 @@ export function Shell({
             )}
           </div>
         </header>
-        <main className={s.content} key={pathname}>{children}</main>
+        <main className={`${s.content} ${wide ? s.contentWide : ''}`} key={pathname}>{children}</main>
       </div>
     </div>
   );

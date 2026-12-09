@@ -49,7 +49,8 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   const [needCredits, setNeedCredits] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<'preview' | 'code'>('preview');
-  const [device, setDevice] = useState<'desktop' | 'phone'>('desktop');
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
+  const [chatOpen, setChatOpen] = useState(true);
   const [reload, setReload] = useState(0);
   const [previewError, setPreviewError] = useState('');
   const [openFile, setOpenFile] = useState('src/App.jsx');
@@ -181,8 +182,8 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   const paths = Object.keys(files).sort();
 
   return (
-    <div className={s.builder}>
-      <aside className={s.chat}>
+    <div className={`${s.builder} ${chatOpen ? '' : s.chatHidden}`}>
+      <aside className={s.chat} hidden={!chatOpen}>
         <header className={s.chatHead}>
           <Link href="/panel/build" className={s.back} aria-label="All projects"><Icon name="arrow" size={16} style={{ transform: 'rotate(180deg)' }} /></Link>
           <div className={s.titleBox}>
@@ -275,6 +276,9 @@ export function Builder({ project, messages: initial, versions: initialVersions,
 
       <section className={s.stage}>
         <div className={s.toolbar}>
+          <button type="button" className={s.chatToggle} aria-label={chatOpen ? 'Hide the chat' : 'Show the chat'} aria-pressed={!chatOpen} title={chatOpen ? 'Hide the chat for a bigger preview' : 'Show the chat'} onClick={() => setChatOpen((o) => !o)}>
+            <BuildIcon name="sidebar" size={17} />{!chatOpen && <span>Chat</span>}
+          </button>
           <div className={s.tabs} role="tablist" aria-label="View">
             <button type="button" role="tab" aria-selected={view === 'preview'} className={view === 'preview' ? s.tabOn : ''} onClick={() => setView('preview')}>Preview</button>
             <button type="button" role="tab" aria-selected={view === 'code'} className={view === 'code' ? s.tabOn : ''} onClick={() => setView('code')}>Code</button>
@@ -286,8 +290,9 @@ export function Builder({ project, messages: initial, versions: initialVersions,
           )}
           {view === 'preview' && (
             <div className={s.tools}>
-              <button type="button" aria-label="Desktop size" aria-pressed={device === 'desktop'} className={device === 'desktop' ? s.toolOn : ''} onClick={() => setDevice('desktop')}><Icon name="layout" size={17} /></button>
-              <button type="button" aria-label="Phone size" aria-pressed={device === 'phone'} className={device === 'phone' ? s.toolOn : ''} onClick={() => setDevice('phone')}><BuildIcon name="phone" size={17} /></button>
+              <button type="button" aria-label="Desktop size" title="Desktop" aria-pressed={device === 'desktop'} className={device === 'desktop' ? s.toolOn : ''} onClick={() => setDevice('desktop')}><BuildIcon name="monitor" size={17} /></button>
+              <button type="button" aria-label="Tablet size" title="Tablet" aria-pressed={device === 'tablet'} className={device === 'tablet' ? s.toolOn : ''} onClick={() => setDevice('tablet')}><BuildIcon name="tablet" size={17} /></button>
+              <button type="button" aria-label="Phone size" title="Phone" aria-pressed={device === 'phone'} className={device === 'phone' ? s.toolOn : ''} onClick={() => setDevice('phone')}><BuildIcon name="phone" size={17} /></button>
               <button type="button" aria-label="Reload preview" onClick={() => setReload((n) => n + 1)}><Icon name="backup" size={17} /></button>
             </div>
           )}
@@ -301,7 +306,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
         </div>
 
         {view === 'preview' ? (
-          <div className={`${s.previewArea} ${device === 'phone' ? s.phoneArea : ''}`}>
+          <div className={`${s.previewArea} ${device !== 'desktop' ? s.deviceArea : ''}`}>
             {version > 0 ? (
               <iframe
                 key={`${version}-${reload}`}
@@ -309,7 +314,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
                 title={`${project.name} preview`}
                 src={`${previewOrigin}/api/build/preview`}
                 sandbox={previewOrigin ? undefined : 'allow-scripts allow-forms allow-popups allow-modals'}
-                className={`${s.frame} ${device === 'phone' ? s.phone : ''}`}
+                className={`${s.frame} ${device === 'phone' ? s.phone : device === 'tablet' ? s.tablet : s.desktop}`}
               />
             ) : (
               <div className={s.placeholder}><span className={s.spinner} aria-hidden="true" />Your first version is being built…</div>

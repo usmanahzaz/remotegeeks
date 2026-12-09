@@ -52,7 +52,12 @@
 .meter i { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background-color 240ms var(--ease-out); }
 
 /* ---------- App shell ---------- */
-.shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); background: var(--bg); }
+.shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); background: var(--bg); transition: grid-template-columns 280ms var(--ease-out); }
+/* Menu hidden (desktop): the page takes the full width */
+@media (min-width: 961px) {
+  .shellCollapsed { grid-template-columns: 0 minmax(0, 1fr); }
+  .shellCollapsed .sidebar { visibility: hidden; overflow: hidden; padding-left: 0; padding-right: 0; border-right: 0; }
+}
 .sidebar {
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 20px;
   padding: 20px 14px; border-right: 1px solid var(--line); background: var(--bg);
@@ -110,6 +115,11 @@
 .crumbs { font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; min-width: 0; white-space: nowrap; }
 .crumbs strong { color: var(--ink); font-weight: 600; }
 .content { padding: 36px 32px 64px; width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 28px; }
+/* Full-width pages: no max width, slim padding */
+.contentWide { max-width: none; padding: 16px 20px; }
+.sideToggle { display: flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; margin-left: -8px; transition: background-color 140ms ease, color 140ms ease; }
+.sideToggle:hover { background: var(--bg-2); color: var(--ink); }
+.sideToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .menuBtn { display: none; }
 .newWrap { position: relative; }
 .newWrap > .btn svg, .newWrap > button svg { margin-left: -2px; }
@@ -129,6 +139,7 @@
   .sidebar { position: fixed; z-index: 40; inset: 0 auto 0 0; width: 272px; transform: translateX(-100%); transition: transform 320ms var(--ease-out); box-shadow: var(--shadow-pop); }
   .sidebarOpen { transform: none; }
   .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(20, 20, 19, 0.3); animation: rg-fade 200ms ease both; }
+  .sideToggle { display: none; }
   .menuBtn { display: flex; width: 38px; height: 38px; align-items: center; justify-content: center; border: 1px solid var(--line-2); border-radius: 9px; background: var(--surface); cursor: pointer; }
   .topbar { padding: 0 16px; }
   .closeBtn { display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
