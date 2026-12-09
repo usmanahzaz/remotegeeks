@@ -241,15 +241,14 @@
 }
 @media (min-width: 961px) and (min-height: 700px) { .deckCard { position: sticky; top: calc(104px + var(--i) * 22px); } }
 .tone_light { background: var(--surface); }
-.tone_soft { background: #f6ebe3; border-color: #ecd9cc; }
+.tone_soft { background: var(--bg-2); border-color: var(--line-2); }
 .tone_accent { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tone_green { background: #35502c; border-color: #35502c; color: #fff; }
 .tone_dark { background: var(--ink); border-color: var(--ink); color: #fff; }
 .deckMain { display: flex; flex-direction: column; align-items: flex-start; }
 .deckName { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .deckName h3 { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .deckName svg { color: var(--accent); }
-.tone_accent .deckName svg, .tone_green .deckName svg, .tone_dark .deckName svg { color: currentColor; opacity: 0.85; }
+.tone_accent .deckName svg, .tone_dark .deckName svg { color: currentColor; opacity: 0.85; }
 .deckBadge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #fff; color: var(--accent); }
 .deckPrice { margin: 14px 0 6px; font-size: clamp(52px, 6vw, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.05em; }
 .deckPrice span { font-size: 0.36em; letter-spacing: -0.01em; font-weight: 500; margin-left: 2px; }
@@ -259,12 +258,12 @@
 .deckList { display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.45; }
 .deckList li { display: flex; gap: 10px; align-items: flex-start; }
 .deckList svg { flex: none; margin-top: 2px; color: var(--green); }
-.tone_accent .deckList svg, .tone_green .deckList svg, .tone_dark .deckList svg { color: #fff; }
+.tone_accent .deckList svg, .tone_dark .deckList svg { color: #fff; }
 .tone_dark .deckList svg { color: var(--green-light); }
 .deckMissing { opacity: 0.6; }
 .deckMissing span { width: 16px; flex: none; text-align: center; }
 .deckSmall { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px solid currentColor; border-color: rgba(20, 20, 19, 0.12); font-size: 13px; line-height: 1.5; opacity: 0.75; }
-.tone_accent .deckSmall, .tone_green .deckSmall, .tone_dark .deckSmall { border-color: rgba(255, 255, 255, 0.25); opacity: 0.85; }
+.tone_accent .deckSmall, .tone_dark .deckSmall { border-color: rgba(255, 255, 255, 0.25); opacity: 0.85; }
 @media (max-width: 640px) {
   .deckCard { grid-template-columns: 1fr; padding: 26px 22px; gap: 20px; }
   .deckBtn { margin-top: 0; }

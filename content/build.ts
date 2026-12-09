@@ -7,7 +7,7 @@ import type { BuildIconName } from '@/components/build/BuildIcon';
 export type BuildPlan = {
   name: string;
   /** Card colour in the stacked plan cards on the home page */
-  tone: 'light' | 'soft' | 'accent' | 'green' | 'dark';
+  tone: 'light' | 'soft' | 'accent' | 'dark';
   icon: BuildIconName;
   price: string;
   period: string;
@@ -85,7 +85,7 @@ export const build = {
         small: ['"Built with RemoteGeeks" badge', 'Top-up: 15 messages for $4.99'], cta: 'Start for $1.99',
       },
       {
-        name: 'Starter', tone: 'soft', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'],
+        name: 'Starter', tone: 'light', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'],
         features: ['Database and user sign-in', 'Your own domain', 'Your code: download and GitHub', 'Installable on phones', 'No badge'],
         small: ['Live sites: 3', 'Top-up: 30 messages for $10'], cta: 'Choose Starter',
       },
@@ -95,7 +95,7 @@ export const build = {
         small: ['Live sites: 10', 'Mobile apps: 1 · App Store builds: 10 a month', 'Opus message counts as 2'], cta: 'Choose Pro',
       },
       {
-        name: 'Business', tone: 'green', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
+        name: 'Business', tone: 'soft', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
         features: ['Everything in Pro', 'Team members', 'Priority human help'],
         small: ['Live sites: unlimited (fair use)', 'Mobile apps: 3 · App Store builds: 10 a month'], cta: 'Choose Business',
       },
