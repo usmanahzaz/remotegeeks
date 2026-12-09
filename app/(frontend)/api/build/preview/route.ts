@@ -110,6 +110,9 @@ async function run(files, deps, project) {
   window.__PREVIEW__ = true;
   const title = (files['index.html'] || '').match(/<title>([^<]*)<\\/title>/);
   if (title) document.title = title[1];
+  // The site's Google Fonts (link tags in its index.html), so the preview shows the real typefaces
+  const siteHead = new DOMParser().parseFromString(files['index.html'] || '', 'text/html').head;
+  for (const l of siteHead.querySelectorAll('link[href^="https://fonts.googleapis.com/"], link[href^="https://fonts.gstatic.com"]')) document.head.appendChild(document.importNode(l, true));
   try {
     await import(out);
     statusEl.style.display = 'none';
