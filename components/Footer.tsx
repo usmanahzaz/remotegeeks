@@ -12,6 +12,11 @@ export function Footer({ site, cookieSettings = false }: { site: typeof SiteCont
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={site.logo} alt={site.name} />
             <span>{site.description}</span>
+            {/* Set in code, not the CMS, so it shows everywhere */}
+            <p className={styles.parent}>
+              <span className={styles.parentMark} aria-hidden="true" />
+              <span>A <a href="https://remotegeeks.com/" className={styles.parentLink}>Digital Otters</a> Company</span>
+            </p>
           </div>
           <div className={styles.cols}>
             {site.footer.columns.map((col) => (
@@ -26,8 +31,6 @@ export function Footer({ site, cookieSettings = false }: { site: typeof SiteCont
         </div>
         <div className={styles.bottom}>
           <span>{site.footer.copyright}{cookieSettings && <> · <CookieSettingsLink /></>}</span>
-          {/* Set in code, not the CMS, so it shows everywhere */}
-          <span>A <b className={styles.parent}>Digital Otters</b> Company</span>
         </div>
       </div>
     </footer>

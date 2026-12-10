@@ -1,7 +1,7 @@
 .footer { border-top: 1px solid var(--line); padding: 72px 0 40px; background: var(--bg); }
 .inner { display: flex; flex-direction: column; gap: 56px; }
 .top { display: flex; flex-wrap: wrap; gap: 48px; justify-content: space-between; }
-.brand { display: flex; flex-direction: column; gap: 16px; max-width: 300px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.brand { display: flex; flex-direction: column; gap: 16px; max-width: 340px; font-size: 14px; line-height: 1.6; color: var(--muted); }
 .brand img { height: 22px; width: auto; align-self: flex-start; }
 .cols { display: flex; flex-wrap: wrap; gap: 64px; font-size: 14px; }
 .col { display: flex; flex-direction: column; gap: 12px; }
@@ -12,5 +12,16 @@
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
   padding-top: 24px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted);
 }
-.parent { font-weight: 600; color: var(--ink-2); }
+.parent {
+  margin: 12px 0 0; display: flex; align-items: center; gap: 14px;
+  font-family: var(--font-display); font-size: 22px; font-weight: 500; line-height: 1.25;
+  letter-spacing: -0.01em; color: var(--muted);
+}
+.parentMark { flex: none; width: 28px; height: 2px; border-radius: 2px; background: var(--accent); }
+.parentLink {
+  color: var(--ink); font-weight: 700; padding-bottom: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 100% / 100% 2px;
+  transition: color 160ms ease, background-size 240ms var(--ease-out);
+}
+.parentLink:hover { color: var(--accent); background-size: 100% 3px; }
 @media (max-width: 640px) { .cols { gap: 40px; } }
