@@ -318,13 +318,18 @@ function ConnectAfter({ projectId, domains }: { projectId: number; domains: stri
 
 function Popup({ title, sub, icon, onClose, wide, children }: { title: string; sub: string; icon: BuildIconName; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  // The latest onClose, without re-running the effect below: it runs once, when the popup opens, so typing in a
+  // field inside (which re-renders the panel) never moves focus back to the dialog
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    box.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const first = box.current?.querySelector<HTMLElement>('input:not([type=hidden]):not([type=radio]):not([type=checkbox]), textarea, select');
+    (first ?? box.current)?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return (
     <div className={l.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`${l.popup} ${wide ? l.popupWide : ''}`}>
