@@ -46,6 +46,8 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
   const [pending, setPending] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [searchFor, setSearchFor] = useState('');
   const cart = useCart();
 
   // Reload when the site goes live (connecting needs a live site)
@@ -93,136 +95,150 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
   const cartTotal = cart.lines.reduce((sum, x) => sum + lineTotal(x), 0);
   const canConnectNow = data.canConnect && data.canManage && live;
 
+  const siteHost = data.site.url?.replace(/^https:\/\//, '') ?? '';
+  const openConnect = () => { setConnectTo(data.domains.find((d) => !onSite.has(d.name))?.name ?? ''); setActionError(''); setModal('connect'); };
+  const search = () => { setSearchFor(query.trim()); setModal('domain'); };
+
   return (
     <div className={l.panel}>
-      <p className={l.lead}>Your RemoteGeeks products, right here. Same prices and checkout as your portal, and everything you buy shows there too.</p>
       {actionError && <p className={l.error} role="alert">{actionError}</p>}
 
       {ready.map((d) => (
-        <div key={d} className={l.ready} role="status">
-          <Icon name="check" size={16} strokeWidth={2.2} />
-          <span><strong>{d}</strong> is registered. Connect it to this site?</span>
-          {canConnectNow
-            ? <button type="button" className="btn btn--dark btn--sm" disabled={!!busy} onClick={() => void connect(d)}>{busy === `connect:${d}` ? 'Connecting…' : 'Connect'}</button>
-            : <span className={l.muted}>{!live ? 'Put the site live first.' : 'Needs the Starter plan.'}</span>}
-          <button type="button" className={l.textBtn} onClick={() => forget(d)}>Not now</button>
+        <div key={d} className={l.banner} role="status">
+          <span className={`${l.tint} ${l.tintGreen}`}><Icon name="check" size={16} strokeWidth={2.2} /></span>
+          <div className={l.grow}><strong className={l.title}>{d} is ready</strong><span className={l.sub}>{canConnectNow ? 'Connect it to this site?' : !live ? 'Put the site live, then connect it.' : 'Connecting needs the Starter plan.'}</span></div>
+          {canConnectNow && <button type="button" className={l.primarySm} disabled={!!busy} onClick={() => void connect(d)}>{busy === `connect:${d}` ? 'Connecting…' : 'Connect'}</button>}
+          <button type="button" className={l.iconBtn} aria-label={`Dismiss ${d}`} onClick={() => forget(d)}><Icon name="close" size={14} strokeWidth={2} /></button>
         </div>
       ))}
       {registering.length > 0 && (
-        <p className={l.muted} role="status"><span className={l.spinner} aria-hidden="true" />Registering {registering.join(', ')}. We’ll offer to connect it here when it’s ready. <button type="button" className={l.textBtn} onClick={() => void reload()}>Check now</button></p>
+        <div className={l.banner} role="status">
+          <span className={`${l.tint} ${l.tintAccent}`}><span className={l.spinner} aria-hidden="true" /></span>
+          <div className={l.grow}><strong className={l.title}>Registering {registering.join(', ')}</strong><span className={l.sub}>We’ll offer to connect it here when it’s ready.</span></div>
+          <button type="button" className={l.textBtn} onClick={() => void reload()}>Refresh</button>
+        </div>
       )}
 
-      {/* ---------- This site ---------- */}
-      <section className={l.section}>
-        <h3 className={l.label}>This site’s address</h3>
-        <div className={l.card}>
-          <div className={l.row}>
-            <span className={l.icon}><Icon name="globe" size={18} /></span>
-            <div className={l.grow}>
-              {data.site.url && live
-                ? <a href={data.site.url} target="_blank" rel="noopener noreferrer" className={l.strong}>{data.site.url.replace(/^https:\/\//, '')}</a>
-                : <span className={l.strong}>Not live yet</span>}
-              <span className={l.sub}>{live ? 'Free RemoteGeeks address' : 'Put the site live to get its address'}</span>
-            </div>
-            {!live && data.canManage && <button type="button" className="btn btn--dark btn--sm" onClick={onGoLive}>Go live</button>}
+      {/* ---------- Your site ---------- */}
+      <section className={l.hero}>
+        <div className={l.heroTop}>
+          <span className={`${l.tint} ${live ? l.tintGreen : l.tintGrey}`}><Icon name="globe" size={18} /></span>
+          <div className={l.grow}>
+            <span className={l.eyebrow}>{live ? 'Your site is live' : 'Not live yet'}</span>
+            {live && siteHost
+              ? <a href={data.site.url!} target="_blank" rel="noopener noreferrer" className={l.heroUrl} title={siteHost}>{siteHost}</a>
+              : <span className={l.heroUrl}>Put the site live to get its address</span>}
           </div>
-          {data.siteDomains.map((d) => (
-            <div key={d.id} className={l.domain}>
-              <div className={l.row}>
-                <span className={`${l.dot} ${d.state === 'connected' ? l.dotOk : d.state === 'paused' || d.state === 'wrong' ? l.dotWarn : l.dotWait}`} aria-hidden="true" />
-                <div className={l.grow}>
-                  <span className={l.strong}>{d.state === 'connected' ? <a href={`https://${d.hostname}`} target="_blank" rel="noopener noreferrer">{d.hostname}</a> : d.hostname}</span>
-                  <span className={l.sub}>{d.note}</span>
+          {live && data.site.url && <a href={data.site.url} target="_blank" rel="noopener noreferrer" className={l.iconBtn} aria-label="Open the live site"><Icon name="arrow" size={15} style={{ transform: 'rotate(-45deg)' }} /></a>}
+        </div>
+
+        {data.siteDomains.length > 0 && (
+          <ul className={l.domainList}>
+            {data.siteDomains.map((d) => (
+              <li key={d.id} className={l.domainItem}>
+                <div className={l.domainHead}>
+                  <span className={`${l.status} ${d.state === 'connected' ? l.statusOk : d.state === 'paused' || d.state === 'wrong' ? l.statusWarn : l.statusWait}`}>{d.state === 'connected' ? 'Connected' : d.state === 'securing' ? 'Securing' : d.state === 'paused' ? 'Paused' : d.state === 'wrong' ? 'Check DNS' : 'Waiting'}</span>
+                  {d.state === 'connected' ? <a href={`https://${d.hostname}`} target="_blank" rel="noopener noreferrer" className={l.domainName}>{d.hostname}</a> : <span className={l.domainName}>{d.hostname}</span>}
                 </div>
-              </div>
-              {d.records.length > 0 && (
-                <table className={l.records}>
-                  <thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead>
-                  <tbody>{d.records.map((r, i) => <tr key={i}><td>{r.type}</td><td><code>{r.host || '@'}</code></td><td><code>{r.value}</code></td></tr>)}</tbody>
-                </table>
-              )}
-              <div className={l.actions}>
-                {d.state !== 'connected' && d.state !== 'paused' && <button type="button" className={l.textBtn} disabled={!!busy} onClick={() => void run(`check:${d.id}`, () => checkSiteDomain(projectId, d.id))}>{busy === `check:${d.id}` ? 'Checking…' : 'Check now'}</button>}
-                {d.auto && (d.state === 'waiting' || d.state === 'wrong') && data.canManage && <button type="button" className={l.textBtn} disabled={!!busy} onClick={() => void run(`fix:${d.id}`, () => fixSiteDomainDns(projectId, d.id))}>{busy === `fix:${d.id}` ? 'Setting up…' : 'Set up DNS for me'}</button>}
-                {data.canManage && <button type="button" className={l.textBtn} disabled={!!busy} onClick={() => { if (window.confirm(`Remove ${d.hostname} from this site? The domain stays in your account.`)) void run(`rm:${d.id}`, () => removeSiteDomain(projectId, d.id)); }}>Remove</button>}
-              </div>
-            </div>
-          ))}
-          <div className={l.cardFoot}>
-            {!data.canConnect ? (
-              <span className={l.sub}>Your own domain on this site comes with Starter and up. <Link href={`/panel/build/plans?project=${projectId}`} className="link-inline">See plans</Link></span>
-            ) : !data.canManage ? (
-              <span className={l.sub}>Owners and developers can connect domains.</span>
-            ) : (
-              <button type="button" className="btn btn--light btn--sm" disabled={!live} title={live ? undefined : 'Put the site live first'} onClick={() => { setConnectTo(data.domains.find((d) => !onSite.has(d.name))?.name ?? ''); setActionError(''); setModal('connect'); }}>
-                <BuildIcon name="link" size={15} />Connect a domain
-              </button>
-            )}
-          </div>
+                <p className={l.sub}>{d.note}</p>
+                {d.records.length > 0 && (
+                  <div className={l.records}>
+                    {d.records.map((r, i) => (
+                      <div key={i} className={l.record}>
+                        <span className={l.recordType}>{r.type}</span>
+                        <div className={l.grow}><span className={l.recordLabel}>Name</span><code>{r.host || '@'}</code><span className={l.recordLabel}>Value</span><code>{r.value}</code></div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className={l.domainActions}>
+                  {d.state !== 'connected' && d.state !== 'paused' && <button type="button" className={l.tonalSm} disabled={!!busy} onClick={() => void run(`check:${d.id}`, () => checkSiteDomain(projectId, d.id))}>{busy === `check:${d.id}` ? 'Checking…' : 'Check now'}</button>}
+                  {d.auto && (d.state === 'waiting' || d.state === 'wrong') && data.canManage && <button type="button" className={l.tonalSm} disabled={!!busy} onClick={() => void run(`fix:${d.id}`, () => fixSiteDomainDns(projectId, d.id))}>{busy === `fix:${d.id}` ? 'Setting up…' : 'Set up DNS for me'}</button>}
+                  {data.canManage && <button type="button" className={l.textBtn} disabled={!!busy} onClick={() => { if (window.confirm(`Remove ${d.hostname} from this site? The domain stays in your account.`)) void run(`rm:${d.id}`, () => removeSiteDomain(projectId, d.id)); }}>Remove</button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className={l.heroFoot}>
+          {!data.canConnect ? (
+            <>
+              <span className={l.sub}>Use your own domain, like <strong>yourname.com</strong>, on Starter and up.</span>
+              <Link href={`/panel/build/plans?project=${projectId}`} className={l.tonalSm}>See plans</Link>
+            </>
+          ) : !data.canManage ? (
+            <span className={l.sub}>Owners and developers can connect domains.</span>
+          ) : (
+            <button type="button" className={l.connectBtn} disabled={!live} onClick={openConnect}>
+              <BuildIcon name="link" size={16} />{data.siteDomains.length ? 'Connect another domain' : 'Connect your own domain'}
+            </button>
+          )}
+          {data.canConnect && data.canManage && !live && <span className={l.sub}>Put the site live first.</span>}
         </div>
       </section>
 
       {/* ---------- Domains ---------- */}
       <section className={l.section}>
-        <h3 className={l.label}>Domains</h3>
-        <div className={l.card}>
-          <div className={l.row}>
-            <span className={l.icon}><Icon name="search" size={18} /></span>
-            <div className={l.grow}>
-              <span className={l.strong}>Find a domain</span>
-              <span className={l.sub}>{data.domainSuggestions.length ? `${data.domainSuggestions.slice(0, 3).map((x) => `${x.extension} ${formatUsd(x.price)}`).join(' · ')}` : 'Register a new address'}</span>
-            </div>
-            <button type="button" className="btn btn--dark btn--sm" onClick={() => setModal('domain')}>Search</button>
+        <div className={l.sectionHead}><h3>Domains</h3><span>Same prices as your portal</span></div>
+        <form className={l.searchBox} role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
+          <Icon name="search" size={18} />
+          <label htmlFor="lp-domain" className="sr-only">Find a domain</label>
+          <input id="lp-domain" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find your perfect domain" autoCapitalize="none" spellCheck={false} />
+          <button type="submit" className={l.primarySm}>Search</button>
+        </form>
+        {data.domainSuggestions.length > 0 && (
+          <div className={l.tlds}>
+            {data.domainSuggestions.slice(0, 4).map((x) => <span key={x.extension} className={l.tld}><strong>{x.extension}</strong>{formatUsd(x.price)}</span>)}
           </div>
-          {data.domains.map((d) => (
-            <div key={d.name} className={l.row}>
-              <span className={l.icon}><Icon name="globe" size={16} /></span>
-              <div className={l.grow}><span className={l.strong}>{d.name}</span><span className={l.sub}>{onSite.has(d.name) ? 'On this site' : 'In your account'}</span></div>
-              <Link href={`/panel/domains/${d.name}`} className={l.chip}>DNS</Link>
-              {canConnectNow && !onSite.has(d.name) && <button type="button" className={l.chip} disabled={!!busy} onClick={() => void connect(d.name)}>{busy === `connect:${d.name}` ? 'Connecting…' : 'Use here'}</button>}
-            </div>
-          ))}
-        </div>
+        )}
+        {data.domains.length > 0 && (
+          <div className={l.list}>
+            {data.domains.map((d) => (
+              <div key={d.name} className={l.row}>
+                <span className={`${l.tint} ${l.tintAccent}`}><Icon name="globe" size={16} /></span>
+                <div className={l.grow}><span className={l.title}>{d.name}</span><span className={l.sub}>{onSite.has(d.name) ? 'On this site' : 'In your account'}</span></div>
+                {canConnectNow && !onSite.has(d.name) && <button type="button" className={l.tonalSm} disabled={!!busy} onClick={() => void connect(d.name)}>{busy === `connect:${d.name}` ? 'Connecting…' : 'Use here'}</button>}
+                <Link href={`/panel/domains/${d.name}`} className={l.iconBtn} aria-label={`Manage ${d.name}`} title="DNS and settings"><Icon name="chevron" size={15} style={{ transform: 'rotate(-90deg)' }} /></Link>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* ---------- Email ---------- */}
       <section className={l.section}>
-        <h3 className={l.label}>Email</h3>
-        <div className={l.card}>
-          <div className={l.row}>
-            <span className={l.icon}><Icon name="mail" size={18} /></span>
-            <div className={l.grow}><span className={l.strong}>Premium Email</span><span className={l.sub}>{cheapestEmail != null ? `From ${formatUsd(cheapestEmail)} per mailbox a month` : 'Opening shortly'}</span></div>
-            <button type="button" className="btn btn--light btn--sm" disabled={!data.emailPlans.length || !data.canBuy} title={data.canBuy ? undefined : 'Owners and billing members can buy'} onClick={() => setModal('email')}>Set up</button>
-          </div>
-          <div className={l.row}>
-            <span className={l.icon}><Icon name="layout" size={18} /></span>
-            <div className={l.grow}><span className={l.strong}>Google Workspace</span><span className={l.sub}>{cheapestWorkspace != null ? `Gmail, Drive and Meet · from ${formatUsd(cheapestWorkspace)} per user a month` : 'Opening shortly'}</span></div>
-            <button type="button" className="btn btn--light btn--sm" disabled={!data.workspacePlans.length || !data.canBuy} title={data.canBuy ? undefined : 'Owners and billing members can buy'} onClick={() => setModal('workspace')}>Set up</button>
-          </div>
+        <div className={l.sectionHead}><h3>Email for your domain</h3></div>
+        <div className={l.list}>
+          <Row icon={<Icon name="mail" size={17} />} tint={l.tintBlue} title="Premium Email" sub={cheapestEmail != null ? `From ${formatUsd(cheapestEmail)} per mailbox / month` : 'Coming soon'} disabled={!data.emailPlans.length || !data.canBuy} onClick={() => setModal('email')} />
+          <Row icon={<Icon name="layout" size={17} />} tint={l.tintGreen} title="Google Workspace" sub={cheapestWorkspace != null ? `Gmail, Drive, Meet · from ${formatUsd(cheapestWorkspace)} per user / month` : 'Coming soon'} disabled={!data.workspacePlans.length || !data.canBuy} onClick={() => setModal('workspace')} />
         </div>
+        {!data.canBuy && <p className={l.note}>Owners and billing members can buy.</p>}
       </section>
 
       {/* ---------- Account ---------- */}
       <section className={l.section}>
-        <h3 className={l.label}>From your account</h3>
-        <div className={l.tiles}>
-          <Link href="/panel/support" className={l.tile}><Icon name="headset" size={18} /><strong>Get help</strong><span>Open a ticket</span></Link>
-          <Link href="/panel/orders" className={l.tile}><BuildIcon name="cart" size={18} /><strong>Orders</strong><span>What you’ve bought</span></Link>
-          <Link href="/panel/billing" className={l.tile}><Icon name="file" size={18} /><strong>Billing</strong><span>Invoices, card</span></Link>
+        <div className={l.sectionHead}><h3>Your account</h3></div>
+        <div className={l.list}>
+          <Row icon={<Icon name="headset" size={17} />} tint={l.tintGrey} title="Get help" sub="Talk to a RemoteGeeks engineer" href="/panel/support" />
+          <Row icon={<BuildIcon name="cart" size={17} />} tint={l.tintGrey} title="Orders" sub="Everything you’ve bought" href="/panel/orders" />
+          <Row icon={<Icon name="file" size={17} />} tint={l.tintGrey} title="Billing" sub="Invoices and payment card" href="/panel/billing" />
         </div>
       </section>
 
+      <p className={l.footnote}><Icon name="lock" size={13} />Same cart, prices and secure checkout as your RemoteGeeks portal.</p>
+
       {cart.ready && cart.lines.length > 0 && modal === null && (
         <div className={l.cartBar} role="region" aria-label="Cart">
-          <BuildIcon name="cart" size={18} />
-          <span className={l.grow}><strong>Cart</strong> · {cart.lines.length} domain{cart.lines.length > 1 ? 's' : ''} · {formatUsd(cartTotal)}</span>
-          <button type="button" className="btn btn--light btn--sm" onClick={() => setModal('checkout')}>Checkout</button>
+          <span className={l.cartIcon}><BuildIcon name="cart" size={17} /><span>{cart.lines.length}</span></span>
+          <span className={l.cartText}><strong>{formatUsd(cartTotal)}</strong><span>{cart.lines.map((x) => x.domain).join(', ')}</span></span>
+          <button type="button" className={l.cartBtn} onClick={() => setModal('checkout')}>Checkout</button>
         </div>
       )}
 
       {modal === 'domain' && (
         <Popup title="Find a domain" sub="Same prices as Portal › Domains" icon="search" onClose={() => setModal(null)} wide>
-          <DomainSearch initialMode="register" suggestions={data.domainSuggestions} canBuy={data.canBuy} onCheckout={() => setModal('checkout')} />
+          <DomainSearch initialMode="register" initialQuery={searchFor || undefined} suggestions={data.domainSuggestions} canBuy={data.canBuy} onCheckout={() => setModal('checkout')} />
         </Popup>
       )}
       {modal === 'checkout' && (
@@ -267,6 +283,18 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
       )}
     </div>
   );
+}
+
+function Row({ icon, tint, title, sub, onClick, href, disabled }: { icon: ReactNode; tint: string; title: string; sub: string; onClick?: () => void; href?: string; disabled?: boolean }) {
+  const inner = (
+    <>
+      <span className={`${l.tint} ${tint}`}>{icon}</span>
+      <span className={l.grow}><span className={l.title}>{title}</span><span className={l.sub}>{sub}</span></span>
+      {!disabled && <Icon name="chevron" size={15} className={l.chev} style={{ transform: 'rotate(-90deg)' }} />}
+    </>
+  );
+  if (href) return <Link href={href} className={`${l.row} ${l.rowLink}`}>{inner}</Link>;
+  return <button type="button" className={`${l.row} ${l.rowLink}`} disabled={disabled} onClick={onClick}>{inner}</button>;
 }
 
 /** "Connect to this site when it's registered": remembered in this browser, offered on the Launchpad tab later. */
@@ -326,23 +354,27 @@ export function AddonsPanel({ projectId }: { projectId: number }) {
   };
   return (
     <div className={l.panel}>
-      <div className={l.beta}>
-        <span className={l.betaTag}>BETA</span>
-        <p>We’re building these add-ons now. Tap <strong>Notify me</strong> and we’ll let you know when one is ready for your site.</p>
+      <div className={l.addonsHero}>
+        <span className={l.betaTag}>Beta</span>
+        <strong>Add-ons are on the way</strong>
+        <p>Extra power for your site, built by RemoteGeeks. Tap <b>Notify me</b> and we’ll tell you the day one is ready.</p>
       </div>
       {error && <p className={l.error} role="alert">{error}</p>}
-      {ADDONS.map((a) => (
-        <div key={a.key} className={l.addon}>
-          <span className={l.addonIcon}><BuildIcon name={ADDON_ICONS[a.icon]} size={20} /></span>
-          <div className={l.grow}>
-            <span className={l.addonTitle}><strong>{a.title}</strong><span className={l.soon}>Coming soon · Beta</span></span>
-            <span className={l.sub}>{a.text}</span>
-          </div>
-          {asked.has(a.key)
-            ? <span className={l.noted}><Icon name="check" size={14} strokeWidth={2.4} />We’ll let you know</span>
-            : <button type="button" className={l.chip} onClick={() => void notify(a.key)}>Notify me</button>}
-        </div>
-      ))}
+      <div className={l.addons}>
+        {ADDONS.map((a, i) => (
+          <article key={a.key} className={`${l.addon} ${i === 0 ? l.addonFeatured : ''}`}>
+            <div className={l.addonTop}>
+              <span className={l.addonIcon}><BuildIcon name={ADDON_ICONS[a.icon]} size={20} /></span>
+              <span className={l.soon}>Coming soon</span>
+            </div>
+            <strong className={l.addonTitle}>{a.title}</strong>
+            <p className={l.sub}>{a.text}</p>
+            {asked.has(a.key)
+              ? <span className={l.noted}><Icon name="check" size={14} strokeWidth={2.4} />We’ll let you know</span>
+              : <button type="button" className={l.tonalSm} onClick={() => void notify(a.key)}>Notify me</button>}
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

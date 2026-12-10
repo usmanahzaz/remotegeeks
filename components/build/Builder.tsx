@@ -238,15 +238,18 @@ export function Builder({ project, messages: initial, versions: initialVersions,
           {canEdit && version > 0 && <LiveButton live={live} version={version} working={publishing} disabled={busy} onClick={putLive} />}
         </header>
         {live.url && live.state !== 'none' && (
-          <p className={`${s.liveBar} ${live.problem ? s.liveBarWarn : ''}`} role="status">
-            {live.state === 'working' ? <><span className={s.spinner} aria-hidden="true" />{live.step === 'securing' ? <>Version {live.version} is running. Setting up its secure address (https), which can take a few minutes the first time.</> : <>Putting version {live.version} live. This takes a minute or two.</>}</>
-              : live.state === 'live' ? <><span className={s.liveDot} aria-hidden="true" />Live{live.version ? ` (version ${live.version})` : ''} at <a href={live.url} target="_blank" rel="noopener noreferrer" className="link-inline">{live.url.replace(/^https:\/\//, '')}</a></>
+          <div className={`${s.liveBar} ${live.problem ? s.liveBarWarn : ''}`} role="status">
+            {live.state === 'working' ? <><span className={s.spinner} aria-hidden="true" /><span className={s.liveText}>{live.step === 'securing' ? <>Version {live.version} is running. Setting up https, which can take a few minutes the first time.</> : <>Putting version {live.version} live. This takes a minute or two.</>}</span></>
+              : live.state === 'live' ? <>
+                <span className={s.livePill}><span className={s.liveDot} aria-hidden="true" />Live{live.version ? ` · v${live.version}` : ''}</span>
+                <a href={live.url} target="_blank" rel="noopener noreferrer" className={s.liveUrl} title={live.url}>{live.url.replace(/^https:\/\//, '')}</a>
+              </>
               : null}
-            {live.problem && <span>{live.problem}</span>}
             {canEdit && live.state !== 'working' && confirm !== 'offline' && (
-              <button type="button" className={s.textBtn} onClick={() => setConfirm('offline')} disabled={busy || publishing}>Take offline</button>
+              <button type="button" className={s.liveMore} onClick={() => setConfirm('offline')} disabled={busy || publishing}>Take offline</button>
             )}
-          </p>
+            {live.problem && <span className={s.liveProblem}>{live.problem}</span>}
+          </div>
         )}
         {confirm === 'offline' && (
           <div className={s.confirm} role="alertdialog" aria-label="Take the site offline">
@@ -256,11 +259,13 @@ export function Builder({ project, messages: initial, versions: initialVersions,
           </div>
         )}
 
-        <nav className={s.panelTabs} aria-label="Panels">
-          <button type="button" aria-pressed={panel === 'geekie'} className={panel === 'geekie' ? s.panelOn : ''} onClick={() => setPanel('geekie')}>Geekie</button>
-          <button type="button" aria-pressed={panel === 'launchpad'} className={panel === 'launchpad' ? s.panelOn : ''} onClick={() => setPanel('launchpad')}>Launchpad</button>
-          <button type="button" aria-pressed={panel === 'addons'} className={panel === 'addons' ? s.panelOn : ''} onClick={() => setPanel('addons')}>Add-ons<span className={s.betaTag}>Beta</span></button>
-        </nav>
+        <div className={s.panelTabs} role="tablist" aria-label="Panels">
+          {([['geekie', 'Geekie', 'sparkle'], ['launchpad', 'Launchpad', 'rocket'], ['addons', 'Add-ons', 'layers']] as const).map(([key, label, icon]) => (
+            <button key={key} type="button" role="tab" aria-selected={panel === key} className={panel === key ? s.panelOn : ''} onClick={() => setPanel(key)}>
+              <Icon name={icon} size={16} />{label}{key === 'addons' && <span className={s.betaTag}>Beta</span>}
+            </button>
+          ))}
+        </div>
 
         {panel === 'launchpad' && <LaunchPanel projectId={project.id} live={live.state === 'live'} onGoLive={() => { if (version > 0) void putLive(); }} />}
         {panel === 'addons' && <AddonsPanel projectId={project.id} />}
