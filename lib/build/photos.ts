@@ -18,7 +18,7 @@ import { SITE_URL } from '@/lib/resources/site';
 
 const API = 'https://pixabay.com/api/';
 /** On the app volume in production (/app/media). BUILD_IMAGES_DIR overrides it (tests). */
-const dir = () => process.env.BUILD_IMAGES_DIR || path.join(process.cwd(), 'media', 'build-images');
+export const imagesDir = () => process.env.BUILD_IMAGES_DIR || path.join(process.cwd(), 'media', 'build-images');
 const DAY = 24 * 60 * 60 * 1000;
 export const PHOTO_SIZES = [640, 1280] as const;
 export type PhotoSize = (typeof PHOTO_SIZES)[number];
@@ -29,8 +29,8 @@ type Hit = { id: number; largeImageURL: string; imageWidth: number; imageHeight:
 type Meta = { id: number; large: string; at: number; tags: string; user: string; page: string; w: number; h: number };
 export type Photo = { id: number; url: string; small: string; width: number; height: number; orientation: 'landscape' | 'portrait' | 'square'; about: string };
 
-const metaPath = (id: number) => path.join(dir(), 'meta', `${id}.json`);
-const filePath = (id: number, size: PhotoSize) => path.join(dir(), `${id}-${size}.webp`);
+const metaPath = (id: number) => path.join(imagesDir(), 'meta', `${id}.json`);
+const filePath = (id: number, size: PhotoSize) => path.join(imagesDir(), `${id}-${size}.webp`);
 export const photoUrl = (id: number, size: PhotoSize) => `${SITE_URL}/api/build/img/${id}-${size}.webp`;
 
 async function readJson<T>(file: string): Promise<T | null> {
@@ -73,7 +73,7 @@ export async function searchPhotos(query: string, opts: { orientation?: 'horizon
   if (!q) throw new PhotoError('Say what the photo should show.');
   const orientation = opts.orientation === 'horizontal' || opts.orientation === 'vertical' ? opts.orientation : 'all';
   const count = Math.min(8, Math.max(1, opts.count ?? 6));
-  const cacheFile = path.join(dir(), 'search', `${crypto.createHash('sha1').update(`${q.toLowerCase()}|${orientation}`).digest('hex')}.json`);
+  const cacheFile = path.join(imagesDir(), 'search', `${crypto.createHash('sha1').update(`${q.toLowerCase()}|${orientation}`).digest('hex')}.json`);
 
   const cached = await readJson<{ at: number; metas: Meta[] }>(cacheFile);
   let metas: Meta[];
@@ -117,7 +117,7 @@ async function load(id: number, size: PhotoSize): Promise<Buffer | null> {
   if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return null;
   const original = Buffer.from(await res.arrayBuffer());
   if (original.length > 15 * 1024 * 1024) return null;
-  await fs.mkdir(dir(), { recursive: true });
+  await fs.mkdir(imagesDir(), { recursive: true });
   let wanted: Buffer | null = null;
   for (const s of PHOTO_SIZES) {
     const out = await sharp(original).rotate().resize({ width: s, height: s, fit: 'inside', withoutEnlargement: true }).webp({ quality: s > 1000 ? 78 : 76 }).toBuffer();
