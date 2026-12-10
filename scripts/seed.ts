@@ -407,7 +407,11 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
     const patch: Record<string, unknown> = {};
     if (untouched && doc.seedHash !== data.seedHash) Object.assign(patch, data, a.updatedAt !== a.publishedAt ? { contentUpdatedAt: a.updatedAt } : {});
     else if (!untouched) kept++;
-    if (!doc.featuredImage && a.image) patch.featuredImage = await imageFor(a);
+    // imageFor also swaps the stored file in place when the image in the repo was replaced
+    if (a.image) {
+      const image = await imageFor(a);
+      if (!doc.featuredImage) patch.featuredImage = image;
+    }
     if (Object.keys(patch).length) {
       await payload.update({ collection: 'articles', id: doc.id, overrideAccess: true, context: { skipRevalidate: true }, data: patch as never });
       if (patch.body) refreshed++;
