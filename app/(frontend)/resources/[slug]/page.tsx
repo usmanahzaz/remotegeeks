@@ -90,7 +90,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
         keywords: a.tags.join(', '),
         timeRequired: `PT${a.readingTime}M`,
         inLanguage: 'en-GB',
-        author: { '@type': 'Organization', name: a.author, url: SITE_URL },
+        author: a.author === 'RemoteGeeks Editorial Team' ? { '@type': 'Organization', name: a.author, url: SITE_URL } : { '@type': 'Person', name: a.author },
         publisher: { '@type': 'Organization', name: 'RemoteGeeks', url: SITE_URL, logo: { '@type': 'ImageObject', url: absolute('/images/logo.png') } },
       },
       {

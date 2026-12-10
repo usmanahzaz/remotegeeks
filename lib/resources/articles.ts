@@ -89,7 +89,7 @@ function fromFiles(): ArticleView[] {
     excerpt: a.excerpt,
     category: a.category,
     tags: a.tags,
-    author: 'RemoteGeeks Editorial Team',
+    author: a.author || 'RemoteGeeks Editorial Team',
     image: a.image ? { src: a.image, alt: a.imageAlt, width: 1600, height: 900 } : null,
     body: a.body,
     seoTitle: a.seoTitle || a.title,

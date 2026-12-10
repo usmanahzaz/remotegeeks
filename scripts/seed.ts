@@ -397,7 +397,7 @@ if (!menuItems.some((i) => i.href === '/premium-email') || !footerHasEmail) {
     };
     if (!doc) {
       const image = await imageFor(a);
-      const d = await payload.create({ collection: 'articles', overrideAccess: true, context: { skipRevalidate: true }, data: { ...data, status: 'published', publishedAt: a.publishedAt, contentUpdatedAt: a.updatedAt !== a.publishedAt ? a.updatedAt : null, featuredImage: image, author: 'RemoteGeeks Editorial Team' } as never });
+      const d = await payload.create({ collection: 'articles', overrideAccess: true, context: { skipRevalidate: true }, data: { ...data, status: 'published', publishedAt: a.publishedAt, contentUpdatedAt: a.updatedAt !== a.publishedAt ? a.updatedAt : null, featuredImage: image, author: a.author || 'RemoteGeeks Editorial Team' } as never });
       ids.set(a.slug, d.id);
       created++;
       continue;
