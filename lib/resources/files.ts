@@ -24,6 +24,8 @@ export type ArticleSource = {
   /** /images/articles/<slug>.jpg when that file exists */
   image: string | null;
   imageAlt: string;
+  /** Optional byline (a person); empty means the RemoteGeeks Editorial Team */
+  author: string;
   body: string;
 };
 
@@ -56,6 +58,7 @@ export function parseArticle(file: string, src: string): ArticleSource {
     related: list(data.related),
     image: image ? `/images/articles/${image}` : null,
     imageAlt: str(data.imageAlt),
+    author: str(data.author),
     body: body.trim(),
   };
 }
