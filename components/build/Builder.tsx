@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
-import { checkLive, deleteProject, goLive, restoreVersion, sendMessage, takeSiteOffline } from '@/lib/build/actions';
+import { checkLive, deleteProject, goLive, restoreVersion, sendMessage, takeSiteOffline, uploadFiles } from '@/lib/build/actions';
+import { splitFiles, type Upload } from '@/lib/build/files-note';
 import type { LiveState } from '@/lib/build/live';
 import type { BuildStep } from '@/lib/build/agent';
 import type { Files } from '@/lib/build/template';
 import { BuildIcon } from './BuildIcon';
+import { AddonsPanel, LaunchPanel } from './LaunchPanel';
 import s from './builder.module.css';
 
 export type BuilderMessage = { id: number; role: 'user' | 'assistant'; text: string; steps: BuildStep[]; version: number | null; failed: boolean; at: string };
@@ -56,6 +58,15 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   const [openFile, setOpenFile] = useState('src/App.jsx');
   const [live, setLive] = useState(initialLive);
   const [publishing, setPublishing] = useState(false);
+  const [panel, setPanel] = useState<'geekie' | 'launchpad' | 'addons'>('geekie');
+  // The + button: photos and videos for Geekie to use, and links
+  const [attached, setAttached] = useState<Upload[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const picker = useRef<HTMLInputElement>(null);
+  const textBox = useRef<HTMLTextAreaElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const started = useRef(false);
@@ -126,19 +137,20 @@ export function Builder({ project, messages: initial, versions: initialVersions,
     return () => window.clearInterval(t);
   }, [busy]);
 
-  const send = useCallback(async (message: string) => {
+  const send = useCallback(async (message: string, files: Upload[] = []) => {
     setBusy(true);
     setError('');
     setNeedCredits(false);
-    const optimistic: BuilderMessage = { id: -Date.now(), role: 'user', text: message || 'Build it', steps: [], version: null, failed: false, at: new Date().toISOString() };
+    const optimistic: BuilderMessage = { id: -Date.now(), role: 'user', text: message || (files.length ? 'Use these on the site where they fit best.' : 'Build it'), steps: [], version: null, failed: false, at: new Date().toISOString() };
     setMessages((m) => [...m, optimistic]);
-    const r = await sendMessage(project.id, message).catch(() => null);
+    const r = await sendMessage(project.id, message, files.map((f) => f.name)).catch(() => null);
     setBusy(false);
     if (!r?.ok) {
       setMessages((m) => m.filter((x) => x.id !== optimistic.id));
       setError(r?.error ?? 'We couldn’t reach the server. Try again.');
       if (r && 'needCredits' in r && r.needCredits) setNeedCredits(true);
       if (message) setText(message);
+      if (files.length) setAttached(files);
       return;
     }
     setMessages((m) => [...m.filter((x) => x.id !== optimistic.id), ...r.messages]);
@@ -162,9 +174,42 @@ export function Builder({ project, messages: initial, versions: initialVersions,
 
   const submit = () => {
     const m = text.trim();
-    if (!m || busy) return;
+    if ((!m && !attached.length) || busy || uploading) return;
+    const files = attached;
     setText('');
-    void send(m);
+    setAttached([]);
+    void send(m, files);
+  };
+
+  const addFiles = async (list: FileList | null) => {
+    setPlusOpen(false);
+    if (!list?.length) return;
+    const room = 6 - attached.length;
+    if (room <= 0) { setError('Add up to 6 files to one message.'); return; }
+    setUploading(true);
+    setError('');
+    // One file per request, so a few big videos stay under the upload size limit
+    const problems: string[] = [];
+    for (const f of Array.from(list).slice(0, room)) {
+      const fd = new FormData();
+      fd.append('file', f);
+      const r = await uploadFiles(project.id, fd).catch(() => null);
+      if (r?.ok) setAttached((a) => [...a, ...r.files].slice(0, 6));
+      else problems.push(r?.error ?? `“${f.name}” didn’t upload. Photos must be under 15 MB and videos under 40 MB.`);
+    }
+    setUploading(false);
+    if (picker.current) picker.current.value = '';
+    if (problems.length) setError(problems.join(' '));
+    textBox.current?.focus();
+  };
+
+  const addLink = () => {
+    const url = link.trim();
+    if (!url) return;
+    setText((t) => `${t.trim() ? `${t.trim()}\n` : ''}Use this link: ${/^https?:\/\//i.test(url) ? url : `https://${url}`}`);
+    setLink('');
+    setLinkOpen(false);
+    textBox.current?.focus();
   };
 
   const undoTo = async (n: number) => {
@@ -211,10 +256,27 @@ export function Builder({ project, messages: initial, versions: initialVersions,
           </div>
         )}
 
+        <nav className={s.panelTabs} aria-label="Panels">
+          <button type="button" aria-pressed={panel === 'geekie'} className={panel === 'geekie' ? s.panelOn : ''} onClick={() => setPanel('geekie')}>Geekie</button>
+          <button type="button" aria-pressed={panel === 'launchpad'} className={panel === 'launchpad' ? s.panelOn : ''} onClick={() => setPanel('launchpad')}>Launchpad</button>
+          <button type="button" aria-pressed={panel === 'addons'} className={panel === 'addons' ? s.panelOn : ''} onClick={() => setPanel('addons')}>Add-ons<span className={s.betaTag}>Beta</span></button>
+        </nav>
+
+        {panel === 'launchpad' && <LaunchPanel projectId={project.id} live={live.state === 'live'} onGoLive={() => { if (version > 0) void putLive(); }} />}
+        {panel === 'addons' && <AddonsPanel projectId={project.id} />}
+
+        {panel === 'geekie' && <>
         <div className={s.messages} ref={list} aria-live="polite">
-          {messages.map((m) => (
+          {messages.map((m) => { const shown = m.role === 'user' ? splitFiles(m.text) : { text: m.text, files: [] }; return (
             <div key={m.id} className={`${s.msg} ${m.role === 'user' ? s.mine : s.theirs} ${m.failed ? s.failed : ''}`}>
-              <p>{m.text}</p>
+              {shown.files.length > 0 && (
+                <div className={s.msgFiles}>
+                  {shown.files.map((f) => f.kind === 'photo'
+                    ? <img key={f.url} src={f.url} alt={f.label} loading="lazy" />
+                    : <video key={f.url} src={f.url} muted playsInline preload="metadata" aria-label={f.label} />)}
+                </div>
+              )}
+              <p>{shown.text}</p>
               {m.steps.length > 0 && (
                 <details className={s.steps}>
                   <summary>{m.steps.length} file{m.steps.length === 1 ? '' : 's'} changed{m.version ? ` · version ${m.version}` : ''}</summary>
@@ -222,7 +284,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
                 </details>
               )}
             </div>
-          ))}
+          ); })}
           {busy && (
             <div className={`${s.msg} ${s.theirs} ${s.working}`} role="status">
               <span className={s.spinner} aria-hidden="true" />
@@ -253,25 +315,58 @@ export function Builder({ project, messages: initial, versions: initialVersions,
                 <button type="button" className={s.textBtn} onClick={() => setConfirm('')} disabled={managing}>Cancel</button>
               </div>
             )}
+            {(attached.length > 0 || uploading) && (
+              <div className={s.attached}>
+                {attached.map((f) => (
+                  <div key={f.name} className={s.thumb}>
+                    {f.kind === 'photo' ? <img src={f.url} alt={f.label} /> : <span className={s.videoThumb}><BuildIcon name="video" size={18} /></span>}
+                    <button type="button" aria-label={`Remove ${f.label}`} onClick={() => setAttached((a) => a.filter((x) => x.name !== f.name))}><Icon name="close" size={12} strokeWidth={2.4} /></button>
+                  </div>
+                ))}
+                {uploading && <div className={`${s.thumb} ${s.thumbBusy}`}><span className={s.spinner} aria-label="Uploading" /></div>}
+              </div>
+            )}
+            {linkOpen && (
+              <div className={s.linkRow}>
+                <label htmlFor="build-link" className="sr-only">Link</label>
+                <input id="build-link" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } if (e.key === 'Escape') setLinkOpen(false); }} placeholder="Paste a link: your old website, Instagram…" autoFocus autoCapitalize="none" spellCheck={false} />
+                <button type="button" className="btn btn--light btn--sm" onClick={addLink} disabled={!link.trim()}>Add</button>
+              </div>
+            )}
             <label htmlFor="build-msg" className="sr-only">Ask for a change</label>
             <textarea
+              ref={textBox}
               id="build-msg"
               rows={3}
               value={text}
               maxLength={4000}
-              placeholder={version ? 'Ask for a change: “Make the buttons green”, “Add a prices page”…' : 'Building your first version…'}
+              placeholder={!version ? 'Building your first version…' : attached.length ? 'Where should these go? e.g. “Use the photos in the gallery”' : 'Ask for a change: “Make the buttons green”, “Add a prices page”…'}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
               disabled={busy && !version}
             />
             <div className={s.composerBar}>
-              <span>1 message per change · <button type="button" className={s.textBtn} onClick={() => setConfirm('delete')} disabled={busy || publishing}>Delete project</button></span>
-              <button type="submit" className="btn btn--dark btn--sm" disabled={busy || !text.trim()}>Send</button>
+              <div className={s.plusWrap}>
+                <button type="button" className={`${s.plus} ${plusOpen ? s.plusOn : ''}`} aria-label="Add files or photos" title="Add files or photos" aria-haspopup="menu" aria-expanded={plusOpen} disabled={!version || uploading} onClick={() => setPlusOpen((o) => !o)}>
+                  <Icon name="plus" size={18} strokeWidth={2} />
+                </button>
+                {plusOpen && (
+                  <div className={s.plusMenu} role="menu" aria-label="Add files or photos" onKeyDown={(e) => { if (e.key === 'Escape') setPlusOpen(false); }}>
+                    <span className={s.plusTitle}>Add files or photos</span>
+                    <button type="button" role="menuitem" autoFocus onClick={() => picker.current?.click()}><BuildIcon name="image" size={18} /><span>Add photos and videos</span><small>JPG, PNG, MP4</small></button>
+                    <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); setLinkOpen(true); }}><BuildIcon name="link" size={18} /><span>Add a link</span><small>Website, Instagram</small></button>
+                  </div>
+                )}
+                <input ref={picker} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" onChange={(e) => void addFiles(e.target.files)} />
+              </div>
+              <span className={s.composerNote}>1 message per change · <button type="button" className={s.textBtn} onClick={() => setConfirm('delete')} disabled={busy || publishing}>Delete project</button></span>
+              <button type="submit" className="btn btn--dark btn--sm" disabled={busy || uploading || (!text.trim() && !attached.length)}>Send</button>
             </div>
           </form>
         ) : (
           <p className={s.readOnly}>Only account owners and developers can make changes.</p>
         )}
+        </>}
       </aside>
 
       <section className={s.stage}>

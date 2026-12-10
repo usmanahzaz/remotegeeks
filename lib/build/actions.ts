@@ -15,6 +15,7 @@ import { buildEntitlements } from './plans';
 import { starterFiles, type Files } from './template';
 import { LiveRefusal, liveState, publish, takeOffline, type LiveState } from './live';
 import { ProviderError } from '@/lib/launchpad/provider';
+import { filesNote, MAX_FILES, readUpload, saveUpload, UploadError, type Upload } from './uploads';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; needCredits?: boolean };
 const MANAGE = ['owner', 'developer'];
@@ -110,16 +111,37 @@ const locks: Set<number> = (g.__rgBuildLocks ??= new Set<number>());
  * Runs one message (or the first build, when `text` is empty and nothing is built yet). One credit per message that
  * changes something; a failed run, or an answer that changed nothing, is free.
  */
-export async function sendMessage(projectId: number, rawText: string): Promise<Result<{ messages: SentMessage[]; files: Files; version: number; credits: number; notice: string | null }>> {
+/** Photos and videos for Geekie to use, from the + button. Saved straight away; the message that uses them counts. */
+export async function uploadFiles(projectId: number, fd: FormData): Promise<Result<{ files: Upload[] }>> {
+  if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
+  try {
+    const { payload, organisation } = await manager();
+    await projectFor(payload, organisation.id, Number(projectId));
+    const files = fd.getAll('file').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f && (f as File).size > 0);
+    if (!files.length) return { ok: false, error: 'Choose a photo or video to add.' };
+    if (files.length > MAX_FILES) return { ok: false, error: `Add up to ${MAX_FILES} files at a time.` };
+    if (!(await allowed('buildupload', String(organisation.id)))) return { ok: false, error: TOO_MANY };
+    const saved: Upload[] = [];
+    for (const f of files) saved.push(await saveUpload(f));
+    return { ok: true, files: saved };
+  } catch (err) {
+    if (err instanceof UploadError) return { ok: false, error: err.message };
+    return fail(err);
+  }
+}
+
+export async function sendMessage(projectId: number, rawText: string, attachments: string[] = []): Promise<Result<{ messages: SentMessage[]; files: Files; version: number; credits: number; notice: string | null }>> {
   if (!buildOpen()) return { ok: false, error: 'Coming soon.' };
   let locked = false;
   try {
     const { payload, organisation, customer } = await manager();
     const project = await projectFor(payload, organisation.id, Number(projectId));
     const firstBuild = (project.version ?? 0) === 0;
-    const text = firstBuild ? 'Build it' : String(rawText ?? '').trim().slice(0, MAX_MESSAGE);
+    const added = firstBuild ? [] : (await Promise.all((Array.isArray(attachments) ? attachments : []).slice(0, MAX_FILES).map((n) => readUpload(String(n))))).filter((u): u is Upload => !!u);
+    const typed = String(rawText ?? '').trim().slice(0, MAX_MESSAGE) || (added.length ? 'Use these on the site where they fit best.' : '');
+    const text = firstBuild ? 'Build it' : typed + filesNote(added);
     if (!text) return { ok: false, error: 'Type what you’d like to change.' };
-    const refused = refusedIdea(text);
+    const refused = refusedIdea(firstBuild ? text : typed);
     if (refused) return { ok: false, error: refused };
     if (!(await allowed('buildmsg', String(organisation.id)))) return { ok: false, error: TOO_MANY };
     if (locks.has(project.id)) return { ok: false, error: 'Still working on your last message. One moment.' };

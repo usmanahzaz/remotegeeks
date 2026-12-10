@@ -53,6 +53,7 @@ export const LIMITS = {
   buildplan: { max: 12, windowMs: 60 * 60_000 },
   buildplanall: { max: 600, windowMs: 60 * 60_000 },
   buildmsg: { max: 40, windowMs: 10 * 60_000 },
+  buildupload: { max: 40, windowMs: 10 * 60_000 },
   // Putting a Build site live (each one is a full build on the Launchpad servers)
   buildlive: { max: 20, windowMs: 60 * 60_000 },
   // Build plan checkout and upgrades, per account and per address (the $1.99 plan attracts card testing)

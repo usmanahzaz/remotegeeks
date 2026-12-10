@@ -10,7 +10,8 @@ import s from './domains.module.css';
 
 type Suggestion = { extension: string; price: number; regular: number; transfer: number | null };
 
-export function DomainSearch({ initialMode, initialQuery, suggestions, canBuy }: { initialMode: 'register' | 'transfer'; initialQuery?: string; suggestions: Suggestion[]; canBuy: boolean }) {
+/** onCheckout: shown inside another screen (the builder's Launchpad tab), whose own checkout opens instead of the page. */
+export function DomainSearch({ initialMode, initialQuery, suggestions, canBuy, onCheckout }: { initialMode: 'register' | 'transfer'; initialQuery?: string; suggestions: Suggestion[]; canBuy: boolean; onCheckout?: () => void }) {
   const [mode, setMode] = useState(initialMode);
   const [query, setQuery] = useState(initialQuery ?? '');
   const [results, setResults] = useState<SearchResult[] | null>(null);
@@ -135,7 +136,9 @@ export function DomainSearch({ initialMode, initialQuery, suggestions, canBuy }:
           <span className={s.cartCount}><Icon name="globe" size={16} />{cart.lines.length} domain{cart.lines.length > 1 ? 's' : ''}</span>
           <span className={s.cartNames}>{cart.lines.map((l) => l.domain).join(', ')}</span>
           <strong className={s.cartTotal}>{formatUsd(total)}</strong>
-          <Link href="/panel/domains/checkout" className="btn btn--accent btn--sm">Checkout<Icon name="arrow" size={14} className="arrow" /></Link>
+          {onCheckout
+            ? <button type="button" className="btn btn--accent btn--sm" onClick={onCheckout}>Checkout<Icon name="arrow" size={14} className="arrow" /></button>
+            : <Link href="/panel/domains/checkout" className="btn btn--accent btn--sm">Checkout<Icon name="arrow" size={14} className="arrow" /></Link>}
         </div>
       )}
     </>

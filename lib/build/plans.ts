@@ -158,6 +158,11 @@ export async function onBuildServiceChange(payload: Payload, service: Service, p
     payload.findByID({ collection: 'plans', id: after, depth: 0, overrideAccess: true }).catch(() => null),
   ]);
   if (!oldPlan || !newPlan) return;
+  // Own domains on Geekie sites follow the Geekie plan (Launchpad's plan doesn't touch them)
+  if (allowanceOf(newPlan).customDomain !== allowanceOf(oldPlan).customDomain) {
+    const { setBuildSiteDomainsEnabled } = await import('@/lib/launchpad/domains');
+    await setBuildSiteDomainsEnabled(payload, organisationId, allowanceOf(newPlan).customDomain, 'Not included in your Geekie plan');
+  }
   const extra = allowanceOf(newPlan).messages - allowanceOf(oldPlan).messages;
   if (extra > 0) await addEntry(payload, { organisation: organisationId, kind: 'grant', amount: extra, reason: `Upgraded to ${newPlan.name}: ${extra} more messages this month`, period, ref: `upgrade:${service.id}:${after}:${service.currentPeriodEnd ?? period}` });
 }

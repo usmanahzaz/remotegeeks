@@ -14,7 +14,7 @@ import s from '@/components/domains/domains.module.css';
 import e from './email.module.css';
 import p from '@/components/panel/panel.module.css';
 
-export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: string; initialInterval?: string; initialSeats?: number; domains: string[]; initialDomain?: string; needsContact: boolean; contact: Partial<Contact>; countries: { code: string; name: string }[]; product?: 'email' | 'workspace'; adminName?: { first: string; last: string; email: string } }) {
+export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: string; initialInterval?: string; initialSeats?: number; domains: string[]; initialDomain?: string; needsContact: boolean; contact: Partial<Contact>; countries: { code: string; name: string }[]; product?: 'email' | 'workspace'; adminName?: { first: string; last: string; email: string }; embedded?: boolean }) {
   const { plans, domains } = props;
   const gw = props.product === 'workspace';
   const unitWord = gw ? 'user' : 'mailbox';
@@ -27,13 +27,14 @@ export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: stri
   const [otherDomain, setOtherDomain] = useState(props.initialDomain && !domains.includes(props.initialDomain) ? props.initialDomain : '');
   // Keep choices in the address bar so a reload (or coming back from domain search) keeps the order
   useEffect(() => {
+    if (props.embedded) return; // inside the builder: its address stays as it is
     const u = new URL(window.location.href);
     u.searchParams.set('plan', plan);
     u.searchParams.set('interval', interval);
     const d = source === 'mine' ? domain : source === 'elsewhere' ? otherDomain : '';
     if (d && d !== '__other') u.searchParams.set('domain', d); else u.searchParams.delete('domain');
     window.history.replaceState(null, '', u);
-  }, [plan, interval, domain, source, otherDomain]);
+  }, [plan, interval, domain, source, otherDomain, props.embedded]);
   const [state, action, pending] = useActionState(async (prev: EmailCheckoutState, fd: FormData) => {
     const r = await (gw ? placeWorkspaceOrder : placeEmailOrder)(prev, fd);
     if (r.redirectTo) window.location.assign(r.redirectTo);

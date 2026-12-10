@@ -6,6 +6,7 @@ import { audit } from '@/cms/audit';
 import { evaluateDns, gatherDns, type DnsVerdict, type Problem } from './dns-check';
 import { getProvider, providerName, ProviderError } from './provider';
 import { appDomain } from './service';
+import { isBuildSite } from './build-sites';
 
 /**
  * Custom domains for Launchpad apps.
@@ -213,11 +214,24 @@ export async function checkAppDomain(rec: LaunchpadAppDomain, app: LaunchpadApp)
   return payload.update({ collection: 'launchpad-app-domains', id: rec.id, overrideAccess: true, data });
 }
 
-/** Billing or plan changes: stop serving a domain (kept in the account) or serve it again. */
+/**
+ * Launchpad billing or plan changes: stop serving a domain (kept in the account) or serve it again. Domains on Geekie
+ * sites are left alone: those sites are paid for by the Geekie plan, which switches their domains itself.
+ */
 export async function setDomainsEnabled(payload: Payload, orgId: number, enabled: boolean, reason: string) {
+  await switchDomains(payload, orgId, enabled, reason, 'launchpad');
+}
+
+/** Geekie plan changes: the same switch, for domains on Geekie sites only. */
+export async function setBuildSiteDomainsEnabled(payload: Payload, orgId: number, enabled: boolean, reason: string) {
+  await switchDomains(payload, orgId, enabled, reason, 'build');
+}
+
+async function switchDomains(payload: Payload, orgId: number, enabled: boolean, reason: string, which: 'launchpad' | 'build') {
   const { docs } = await payload.find({ collection: 'launchpad-app-domains', where: { organisation: { equals: orgId } }, limit: 500, depth: 1, overrideAccess: true });
   for (const d of docs) {
     const app = typeof d.app === 'object' ? d.app : null;
+    if ((app ? isBuildSite(app) : false) !== (which === 'build')) continue;
     if (!enabled && !d.disabledReason) {
       if (d.verifiedAt && app?.providerRef) await getProvider().removeDomain(app.providerRef, d.hostname).catch((err) => console.error('[launchpad] domain detach failed', d.hostname, err));
       await payload.update({ collection: 'launchpad-app-domains', id: d.id, overrideAccess: true, data: { disabledReason: reason } });
