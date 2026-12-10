@@ -1,12 +1,12 @@
 ---
-title: Is your business ready for Q-Day?
+title: Quantum computing could break today's encryption. Is your business ready?
 slug: quantum-computing-q-day-encryption
-subtitle: Nobody can say when a quantum computer will break the encryption the internet runs on. But the data it would expose is being collected today, and the deadlines for moving off the old algorithms are already set.
+subtitle: Nobody can say when Q-Day will come. But the data it would expose is being collected today, and regulators want the old algorithms gone by 2035. Here's what that means for you, and what to do this quarter.
 excerpt: What Q-Day means for a small or mid-sized business: what quantum computers break and what they don't, the 2030 and 2035 deadlines, and a practical checklist for this quarter.
 category: security
 tags: [quantum-computing, post-quantum-cryptography, encryption, tls, compliance]
 author: Usman Ahzaz
-seoTitle: Is Your Business Ready for Q-Day? Quantum Computing and Encryption
+seoTitle: Quantum Computing Could Break Today's Encryption. Is Your Business Ready?
 seoDescription: What quantum computers will break, what stays safe, the NIST 2030/2035 deadlines and a 7-step post-quantum checklist for small and mid-sized businesses.
 publishedAt: 2026-12-11
 updatedAt: 2026-12-11
