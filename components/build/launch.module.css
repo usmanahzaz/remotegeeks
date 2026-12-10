@@ -115,6 +115,7 @@ a.domainName:hover { color: var(--accent); }
 .addon:hover { border-color: var(--line-2); box-shadow: 0 10px 24px -18px rgba(20, 20, 19, 0.35); transform: translateY(-1px); }
 .addon .sub { flex: 1; }
 .addon .tonalSm, .addon .noted { margin-top: 4px; }
+.addons > .addon:last-child:nth-child(even) { grid-column: 1 / -1; }
 .addonFeatured { grid-column: 1 / -1; background: linear-gradient(180deg, #fff, var(--bg)); }
 .addonTop { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
 .addonIcon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
