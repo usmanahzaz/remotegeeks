@@ -23,6 +23,16 @@ export const PACKAGES: Record<string, string> = {
   'framer-motion': '12.23.24',
 };
 
+/**
+ * The preview loads each package at its exact version from esm.sh, which picks the newest match for the package's own
+ * dependencies. When those move on and drop something the package needs, the preview breaks (framer-motion 12.23.24
+ * with motion-dom 12.43: "does not provide an export named 'activeAnimations'"). These pin them to versions that work.
+ * Live sites aren't affected: npm installs a newer framer-motion together with its matching motion-dom.
+ */
+export const PREVIEW_PINS: Record<string, string> = {
+  'framer-motion@12.23.24': 'motion-dom@12.23.23,motion-utils@12.23.6',
+};
+
 const DEV_PACKAGES: Record<string, string> = {
   vite: '7.1.10',
   '@vitejs/plugin-react': '5.0.4',

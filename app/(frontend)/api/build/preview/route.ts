@@ -14,6 +14,7 @@ const REACT = '19.2.0';
 
 import { builderOrigins } from '@/lib/build/flags';
 import { PREVIEW_SWAPS } from '@/lib/build/backend';
+import { PREVIEW_PINS } from '@/lib/build/template';
 
 /** JSON that is safe inside a <script> */
 const inline = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
@@ -66,6 +67,7 @@ const EXT = ['', '.jsx', '.js', '.tsx', '.ts', '/index.jsx', '/index.js'];
 // for browser versions that keep the preview's test data in this browser, per project
 const SWAPS = ${inline(PREVIEW_SWAPS)};
 const REACT_SPECS = /^(react|react-dom)(\\/|$)/;
+const PINS = ${JSON.stringify(PREVIEW_PINS)};
 
 function join(dir, rel) {
   const parts = (dir ? dir.split('/') : []);
@@ -142,7 +144,8 @@ function projectPlugin(files, deps) {
         const sub = spec.slice(name.length);
         const version = deps[name];
         if (!version) return { errors: [{ text: 'The package "' + name + '" isn\\'t installed.' }] };
-        return { path: 'https://esm.sh/' + name + '@' + version + sub + '?external=react,react-dom', external: true };
+        const pin = PINS[name + '@' + version];
+        return { path: 'https://esm.sh/' + name + '@' + version + sub + '?external=react,react-dom' + (pin ? '&deps=' + pin : ''), external: true };
       });
       b.onLoad({ filter: /.*/, namespace: 'p' }, (args) => {
         const text = SWAPS[args.path] ?? files[args.path];
