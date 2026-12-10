@@ -268,7 +268,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
         </div>
 
         {panel === 'launchpad' && <LaunchPanel projectId={project.id} live={live.state === 'live'} onGoLive={() => { if (version > 0) void putLive(); }} />}
-        {panel === 'addons' && <AddonsPanel projectId={project.id} />}
+        {panel === 'addons' && <AddonsPanel projectId={project.id} canEdit={canEdit} onUse={(prompt) => { setPanel('geekie'); setText(prompt); window.setTimeout(() => { textBox.current?.focus(); textBox.current?.setSelectionRange(prompt.length, prompt.length); }, 50); }} />}
 
         {panel === 'geekie' && <>
         <div className={s.messages} ref={list} aria-live="polite">

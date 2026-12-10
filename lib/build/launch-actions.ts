@@ -50,6 +50,8 @@ export type LaunchData = {
   plan: string | null;
   /** The Geekie plan lets this site use its own domain */
   canConnect: boolean;
+  /** The Geekie plan includes a database (bookings, accounts, stored data) */
+  hasDatabase: boolean;
   /** Owners and developers connect domains; owners and billing members buy */
   canManage: boolean;
   canBuy: boolean;
@@ -132,6 +134,7 @@ export async function launchData(projectId: number): Promise<Result<{ data: Laun
         site: { live, url: app?.network?.defaultHost ? `https://${app.network.defaultHost}` : null },
         plan: ent.plan?.name ?? null,
         canConnect: ent.customDomain,
+        hasDatabase: ent.database,
         canManage: role === 'owner' || role === 'developer',
         canBuy: role === 'owner' || role === 'billing',
         siteDomains: await siteDomainsOf(payload, app),

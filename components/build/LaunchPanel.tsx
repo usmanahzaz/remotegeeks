@@ -8,7 +8,7 @@ import { CheckoutForm } from '@/components/domains/CheckoutForm';
 import { lineTotal, useCart } from '@/components/domains/cart';
 import { EmailCheckout } from '@/components/email/EmailCheckout';
 import { formatUsd } from '@/lib/pricing/rules';
-import { ADDONS } from '@/lib/build/addons';
+import { ADDONS, INCLUDED } from '@/lib/build/addons';
 import { checkSiteDomain, connectSiteDomain, fixSiteDomainDns, launchData, noteAddonInterest, removeSiteDomain, type LaunchData, type SiteDomain } from '@/lib/build/launch-actions';
 import { BuildIcon, type BuildIconName } from './BuildIcon';
 import l from './launch.module.css';
@@ -339,9 +339,9 @@ function Popup({ title, sub, icon, onClose, wide, children }: { title: string; s
   );
 }
 
-const ADDON_ICONS: Record<string, BuildIconName> = { shield: 'shield', calendar: 'calendar', search: 'search', chart: 'trend', backup: 'backup', cart: 'cart' };
+const ADDON_ICONS: Record<string, BuildIconName> = { shield: 'shield', calendar: 'calendar', search: 'search', chart: 'trend', backup: 'backup', cart: 'cart', mail: 'mail' };
 
-export function AddonsPanel({ projectId }: { projectId: number }) {
+export function AddonsPanel({ projectId, onUse, canEdit }: { projectId: number; onUse: (prompt: string) => void; canEdit: boolean }) {
   const { data } = useLaunchData(projectId);
   const [asked, setAsked] = useState<Set<string>>(new Set());
   const [error, setError] = useState('');
@@ -352,20 +352,40 @@ export function AddonsPanel({ projectId }: { projectId: number }) {
     if (!r?.ok) { setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
     setAsked((s) => new Set(s).add(key));
   };
+  const hasDatabase = data?.hasDatabase ?? true;
   return (
     <div className={l.panel}>
-      <div className={l.addonsHero}>
-        <span className={l.betaTag}>Beta</span>
-        <strong>Add-ons are on the way</strong>
-        <p>Extra power for your site, built by RemoteGeeks. Tap <b>Notify me</b> and we’ll tell you the day one is ready.</p>
-      </div>
       {error && <p className={l.error} role="alert">{error}</p>}
-      <div className={l.addons}>
-        {ADDONS.map((a, i) => (
-          <article key={a.key} className={`${l.addon} ${i === 0 ? l.addonFeatured : ''}`}>
+
+      <section className={l.section}>
+        <div className={l.sectionHead}><h3>Included with Geekie</h3><span>Ask and it’s added</span></div>
+        <div className={l.list}>
+          {INCLUDED.map((a) => {
+            const locked = a.needsDatabase && !hasDatabase;
+            return (
+              <div key={a.key} className={`${l.row} ${l.rowTall}`}>
+                <span className={`${l.tint} ${l.tintAccent}`}><BuildIcon name={ADDON_ICONS[a.icon]} size={18} /></span>
+                <div className={l.grow}>
+                  <span className={l.titleLine}><span className={l.title}>{a.title}</span><span className={l.included}><Icon name="check" size={11} strokeWidth={2.6} />Included</span></span>
+                  <span className={l.sub}>{a.text}</span>
+                  {a.versions ? null : locked
+                    ? <Link href={`/panel/build/plans?project=${projectId}`} className={`${l.tonalSm} ${l.rowAction}`}>Needs Starter</Link>
+                    : canEdit && <button type="button" className={`${l.tonalSm} ${l.rowAction}`} onClick={() => onUse(a.prompt)}><Icon name="sparkle" size={14} />Add with Geekie</button>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className={l.note}>“Add with Geekie” writes the request in the chat for you to check and send. It uses one message, like any change.</p>
+      </section>
+
+      <section className={l.section}>
+        <div className={l.sectionHead}><h3>Coming soon</h3><span className={l.betaTag}>Beta</span></div>
+        {ADDONS.map((a) => (
+          <article key={a.key} className={`${l.addon} ${l.addonFeatured}`}>
             <div className={l.addonTop}>
               <span className={l.addonIcon}><BuildIcon name={ADDON_ICONS[a.icon]} size={20} /></span>
-              <span className={l.soon}>Coming soon</span>
+              <span className={l.soon}>Coming soon · Beta</span>
             </div>
             <strong className={l.addonTitle}>{a.title}</strong>
             <p className={l.sub}>{a.text}</p>
@@ -374,7 +394,7 @@ export function AddonsPanel({ projectId }: { projectId: number }) {
               : <button type="button" className={l.tonalSm} onClick={() => void notify(a.key)}>Notify me</button>}
           </article>
         ))}
-      </div>
+      </section>
     </div>
   );
 }

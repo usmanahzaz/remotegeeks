@@ -150,3 +150,10 @@ a.domainName:hover { color: var(--accent); }
 .field small { font-weight: 400; color: var(--muted); }
 .connectAfter { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; line-height: 1.55; color: var(--ink-2); }
 .connectAfter input { margin-top: 3px; accent-color: var(--accent); width: 17px; height: 17px; flex: none; }
+
+/* Included add-ons */
+.rowTall { align-items: flex-start; padding: 14px 12px; }
+.titleLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.titleLine .title { white-space: normal; }
+.included { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: #e8f1e3; color: #3f6a2c; font-size: 11px; font-weight: 700; }
+.rowAction { align-self: flex-start; margin-top: 8px; }
