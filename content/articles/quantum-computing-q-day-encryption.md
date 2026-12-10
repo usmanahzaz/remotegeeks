@@ -12,7 +12,7 @@ publishedAt: 2026-12-11
 updatedAt: 2026-12-11
 reviewedAt: 2026-12-11
 related: [secure-a-cloud-server, protect-website-from-malware-and-vulnerabilities, backups-and-disaster-recovery]
-imageAlt: A padlock surrounded by glowing orbit rings, representing encryption and quantum computing
+imageAlt: A terracotta clay quantum computer, its tiered plates wrapped in coiled wires, hanging above a small clay padlock
 ---
 
 When clients ask me about quantum computing, the question is usually some version of "should I be worried?" My honest answer: don't panic, but you should already have started. Not because a quantum computer is about to crack your website next month (it isn't), but because replacing cryptography takes years, and some of what you encrypt today has to stay secret for longer than that.
