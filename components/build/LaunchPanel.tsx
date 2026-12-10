@@ -46,8 +46,6 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
   const [pending, setPending] = useState<string[]>([]);
-  const [query, setQuery] = useState('');
-  const [searchFor, setSearchFor] = useState('');
   const cart = useCart();
 
   // Reload when the site goes live (connecting needs a live site)
@@ -97,7 +95,8 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
 
   const siteHost = data.site.url?.replace(/^https:\/\//, '') ?? '';
   const openConnect = () => { setConnectTo(data.domains.find((d) => !onSite.has(d.name))?.name ?? ''); setActionError(''); setModal('connect'); };
-  const search = () => { setSearchFor(query.trim()); setModal('domain'); };
+  const cheapestDomain = data.domainSuggestions.length ? Math.min(...data.domainSuggestions.map((x) => x.price)) : null;
+  const findDomain = <button type="button" className={l.linkBtn} onClick={() => setModal('domain')}>Find one{cheapestDomain != null ? `, from ${formatUsd(cheapestDomain)}` : ''}</button>;
 
   return (
     <div className={l.panel}>
@@ -175,35 +174,8 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
             </button>
           )}
           {data.canConnect && data.canManage && !live && <span className={l.sub}>Put the site live first.</span>}
+          {data.canBuy && <span className={l.findLine}>No domain yet? {findDomain}</span>}
         </div>
-      </section>
-
-      {/* ---------- Domains ---------- */}
-      <section className={l.section}>
-        <div className={l.sectionHead}><h3>Domains</h3><span>Same prices as your portal</span></div>
-        <form className={l.searchBox} role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
-          <Icon name="search" size={18} />
-          <label htmlFor="lp-domain" className="sr-only">Find a domain</label>
-          <input id="lp-domain" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find your perfect domain" autoCapitalize="none" spellCheck={false} />
-          <button type="submit" className={l.primarySm}>Search</button>
-        </form>
-        {data.domainSuggestions.length > 0 && (
-          <div className={l.tlds}>
-            {data.domainSuggestions.slice(0, 4).map((x) => <span key={x.extension} className={l.tld}><strong>{x.extension}</strong>{formatUsd(x.price)}</span>)}
-          </div>
-        )}
-        {data.domains.length > 0 && (
-          <div className={l.list}>
-            {data.domains.map((d) => (
-              <div key={d.name} className={l.row}>
-                <span className={`${l.tint} ${l.tintAccent}`}><Icon name="globe" size={16} /></span>
-                <div className={l.grow}><span className={l.title}>{d.name}</span><span className={l.sub}>{onSite.has(d.name) ? 'On this site' : 'In your account'}</span></div>
-                {canConnectNow && !onSite.has(d.name) && <button type="button" className={l.tonalSm} disabled={!!busy} onClick={() => void connect(d.name)}>{busy === `connect:${d.name}` ? 'Connecting…' : 'Use here'}</button>}
-                <Link href={`/panel/domains/${d.name}`} className={l.iconBtn} aria-label={`Manage ${d.name}`} title="DNS and settings"><Icon name="chevron" size={15} style={{ transform: 'rotate(-90deg)' }} /></Link>
-              </div>
-            ))}
-          </div>
-        )}
       </section>
 
       {/* ---------- Email ---------- */}
@@ -238,7 +210,7 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
 
       {modal === 'domain' && (
         <Popup title="Find a domain" sub="Same prices as Portal › Domains" icon="search" onClose={() => setModal(null)} wide>
-          <DomainSearch initialMode="register" initialQuery={searchFor || undefined} suggestions={data.domainSuggestions} canBuy={data.canBuy} onCheckout={() => setModal('checkout')} />
+          <DomainSearch initialMode="register" suggestions={data.domainSuggestions} canBuy={data.canBuy} onCheckout={() => setModal('checkout')} />
         </Popup>
       )}
       {modal === 'checkout' && (
@@ -262,6 +234,7 @@ export function LaunchPanel({ projectId, live, onGoLive }: { projectId: number; 
       {modal === 'connect' && (
         <Popup title="Connect a domain" sub="Uses the same domain setup as Launchpad" icon="link" onClose={() => setModal(null)}>
           <form className={l.form} onSubmit={(e) => { e.preventDefault(); if (connectTo.trim()) void connect(connectTo.trim()); }}>
+            {data.canBuy && <p className={l.findLine}>Don’t have a domain yet? {findDomain}</p>}
             {data.domains.filter((d) => !onSite.has(d.name)).map((d) => (
               <label key={d.name} className={`${l.option} ${connectTo === d.name ? l.optionOn : ''}`}>
                 <input type="radio" name="host" checked={connectTo === d.name} onChange={() => setConnectTo(d.name)} />

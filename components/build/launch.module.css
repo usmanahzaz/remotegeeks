@@ -157,3 +157,9 @@ a.domainName:hover { color: var(--accent); }
 .titleLine .title { white-space: normal; }
 .included { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: #e8f1e3; color: #3f6a2c; font-size: 11px; font-weight: 700; }
 .rowAction { align-self: flex-start; margin-top: 8px; }
+
+/* "No domain yet? Find one" under the connect button */
+.findLine { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.form .findLine { justify-content: flex-start; padding-bottom: 2px; }
+.linkBtn { border: 0; background: none; padding: 2px 2px; font: 600 13px var(--font-sans); color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 150ms; }
+.linkBtn:hover { text-decoration-color: currentColor; }
