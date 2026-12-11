@@ -28,7 +28,7 @@ export type ArticleView = {
   related: string[];
 };
 
-type MediaDoc = { url?: string; alt?: string; width?: number; height?: number; filename?: string };
+type MediaDoc = { url?: string; alt?: string; width?: number; height?: number; filename?: string; updatedAt?: string };
 type ArticleDoc = {
   id: number | string;
   slug: string;
@@ -55,6 +55,16 @@ const relative = (url: string) => {
   return own && url.startsWith(own) ? url.slice(own.length) : url;
 };
 
+/**
+ * The image's address with its last change as a version (?v=…). A replaced cover keeps its file name, and browsers and
+ * Cloudflare keep images for hours, so without a new address visitors would go on seeing the old picture.
+ */
+const versioned = (img: MediaDoc) => {
+  const src = relative(img.url!);
+  const t = img.updatedAt ? Date.parse(img.updatedAt) : NaN;
+  return Number.isNaN(t) ? src : `${src}${src.includes('?') ? '&' : '?'}v=${t.toString(36)}`;
+};
+
 function fromDoc(d: ArticleDoc): ArticleView {
   const img = d.featuredImage && typeof d.featuredImage === 'object' && d.featuredImage.url ? d.featuredImage : null;
   return {
@@ -66,7 +76,7 @@ function fromDoc(d: ArticleDoc): ArticleView {
     category: isCategory(d.category) ? d.category : 'getting-started',
     tags: d.tags ?? [],
     author: d.author || 'RemoteGeeks Editorial Team',
-    image: img ? { src: relative(img.url!), alt: img.alt ?? '', width: img.width ?? 1600, height: img.height ?? 900 } : null,
+    image: img ? { src: versioned(img), alt: img.alt ?? '', width: img.width ?? 1600, height: img.height ?? 900 } : null,
     body: d.body,
     seoTitle: d.seo?.title || d.title,
     seoDescription: d.seo?.description || d.excerpt || '',
