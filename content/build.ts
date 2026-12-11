@@ -120,3 +120,78 @@ export const build = {
     secondary: { label: 'See pricing', href: '/#pricing' },
   },
 };
+
+/** The /geekie product page (the home page leads with the prompt box instead). */
+export const geekiePage = {
+  hero: {
+    chip: 'Geekie · The AI builder from RemoteGeeks',
+    title: 'Describe it.',
+    titleAccent: 'Geekie builds it.',
+    lead: 'Websites, apps and dashboards from a few sentences. Geekie writes real code, puts it online on your own domain, and hands you the keys.',
+    primary: 'Start building',
+    secondary: 'See plans',
+    ticks: ['From $1.99 a month', 'Live in minutes', 'You own the code'],
+  },
+  facts: [
+    { big: 'About a minute', small: 'from “Go live” to a secure address' },
+    { big: 'React and Node', small: 'real code you can download' },
+    { big: 'Database and sign-in', small: 'built in, nothing to set up' },
+    { big: 'Real engineers', small: 'when you want a human to take over' },
+  ],
+  tour: {
+    eyebrow: 'Inside Geekie',
+    title: 'One place to build, launch and grow.',
+    lead: 'Chat on the left, your site on the right, and everything it needs a tab away.',
+    items: [
+      {
+        art: 'chat', icon: 'sparkle', title: 'Chat to build. Watch it change.',
+        text: 'Say what you want in your own words. Geekie builds it, checks it works, and shows it to you on desktop, tablet and phone.',
+        points: ['Add your own photos, videos and links', 'Every change is saved, undo any step', 'Broken changes are thrown away, free'],
+      },
+      {
+        art: 'launch', icon: 'rocket', title: 'Go live on your own domain.',
+        text: 'One click puts your site online. Connect a domain you own, or buy one in the same panel, and add business email for your team.',
+        points: ['Secure https address in about a minute', 'Domains, Premium Email and Google Workspace', 'Same prices and checkout as your portal'],
+      },
+      {
+        art: 'addons', icon: 'layers', title: 'Bookings, SEO and a store, included.',
+        text: 'The things a business site needs are a click away. Pick one and Geekie writes the request for you to send.',
+        points: ['Booking and enquiry forms', 'Search titles, sitemap and share previews', 'Visitor analytics and an online store'],
+      },
+      {
+        art: 'code', icon: 'code', title: 'Your code. Your data. Yours.',
+        text: 'Geekie writes standard React and Node code with no RemoteGeeks parts inside. Download it or push it to GitHub whenever you like.',
+        points: ['Download the code and the database', 'Push to your own GitHub', 'Runs anywhere, even if you leave'],
+      },
+    ] as { art: 'chat' | 'launch' | 'addons' | 'code'; icon: BuildIconName; title: string; text: string; points: string[] }[],
+  },
+  made: {
+    eyebrow: 'What you can build',
+    title: 'From a few sentences to a finished product.',
+    lead: 'Example websites, apps and dashboards of the kind Geekie builds.',
+    items: [
+      { img: 'nortravel', name: 'NorTravel', kind: 'Travel website' },
+      { img: 'chronotask', name: 'ChronoTask', kind: 'Task and team app' },
+      { img: 'learnly', name: 'Learnly', kind: 'Learning dashboard' },
+      { img: 'mediview', name: 'Mediview', kind: 'Health records app' },
+      { img: 'artverse', name: 'ArtVerse', kind: 'Digital art marketplace' },
+      { img: 'pixelnest', name: 'PixelNest', kind: 'Creative studio website' },
+    ],
+  },
+  compare: {
+    eyebrow: 'Why Geekie',
+    title: 'The speed of a builder. The freedom of your own code.',
+    cols: ['Geekie', 'Template builders', 'Hiring an agency'],
+    rows: [
+      { label: 'Built from your own words', values: [true, false, true] },
+      { label: 'Time to go live', values: ['Minutes', 'Days', 'Weeks'] },
+      { label: 'You own the code', values: [true, false, 'Usually'] },
+      { label: 'Database and customer sign-in', values: [true, 'Extra apps', 'Extra cost'] },
+      { label: 'Changes', values: ['Just ask', 'Do it yourself', 'Pay per change'] },
+      { label: 'Domain, email and hosting in one account', values: [true, 'Some', false] },
+      { label: 'Real engineers when you’re stuck', values: [true, false, true] },
+      { label: 'Starting price', values: ['$1.99 a month', 'Monthly plan', 'Thousands up front'] },
+    ] as { label: string; values: (boolean | string)[] }[],
+    note: 'Database, sign-in, your own domain and code download come with Starter and up. Typical options shown; individual products differ.',
+  },
+};

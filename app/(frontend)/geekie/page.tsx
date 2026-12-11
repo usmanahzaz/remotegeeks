@@ -2,7 +2,8 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { buildOpen } from '@/lib/build/flags';
 import { build } from '@/content/build';
-import { BuildHero, BuildKinds, BuildStack, BuildSteps, BuildPricing } from '@/components/build/BuildSections';
+import { BuildSteps, BuildPricing } from '@/components/build/BuildSections';
+import { GeekieHero, GeekieFacts, GeekieTour, GeekieMade, GeekieCompare } from '@/components/build/GeekieProduct';
 import { FaqSection } from '@/components/hosting/sections';
 import { CtaBanner } from '@/components/ui';
 import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
@@ -12,7 +13,7 @@ export function generateMetadata(): Metadata {
   return pageMeta({ title: build.meta.title, description: build.meta.description, path: '/geekie', absoluteTitle: true });
 }
 
-/** Geekie's own product page (the site menu links here): the same sections as the builder home, without the other services. */
+/** Geekie's product page (the site menu links here). The home page leads with the prompt box; this one explains the product. */
 export default function GeekiePage() {
   if (!buildOpen()) notFound();
   return (
@@ -24,18 +25,20 @@ export default function GeekiePage() {
           faqLd(build.faq),
         ]}
       />
-      <BuildHero />
-      <BuildKinds />
-      <BuildStack />
+      <GeekieHero />
+      <GeekieFacts />
+      <GeekieTour />
+      <GeekieMade />
+      <GeekieCompare />
       <BuildSteps />
-      <BuildPricing />
+      <BuildPricing startHref="/build" />
       <FaqSection
         eyebrow="FAQ"
         title="Questions, answered."
         note={{ before: 'Can’t find what you need? ', link: { label: 'Talk to our team', href: '/contact' }, after: '.' }}
         items={build.faq}
       />
-      <CtaBanner {...build.cta} />
+      <CtaBanner {...build.cta} primary={{ ...build.cta.primary, href: '/build' }} secondary={{ ...build.cta.secondary, href: '#pricing' }} />
     </>
   );
 }

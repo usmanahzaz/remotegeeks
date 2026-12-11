@@ -124,7 +124,7 @@ export function BuildSteps() {
  * Every plan as a wide card. On wide screens the heading stays put on the left and the cards pile up on each other
  * as you scroll (each one sticks a little lower than the one before).
  */
-export function BuildPricing() {
+export function BuildPricing({ startHref = '#build' }: { startHref?: string } = {}) {
   const { plans } = build;
   return (
     <section id="pricing" className="section" aria-labelledby="build-pricing-title">
@@ -146,7 +146,7 @@ export function BuildPricing() {
                 </div>
                 <p className={s.deckPrice}>{p.price}<span>/mo</span></p>
                 <p className={s.deckHead}>{p.headline.join(' · ')}</p>
-                <Link href={p.name === 'Geeks' ? '/contact' : '#build'} className={`btn btn--sm ${p.tone === 'light' || p.tone === 'soft' ? 'btn--dark' : 'btn--white'} ${s.deckBtn}`}>
+                <Link href={p.name === 'Geeks' ? '/contact' : startHref} className={`btn btn--sm ${p.tone === 'light' || p.tone === 'soft' ? 'btn--dark' : 'btn--white'} ${s.deckBtn}`}>
                   {p.cta}
                   <Icon name="arrow" size={16} strokeWidth={2} className="arrow" />
                 </Link>
