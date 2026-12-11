@@ -14,6 +14,10 @@ const nextConfig = {
   // Next 16's `next dev` otherwise writes an AGENTS.md into the repo on every start
   agentRules: false,
   poweredByHeader: false,
+  // CMS images carry their last change as ?v=… (lib/resources/articles.ts) so a replaced cover gets a new address past
+  // browser and Cloudflare caches. Next 16 rejects query strings on local images unless a pattern allows them; every
+  // other local image stays as before (no query string).
+  images: { localPatterns: [{ pathname: '/api/media/file/**' }, { pathname: '/**', search: '' }] },
   // OAuth discovery for AI apps connecting to Launchpad's MCP server (lib/launchpad/oauth/core.ts)
   // The Web Hosting page is gone (WordPress is a Launchpad template now): old links land on Launchpad
   async redirects() {
