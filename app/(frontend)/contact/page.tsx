@@ -7,7 +7,7 @@ import { ContactForm } from '@/components/contact/ContactForm';
 import s from '@/components/contact/contact.module.css';
 import { pageMeta } from '@/lib/seo';
 
-export const metadata = pageMeta({ title: 'Contact RemoteGeeks: Sales and Support', absoluteTitle: true, description: 'Talk to the RemoteGeeks team about hosting, domains, business email or your account. Send us a message or open a ticket from your portal.', path: '/contact' });
+export const metadata = pageMeta({ title: 'Contact RemoteGeeks: Sales and Support', absoluteTitle: true, description: 'Talk to the RemoteGeeks team about Geekie, hosting, domains, business email or your account. Send us a message or open a ticket from your portal.', path: '/contact' });
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ topic?: string; plan?: string }> }) {
   const contact = await getContent('contact');

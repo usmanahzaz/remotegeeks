@@ -10,7 +10,7 @@ import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 
 export function generateMetadata(): Metadata {
-  return pageMeta({ title: build.meta.title, description: build.meta.description, path: '/geekie', absoluteTitle: true });
+  return pageMeta({ title: build.productMeta.title, description: build.productMeta.description, path: '/geekie' });
 }
 
 /** Geekie's product page (the site menu links here). The home page leads with the prompt box; this one explains the product. */
@@ -20,7 +20,7 @@ export default function GeekiePage() {
     <>
       <JsonLd
         items={[
-          serviceLd({ name: 'Geekie', description: build.meta.description, path: '/geekie', category: 'AI website and app builder' }),
+          serviceLd({ name: 'Geekie', description: build.productMeta.description, path: '/geekie', category: 'AI website and app builder' }),
           breadcrumbLd([['Home', '/'], ['Geekie', '/geekie']]),
           faqLd(build.faq),
         ]}

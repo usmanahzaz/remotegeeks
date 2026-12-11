@@ -14,7 +14,7 @@ import { getArticles } from '@/lib/resources/articles';
 import { TEMPLATES } from '@/lib/launchpad/templates';
 import s from '@/components/home/home.module.css';
 import bs from '@/components/build/build.module.css';
-import { faqLd, organizationLd, pageMeta, websiteLd } from '@/lib/seo';
+import { faqLd, organizationLd, pageMeta, serviceLd, websiteLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 import type { Metadata } from 'next';
 import { buildOpen } from '@/lib/build/flags';
@@ -69,7 +69,14 @@ export default async function HomePage() {
 
   return (
     <>
-      <JsonLd items={[organizationLd(site.description), websiteLd(), faqLd(faqItems)]} />
+      <JsonLd
+        items={[
+          organizationLd(buildOn ? build.about : site.description),
+          websiteLd(),
+          ...(buildOn ? [serviceLd({ name: 'Geekie', description: build.meta.description, path: '/geekie', category: 'AI website and app builder' })] : []),
+          faqLd(faqItems),
+        ]}
+      />
 
       {buildOn && (
         <>

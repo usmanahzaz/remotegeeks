@@ -14,12 +14,12 @@ import type { Plan } from '@/components/interactive';
 import s from '@/components/hosting/hosting.module.css';
 import e from '@/components/email/site.module.css';
 import { CURRENCY } from '@/lib/billing/stripe';
-import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import { breadcrumbLd, faqLd, pageMeta, seoTitle, serviceLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getContent('premium-email');
-  return pageMeta({ title: page.meta.title, description: page.hero.lead, path: '/premium-email' });
+  return pageMeta({ title: seoTitle(page.meta.title, 'Premium Email: Business Email on Your Domain'), description: page.hero.lead, path: '/premium-email' });
 }
 
 export default async function PremiumEmailPage() {

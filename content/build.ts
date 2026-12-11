@@ -20,11 +20,21 @@ export type BuildPlan = {
 };
 
 export const build = {
+  /** Home page while Geekie leads it. Kept under ~60 characters (title) and ~155 (description) so Google shows them whole. */
   meta: {
-    title: 'Geekie by RemoteGeeks: build websites and apps with AI. You own the code.',
+    title: 'Geekie by RemoteGeeks: AI Website and App Builder',
     description:
-      'Describe a website, app or dashboard and Geekie, the AI builder from RemoteGeeks, builds it, puts it online and hands you the code. Domains, business email and hosting in the same place.',
+      'Describe a website or app and Geekie builds it, puts it online and gives you the code. Domains, business email and hosting from RemoteGeeks, in one account.',
   },
+  /** The /geekie product page: its own title so it doesn't compete with the home page. */
+  productMeta: {
+    title: 'Geekie: Build Websites and Apps with AI',
+    description:
+      'Chat to build a website or app, go live on your own domain, add bookings, SEO or a store, and download the code. See how Geekie works and what it costs.',
+  },
+  /** Who RemoteGeeks is, for search engines and AI answers (Organization schema and the default description). */
+  about:
+    'RemoteGeeks makes Geekie, the AI builder for websites and apps, and puts hosting, domain names and business email in the same account, with real engineers behind it.',
   hero: {
     badge: { name: 'Geekie', text: 'The AI builder from RemoteGeeks' },
     title: 'Imagine.',

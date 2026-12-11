@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { withBrand } from '@/lib/seo';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const url = absolute(`/resources/${a.slug}`);
   const images = a.image ? [{ url: absolute(a.image.src), width: a.image.width, height: a.image.height, alt: a.image.alt }] : [];
   return {
-    title: { absolute: `${a.seoTitle} — RemoteGeeks` },
+    title: { absolute: withBrand(a.seoTitle) },
     description: a.seoDescription,
     keywords: a.tags,
     authors: [{ name: a.author }],

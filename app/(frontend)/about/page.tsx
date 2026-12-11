@@ -5,7 +5,7 @@ import { SectionHead, CtaBanner } from '@/components/ui';
 import s from '@/components/about/about.module.css';
 import { pageMeta } from '@/lib/seo';
 
-export const metadata = pageMeta({ title: 'About RemoteGeeks: One Platform for Apps, Domains and Email', absoluteTitle: true, description: 'Why we built RemoteGeeks: hosting a website and shipping an app shouldn’t need two companies and two dashboards, so we made one platform for apps, domains and email.', path: '/about' });
+export const metadata = pageMeta({ title: 'About RemoteGeeks: the Team Behind Geekie', absoluteTitle: true, description: 'Why we built RemoteGeeks: one place to build a website or app with Geekie, put it online, and run your domain and business email, with real engineers behind it.', path: '/about' });
 
 export default async function AboutPage() {
   const about = await getContent('about');

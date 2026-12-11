@@ -9,14 +9,14 @@ import { plansFor, toDisplay } from '@/lib/billing/catalog';
 import { ServiceCanvas } from '@/components/hosting/ServiceCanvas';
 import { ShowcaseCard, FaqSection } from '@/components/hosting/sections';
 import s from '@/components/hosting/hosting.module.css';
-import { breadcrumbLd, faqLd, pageMeta, serviceLd } from '@/lib/seo';
+import { breadcrumbLd, faqLd, pageMeta, seoTitle, serviceLd } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
 
 const CLOUD_DESCRIPTION = 'Push code from GitHub and get a live, SSL-secured URL. Apps, containers, databases and AI workloads side by side in one project, without the ops work.';
 
 export async function generateMetadata(): Promise<Metadata> {
   const cloudHosting = await getContent('cloud-hosting');
-  return pageMeta({ title: cloudHosting.meta.title, description: CLOUD_DESCRIPTION, path: '/cloud-hosting' });
+  return pageMeta({ title: seoTitle(cloudHosting.meta.title, 'Cloud Hosting: Deploy Apps, Containers and Databases'), description: CLOUD_DESCRIPTION, path: '/cloud-hosting' });
 }
 
 function Extra({ extra }: { extra: InfraExtra }) {

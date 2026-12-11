@@ -7,6 +7,12 @@ const SUFFIX = ` — ${SITE_NAME}`;
 /** The branded 1200×630 share picture for a page, with its title on it (app/og/route.tsx). */
 export const ogImage = (title: string) => absolute(`/og?title=${encodeURIComponent(title.slice(0, 90))}`);
 
+/** "Title — RemoteGeeks", unless that would be cut off in search results; then the title alone. */
+export const withBrand = (title: string) => ((title + SUFFIX).length > 65 ? title : title + SUFFIX);
+
+/** A page title from the CMS, or a fuller one for search when the CMS only holds the bare product name. */
+export const seoTitle = (cms: string | undefined, fuller: string) => (!cms || cms.split(' ').length <= 2 ? fuller : cms);
+
 /**
  * Everything search engines and link previews read for one public page: title, description, the canonical
  * address, and Open Graph / X cards. `path` is the page's own address (canonical, so query strings that only
@@ -23,7 +29,7 @@ export function pageMeta({ title, description, path, image, absoluteTitle = fals
 }): Metadata {
   const url = absolute(path);
   // Long titles get cut in search results: the brand suffix goes first
-  const full = absoluteTitle || (title + SUFFIX).length > 65 ? title : title + SUFFIX;
+  const full = absoluteTitle ? title : withBrand(title);
   const img = image ? absolute(image) : ogImage(title);
   return {
     title: { absolute: full },
