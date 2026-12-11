@@ -27,11 +27,11 @@ function Items({ first }: { first?: boolean }) {
         const load = { loading: now ? ('eager' as const) : ('lazy' as const), fetchPriority: now && i < 2 ? ('high' as const) : undefined, decoding: 'async' as const };
         return x.kind === 'phone' ? (
           <div key={x.img} className={s.shotPhone}>
-            <img {...phoneImg(x.img, '(max-width: 640px) 112px, 168px')} alt="" {...load} />
+            <img {...phoneImg(x.img, '(max-width: 640px) 82px, 122px')} alt="" {...load} />
           </div>
         ) : (
           <figure key={x.img} className={s.shot}>
-            <img {...shotImg(x.img, '(max-width: 640px) 336px, 528px')} alt="" {...load} />
+            <img {...shotImg(x.img, '(max-width: 640px) 256px, 384px')} alt="" {...load} />
           </figure>
         );
       })}

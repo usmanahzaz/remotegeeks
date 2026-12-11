@@ -103,27 +103,27 @@
 
 /* ---------- Showcase strip ---------- */
 .showcase {
-  margin-top: 64px; padding-bottom: 72px; overflow: hidden;
+  margin-top: 48px; padding-bottom: 56px; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
-.track { display: flex; align-items: center; gap: 20px; width: max-content; animation: drift 80s linear infinite; }
+.track { display: flex; align-items: center; gap: 16px; width: max-content; animation: drift 70s linear infinite; }
 .showcase:hover .track { animation-play-state: paused; }
-@keyframes drift { to { transform: translateX(calc(-50% - 10px)); } }
+@keyframes drift { to { transform: translateX(calc(-50% - 8px)); } }
 @media (prefers-reduced-motion: reduce) { .track { animation: none; } }
 
 .shot {
-  flex: none; margin: 0; border-radius: 18px; overflow: hidden; background: var(--surface);
+  flex: none; margin: 0; border-radius: 14px; overflow: hidden; background: var(--surface);
   box-shadow: 0 0 0 1px rgba(20, 20, 19, 0.06), 0 2px 4px rgba(20, 20, 19, 0.04), 0 18px 40px -16px rgba(20, 20, 19, 0.28);
 }
-.shot img { display: block; width: 528px; height: 297px; object-fit: cover; object-position: top; }
+.shot img { display: block; width: 384px; height: 216px; object-fit: cover; object-position: top; }
 
-.shotPhone { flex: none; padding: 8px; border-radius: 30px; background: var(--ink); box-shadow: 0 12px 32px -12px rgba(20, 20, 19, 0.3); }
-.shotPhone img { display: block; width: 168px; height: 299px; border-radius: 22px; object-fit: cover; object-position: top; }
+.shotPhone { flex: none; padding: 6px; border-radius: 24px; background: var(--ink); box-shadow: 0 12px 32px -12px rgba(20, 20, 19, 0.3); }
+.shotPhone img { display: block; width: 122px; height: 217px; border-radius: 18px; object-fit: cover; object-position: top; }
 
 @media (max-width: 640px) {
-  .shot img { width: 336px; height: 189px; }
-  .shotPhone img { width: 112px; height: 199px; }
+  .shot img { width: 256px; height: 144px; }
+  .shotPhone img { width: 82px; height: 146px; }
 }
 
 .ownTitle { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
