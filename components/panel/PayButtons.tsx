@@ -1,12 +1,11 @@
 'use client';
 
-import { goPay } from '@/components/pay/pay';
+import { payFrom } from '@/components/pay/pay';
 import { useState, useTransition } from 'react';
 import { payOrder, renewDomainNow } from '@/lib/orders/actions';
 import { formatUsd } from '@/lib/pricing/rules';
 import s from './panel.module.css';
 
-const go = (url: string) => goPay(url);
 
 /** "Pay now" for an unpaid order. */
 export function PayNow({ reference, label = 'Pay now', variant = 'accent' }: { reference: string; label?: string; variant?: 'accent' | 'light' | 'dark' }) {
@@ -14,7 +13,7 @@ export function PayNow({ reference, label = 'Pay now', variant = 'accent' }: { r
   const [error, setError] = useState<string | null>(null);
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-      <button type="button" className={`btn btn--${variant} btn--sm`} disabled={pending} onClick={() => start(async () => { const r = await payOrder(reference); if (r.url) await go(r.url); else setError(r.error ?? null); })}>
+      <button type="button" className={`btn btn--${variant} btn--sm`} disabled={pending} onClick={() => start(() => payFrom(payOrder(reference), setError))}>
         {pending ? <><span className={s.spinner} aria-hidden="true" />Opening…</> : label}
       </button>
       {error && <span className={s.fieldError}>{error}</span>}
@@ -34,7 +33,7 @@ export function RenewNow({ domain, renewPrice, maxYears }: { domain: string; ren
         <select value={years} onChange={(e) => setYears(Number(e.target.value))} aria-label="Years to renew" style={{ height: 36, borderRadius: 9, border: '1px solid var(--line-2)', padding: '0 10px', font: 'inherit', fontSize: 14 }}>
           {Array.from({ length: maxYears }, (_, i) => i + 1).map((y) => <option key={y} value={y}>{y} year{y > 1 ? 's' : ''} · {formatUsd(renewPrice * y)}</option>)}
         </select>
-        <button type="button" className="btn btn--dark btn--sm" disabled={pending} onClick={() => start(async () => { const r = await renewDomainNow(domain, years); if (r.url) await go(r.url); else setError(r.error ?? null); })}>
+        <button type="button" className="btn btn--dark btn--sm" disabled={pending} onClick={() => start(() => payFrom(renewDomainNow(domain, years), setError))}>
           {pending ? <><span className={s.spinner} aria-hidden="true" />Opening…</> : 'Renew now'}
         </button>
       </span>

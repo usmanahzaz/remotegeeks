@@ -1,6 +1,6 @@
 'use client';
 
-import { goPay } from '@/components/pay/pay';
+import { payFrom } from '@/components/pay/pay';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
@@ -44,9 +44,7 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
   const choose = (plan: PlanCard) => start(async () => {
     setError(null); setNotice(null); setDeclined(null);
     if (!current) {
-      const r = await startLaunchpadCheckout(plan.slug, interval);
-      if (!r.ok) return setError(r.error);
-      await goPay(r.url);
+      await payFrom(startLaunchpadCheckout(plan.slug, interval), setError);
       return;
     }
     const target = interval === 'year' && plan.yearly ? plan.yearly / 12 : plan.monthly;
@@ -65,9 +63,7 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
   });
 
   const tryAnotherCard = () => declined && start(async () => {
-    const r = await addCardForUpgrade(declined.slug, declined.interval);
-    if (!r.ok) return setError(r.error);
-    await goPay(r.url);
+    await payFrom(addCardForUpgrade(declined.slug, declined.interval), setError);
   });
 
   const hasYearly = plans.some((x) => x.yearly);

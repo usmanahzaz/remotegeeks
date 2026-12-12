@@ -1,0 +1,304 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Appearance, Stripe, StripeCheckoutLoadActionsSuccess, StripeCheckoutSession } from '@stripe/stripe-js';
+import s from './pay.module.css';
+
+/*
+ * Paying on our own site, in our own design. The server makes a Checkout session in Stripe's "custom" mode and gives
+ * a /panel/pay address with the publishable key and the session's client secret after the #. We draw the order
+ * summary and the pay button ourselves; the card and address fields are Stripe's (in their secure frames), styled
+ * to match. Paying sends the whole page to the session's return address, like Stripe's page did.
+ */
+
+type Pay = { key: string; secret: string; back: string | null };
+
+const safeBack = (b: string | null) => (b && /^\/(?![/\\])/.test(b) ? b : null);
+
+export function parsePay(url: string): Pay | null {
+  const u = new URL(url, window.location.origin);
+  if (u.origin !== window.location.origin || !/^\/(panel\/)?pay$/.test(u.pathname)) return null;
+  const h = new URLSearchParams(u.hash.slice(1));
+  const key = h.get('k');
+  const secret = h.get('s');
+  return key && secret ? { key, secret, back: safeBack(u.searchParams.get('back')) } : null;
+}
+
+/* Stripe.js is fetched while the page is idle, so the pay window doesn't wait for it */
+let script: Promise<typeof import('@stripe/stripe-js')> | null = null;
+const loader = () => (script ??= import('@stripe/stripe-js'));
+if (typeof window !== 'undefined') {
+  const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1200));
+  idle(() => { void loader(); });
+}
+const clients = new Map<string, Promise<Stripe | null>>();
+const stripeFor = (key: string) => {
+  if (!clients.has(key)) clients.set(key, loader().then((m) => m.loadStripe(key)));
+  return clients.get(key)!;
+};
+
+const APPEARANCE: Appearance = {
+  theme: 'stripe',
+  variables: {
+    colorPrimary: '#141413',
+    colorBackground: '#ffffff',
+    colorText: '#141413',
+    colorTextSecondary: '#5e5d59',
+    colorTextPlaceholder: '#8a8983',
+    colorDanger: '#b42318',
+    colorIcon: '#73726c',
+    fontFamily: 'Satoshi, system-ui, -apple-system, "Segoe UI", sans-serif',
+    fontSizeBase: '15px',
+    fontWeightNormal: '450',
+    fontWeightMedium: '550',
+    borderRadius: '12px',
+    spacingUnit: '4px',
+    gridRowSpacing: '14px',
+    gridColumnSpacing: '12px',
+  },
+  rules: {
+    '.Input': { border: '1px solid #d1cfc5', boxShadow: 'none', padding: '12px 14px' },
+    '.Input:hover': { borderColor: '#a8a69c' },
+    '.Input:focus': { borderColor: '#141413', boxShadow: '0 0 0 3px rgba(169, 80, 47, 0.16)' },
+    '.Input--invalid': { borderColor: '#b42318', boxShadow: 'none' },
+    '.Label': { fontWeight: '550', color: '#3d3d3a', marginBottom: '6px' },
+    '.Tab': { border: '1px solid #e8e6dc', boxShadow: 'none', backgroundColor: '#faf9f5' },
+    '.Tab:hover': { borderColor: '#d1cfc5' },
+    '.Tab--selected': { borderColor: '#141413', backgroundColor: '#ffffff', boxShadow: '0 0 0 1px #141413' },
+    '.Block': { borderColor: '#e8e6dc', boxShadow: 'none' },
+  },
+};
+
+/** The order summary and payment form. `onClose` for the pop-up; without it, a full page. */
+export function PaymentPanel({ pay, onClose }: { pay: Pay | null; onClose?: () => void }) {
+  const payRef = useRef<HTMLDivElement>(null);
+  const addrRef = useRef<HTMLDivElement>(null);
+  const actions = useRef<StripeCheckoutLoadActionsSuccess | null>(null);
+  const [session, setSession] = useState<StripeCheckoutSession | null>(null);
+  const [ready, setReady] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!pay) return;
+    let gone = false;
+    let teardown: (() => void) | null = null;
+    (async () => {
+      const stripe = await stripeFor(pay.key);
+      if (!stripe || gone) throw new Error('Stripe did not load');
+      const checkout = stripe.initCheckoutElementsSdk({
+        clientSecret: pay.secret,
+        elementsOptions: { appearance: APPEARANCE, fonts: [{ family: 'Satoshi', src: `url(${window.location.origin}/fonts/satoshi-variable.woff2)`, weight: '300 900' }] },
+      });
+      checkout.on('change', (next) => { if (!gone) setSession(next); });
+      const loaded = await checkout.loadActions();
+      if (loaded.type === 'error') throw new Error(loaded.error.message);
+      if (gone) return;
+      actions.current = loaded.actions;
+      const first = loaded.actions.getSession();
+      setSession(first);
+      const payment = checkout.createPaymentElement({ layout: { type: 'tabs' } });
+      payment.on('ready', () => { if (!gone) setReady(true); });
+      payment.mount(payRef.current!);
+      // Always asked for (checkoutReturn): on the receipt, and it decides the tax
+      const address = checkout.createBillingAddressElement();
+      address.mount(addrRef.current!);
+      teardown = () => { payment.destroy(); address.destroy(); };
+    })().catch((err) => { console.error('[pay] could not load', err); if (!gone) setFailed(true); });
+    return () => { gone = true; teardown?.(); };
+  }, [pay]);
+
+  const confirm = async () => {
+    if (!actions.current || paying) return;
+    setPaying(true);
+    setError('');
+    const r = await actions.current.confirm().catch(() => null);
+    // Success: Stripe takes the page to the return address
+    if (!r || r.type === 'error') { setPaying(false); setError(r?.error.message ?? 'We couldn’t reach Stripe. Check your connection and try again.'); }
+  };
+
+  const setup = !!session && !session.lineItems.length;
+  const rec = session?.recurring;
+  const per = rec ? ` / ${rec.intervalCount > 1 ? `${rec.intervalCount} ${rec.interval}s` : rec.interval}` : '';
+  const total = session?.total.total.amount ?? '';
+  const button = setup ? 'Save card' : rec ? `Start plan · ${total}${per}` : `Pay ${total}`;
+  const taxPending = session?.tax.status === 'requires_billing_address';
+
+  return (
+    <div className={`${s.panel} ${onClose ? '' : s.panelPage}`}>
+      <aside className={s.summary}>
+        <div className={s.brand}>
+          <img src="/images/mark.png" width={22} height={21} alt="" />
+          <span>RemoteGeeks</span>
+        </div>
+        {!session ? (
+          <div className={s.skeleton} aria-hidden="true"><i /><i /><i /><i /></div>
+        ) : setup ? (
+          <>
+            <h2 className={s.product}>Add a card</h2>
+            <p className={s.note}>Your new card is saved for this payment and the ones after it. Nothing is charged now.</p>
+          </>
+        ) : (
+          <>
+            <p className={s.kicker}>{rec ? 'Your plan' : 'Your order'}</p>
+            <h2 className={s.product}>{session.lineItems[0]?.name}{session.lineItems.length > 1 ? ` + ${session.lineItems.length - 1} more` : ''}</h2>
+            <p className={s.price}>{total}<span>{per}</span></p>
+            <ul className={s.items}>
+              {session.lineItems.map((li) => (
+                <li key={li.id}>
+                  <div><b>{li.name}{li.quantity > 1 ? ` × ${li.quantity}` : ''}</b>{li.description && <span>{li.description}</span>}</div>
+                  <span>{li.subtotal.amount}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className={s.totals}>
+              <div><dt>Subtotal</dt><dd>{session.total.subtotal.amount}</dd></div>
+              {session.total.discount.minorUnitsAmount > 0 && <div><dt>Discount</dt><dd>−{session.total.discount.amount}</dd></div>}
+              <div><dt>Tax</dt><dd>{taxPending ? <em>After your address</em> : session.total.taxExclusive.amount}</dd></div>
+              <div className={s.grand}><dt>{rec ? 'Due today' : 'Total'}</dt><dd>{total}</dd></div>
+            </dl>
+            <Promo session={session} actions={actions.current} />
+          </>
+        )}
+      </aside>
+
+      <section className={s.form} aria-label="Payment details">
+        <div className={s.formHead}>
+          <h2 className={s.formTitle}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            {setup ? 'Card details' : 'Payment details'}
+          </h2>
+          {onClose && (
+            <button type="button" className={s.close} onClick={onClose} aria-label="Close payment">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          )}
+        </div>
+        {failed ? (
+          <p className={s.failed}>The payment form didn’t load. Close this and press the button again, or refresh the page.</p>
+        ) : (
+          <>
+            {session?.email && <p className={s.email}>Receipt goes to <b>{session.email}</b></p>}
+            {!ready && <div className={s.fieldsSkeleton} aria-hidden="true"><i /><i /><i /></div>}
+            <div ref={payRef} className={ready ? '' : s.hiddenUntilReady} />
+            <h3 className={s.label}>Billing address</h3>
+            <div ref={addrRef} />
+            {error && <p className={s.error} role="alert">{error}</p>}
+            <button type="button" className={`btn btn--dark ${s.payBtn}`} onClick={confirm} disabled={!ready || paying}>
+              {paying ? <><span className={s.btnSpin} aria-hidden="true" />Processing…</> : ready ? button : 'Loading…'}
+            </button>
+            <p className={s.secure}>
+              Payments are processed by <b>Stripe</b>. Your card details are encrypted and never stored by RemoteGeeks.
+            </p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Promo({ session, actions }: { session: StripeCheckoutSession; actions: StripeCheckoutLoadActionsSuccess | null }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const applied = session.discountAmounts?.find((d) => d.promotionCode);
+  if (!actions) return null;
+  if (applied) {
+    return (
+      <p className={s.promoOn}>
+        <span><b>{applied.promotionCode}</b> applied</span>
+        <button type="button" className="link-inline" onClick={() => { void actions.removePromotionCode(); }}>Remove</button>
+      </p>
+    );
+  }
+  if (!open) return <button type="button" className={`link-inline ${s.promoLink}`} onClick={() => setOpen(true)}>Add a promo code</button>;
+  return (
+    <form className={s.promo} onSubmit={async (e) => {
+      e.preventDefault();
+      if (!code.trim()) return;
+      setBusy(true); setMsg('');
+      const r = await actions.applyPromotionCode(code.trim()).catch(() => null);
+      setBusy(false);
+      if (!r || r.type === 'error') setMsg(r?.error.message ?? 'That code didn’t work.');
+    }}>
+      <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Promo code" aria-label="Promo code" autoFocus autoCapitalize="characters" />
+      <button type="submit" className="btn btn--light btn--sm" disabled={busy}>{busy ? '…' : 'Apply'}</button>
+      {msg && <span className={s.promoErr} role="alert">{msg}</span>}
+    </form>
+  );
+}
+
+function PayDialog({ target, backOnClose, onDone }: { target: string | Promise<string | null>; backOnClose: boolean; onDone: () => void }) {
+  const dlg = useRef<HTMLDialogElement>(null);
+  const closed = useRef(false);
+  const [pay, setPay] = useState<Pay | null>(null);
+  const back = useRef<string | null>(null);
+
+  useEffect(() => {
+    dlg.current?.showModal();
+    document.documentElement.style.overflow = 'hidden';
+    Promise.resolve(target).catch(() => null).then((url) => {
+      if (closed.current) return;
+      if (!url) { closed.current = true; onDone(); return; }
+      const p = parsePay(url);
+      if (!p) { window.location.assign(url); return; } // Stripe's own page, or a test payment page
+      back.current = p.back;
+      setPay(p);
+    });
+  }, [target, onDone]);
+
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    if (backOnClose && back.current) window.location.assign(back.current);
+    else onDone();
+  };
+
+  return (
+    <dialog ref={dlg} className={s.dialog} aria-label="Secure payment" onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === dlg.current) close(); }}>
+      <PaymentPanel pay={pay} onClose={close} />
+    </dialog>
+  );
+}
+
+/**
+ * Opens the payment window straight away and fills it when `target` (the pay address, or a promise of it) arrives.
+ * A null target (the server refused: the caller shows why) or closing the window resolves the promise; going to
+ * Stripe's own page or paying never does. `backOnClose`: closing goes to the order that was placed.
+ */
+export function goPay(target: string | Promise<string | null>, opts: { backOnClose?: boolean } = {}): Promise<void> {
+  if (typeof target === 'string' && !parsePay(target)) {
+    window.location.assign(target);
+    return new Promise(() => {});
+  }
+  return new Promise((resolve) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const done = () => {
+      document.documentElement.style.overflow = '';
+      root.unmount();
+      host.remove();
+      resolve();
+    };
+    root.render(<PayDialog target={target} backOnClose={!!opts.backOnClose} onDone={done} />);
+  });
+}
+
+const NO_SERVER = 'We couldn’t reach the server. Try again.';
+
+/**
+ * Opens the payment window at once while `start` (a server action that makes the Checkout session) runs. If the
+ * server refuses, the window closes and `onError` gets the reason. Resolves when the window is closed.
+ */
+export async function payFrom(start: Promise<{ ok?: boolean; url?: string | null; error?: string | null } | null>, onError: (message: string) => void, opts: { backOnClose?: boolean } = {}): Promise<void> {
+  let problem = '';
+  await goPay(start.then(
+    (r) => { if (r && r.ok !== false && r.url) return r.url; problem = r?.error || NO_SERVER; return null; },
+    () => { problem = NO_SERVER; return null; },
+  ), opts);
+  if (problem) onError(problem);
+}

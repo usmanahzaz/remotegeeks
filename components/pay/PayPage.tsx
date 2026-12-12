@@ -1,37 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { mountPayment } from './pay';
+import { parsePay, PaymentPanel } from './pay';
 import s from './pay.module.css';
 
+/** The payment form as a full page on our site (where a pay link lands when it isn't opened as a pop-up). */
 export function PayPage({ back }: { back: string }) {
-  const el = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
-
-  useEffect(() => {
-    const h = new URLSearchParams(window.location.hash.slice(1));
-    const key = h.get('k');
-    const secret = h.get('s');
-    if (!key || !secret || !el.current) { setState('missing'); return; }
-    let down: (() => void) | null = null;
-    let gone = false;
-    mountPayment(el.current, key, secret).then((d) => { if (gone) d(); else { down = d; setState('ready'); } }).catch(() => setState('missing'));
-    return () => { gone = true; down?.(); };
-  }, []);
-
+  const [pay, setPay] = useState<ReturnType<typeof parsePay> | undefined>(undefined);
+  useEffect(() => { setPay(parsePay(window.location.href)); }, []);
   return (
     <div className={s.page}>
       <div className={s.pageHead}>
         <h1 className="h3">Secure payment</h1>
         <Link href={back} className="link-inline">Back</Link>
       </div>
-      {state === 'missing' && <p className="muted">This payment link has expired. Go back and press the pay button again.</p>}
-      <div className={s.pageCard} hidden={state === 'missing'}>
-        {state === 'loading' && <div className={s.loading} role="status"><span className={s.spinner} aria-hidden="true" />Loading secure payment…</div>}
-        <div ref={el} />
-      </div>
-      <p className={s.foot} style={{ border: 0 }}>Card details go straight to Stripe and are never stored by RemoteGeeks.</p>
+      {pay === null
+        ? <p className="muted">This payment link has expired. Go back and press the pay button again.</p>
+        : <PaymentPanel pay={pay ?? null} />}
     </div>
   );
 }

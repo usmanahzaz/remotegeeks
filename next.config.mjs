@@ -67,11 +67,15 @@ const nextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       { key: 'Content-Security-Policy', value: `frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://checkout.stripe.com ${signIn}` },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(self "https://checkout.stripe.com")' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(self "https://checkout.stripe.com" "https://js.stripe.com")' },
       ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
     ];
     // The builder's preview sets its own headers (app/(frontend)/api/build/preview): it is framed by the portal from another address.
-    return [{ source: '/((?!api/build/preview$).*)', headers: security }];
+    return [
+      { source: '/((?!api/build/preview$).*)', headers: security },
+      // The payment window's card fields (Stripe's frames on js.stripe.com) use our font
+      { source: '/fonts/:file*', headers: [{ key: 'Access-Control-Allow-Origin', value: 'https://js.stripe.com' }] },
+    ];
   },
 };
 

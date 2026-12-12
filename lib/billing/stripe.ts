@@ -30,7 +30,7 @@ export function formatMoney(cents: number, currency = CURRENCY) {
 
 /*
  * Paying on our own site: with a publishable key in the same mode as the secret key (STRIPE_PUBLISHABLE_KEY),
- * Checkout opens as Stripe's embedded form in a pop-up on the page (components/pay). Without one, Stripe's own page.
+ * Checkout opens in our own payment window on the page (components/pay: our design, Stripe's card fields). Without one, Stripe's own page.
  */
 const keyMode = (k: string) => /^(?:pk|sk|rk)_(test|live)_/.exec(k)?.[1] ?? null;
 
@@ -41,8 +41,9 @@ export function publishableKey(): string | null {
 }
 
 /** The return part of a Checkout session: one return address for the pop-up, or success and cancel pages for Stripe's own page. */
-export function checkoutReturn(success: string, cancel: string): Pick<Stripe.Checkout.SessionCreateParams, 'ui_mode' | 'return_url' | 'success_url' | 'cancel_url'> {
-  return publishableKey() ? { ui_mode: 'embedded', return_url: success } : { success_url: success, cancel_url: cancel };
+export function checkoutReturn(success: string, cancel: string): Pick<Stripe.Checkout.SessionCreateParams, 'ui_mode' | 'return_url' | 'success_url' | 'cancel_url' | 'billing_address_collection'> {
+  // Our own form (components/pay) always asks for the billing address: it's on the receipt and decides the tax
+  return publishableKey() ? { ui_mode: 'custom', return_url: success, billing_address_collection: 'required' } : { success_url: success, cancel_url: cancel };
 }
 
 /**
@@ -52,7 +53,7 @@ export function checkoutReturn(success: string, cancel: string): Pick<Stripe.Che
  */
 export function checkoutUrl(session: Stripe.Checkout.Session, cancel: string): string {
   const pk = publishableKey();
-  if (session.ui_mode === 'embedded' && session.client_secret && pk) {
+  if (session.ui_mode === 'custom' && session.client_secret && pk) {
     const back = cancel.replace(/^https?:\/\/[^/]+/, '') || '/panel';
     return `/panel/pay?back=${encodeURIComponent(back)}#k=${encodeURIComponent(pk)}&s=${encodeURIComponent(session.client_secret)}`;
   }
