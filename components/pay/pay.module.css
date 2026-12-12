@@ -95,3 +95,11 @@
 /* ---------- Full page ---------- */
 .page { max-width: 980px; margin: 0 auto; }
 .pageHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+
+/* What's included, and when it renews */
+.included { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.includedTitle { margin: 0 0 10px; font-size: 13px; font-weight: 650; color: var(--ink-2); }
+.included ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.included li { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.included svg { flex: none; margin-top: 2px; color: var(--accent); }
+.renews { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }

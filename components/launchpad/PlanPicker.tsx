@@ -44,7 +44,7 @@ export function PlanPicker({ plans, current, canPay, billingOn, cancelAt, pendin
   const choose = (plan: PlanCard) => start(async () => {
     setError(null); setNotice(null); setDeclined(null);
     if (!current) {
-      await payFrom(startLaunchpadCheckout(plan.slug, interval), setError);
+      await payFrom(startLaunchpadCheckout(plan.slug, interval), setError, { details: { points: [...plan.lines, ...(plan.overage ? [plan.overage] : [])] } });
       return;
     }
     const target = interval === 'year' && plan.yearly ? plan.yearly / 12 : plan.monthly;

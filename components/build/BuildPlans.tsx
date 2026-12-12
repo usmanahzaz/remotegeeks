@@ -48,7 +48,7 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBui
       window.location.reload();
       return;
     }
-    await payFrom(startBuildCheckout(slug, projectId, toBuild), setError);
+    await payFrom(startBuildCheckout(slug, projectId, toBuild), setError, { details: { points: plans.find((p) => p.slug === slug)?.features ?? [] } });
     setBusy(null);
   };
 

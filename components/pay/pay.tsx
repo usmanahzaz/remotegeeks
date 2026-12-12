@@ -14,6 +14,9 @@ import s from './pay.module.css';
  */
 
 type Pay = { key: string; secret: string; back: string | null };
+/** What the buyer gets, from the page the pay button is on (the plan's features), shown in the summary. */
+export type PayDetails = { points: string[] };
+type PayOpts = { backOnClose?: boolean; details?: PayDetails };
 
 const safeBack = (b: string | null) => (b && /^\/(?![/\\])/.test(b) ? b : null);
 
@@ -83,7 +86,7 @@ const APPEARANCE: Appearance = {
 };
 
 /** The order summary and payment form. `onClose` for the pop-up; without it, a full page. */
-export function PaymentPanel({ pay, onClose, started }: { pay: Pay | null; onClose?: () => void; started?: number }) {
+export function PaymentPanel({ pay, onClose, started, details }: { pay: Pay | null; onClose?: () => void; started?: number; details?: PayDetails }) {
   const payRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLDivElement>(null);
   const actions = useRef<StripeCheckoutLoadActionsSuccess | null>(null);
@@ -176,6 +179,16 @@ export function PaymentPanel({ pay, onClose, started }: { pay: Pay | null; onClo
                 </li>
               ))}
             </ul>
+            {!!details?.points.length && (
+              <div className={s.included}>
+                <p className={s.includedTitle}>What’s included</p>
+                <ul>
+                  {details.points.slice(0, 8).map((x) => (
+                    <li key={x}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <dl className={s.totals}>
               <div><dt>Subtotal</dt><dd>{session.total.subtotal.amount}</dd></div>
               {session.total.discount.minorUnitsAmount > 0 && <div><dt>Discount</dt><dd>−{session.total.discount.amount}</dd></div>}
@@ -183,6 +196,7 @@ export function PaymentPanel({ pay, onClose, started }: { pay: Pay | null; onClo
               <div className={s.grand}><dt>{rec ? 'Due today' : 'Total'}</dt><dd>{total}</dd></div>
             </dl>
             {/* Promo codes are switched on for plans (allow_promotion_codes), not for one-off orders */}
+            {rec && <p className={s.renews}>{renewal(rec.interval, rec.intervalCount, total)}</p>}
             {rec && <Promo session={session} actions={actions.current} />}
           </>
         )}
@@ -223,6 +237,17 @@ export function PaymentPanel({ pay, onClose, started }: { pay: Pay | null; onClo
   );
 }
 
+/** "Renews on 12 January for US$20.00. Cancel any time in Billing." */
+function renewal(interval: string, count: number, amount: string): string {
+  const d = new Date();
+  if (interval === 'year') d.setFullYear(d.getFullYear() + count);
+  else if (interval === 'week') d.setDate(d.getDate() + 7 * count);
+  else if (interval === 'day') d.setDate(d.getDate() + count);
+  else d.setMonth(d.getMonth() + count);
+  const when = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(interval === 'year' ? { year: 'numeric' } : {}) });
+  return `Renews on ${when} for ${amount}, then every ${count > 1 ? `${count} ${interval}s` : interval}. Cancel any time in Billing.`;
+}
+
 function Promo({ session, actions }: { session: StripeCheckoutSession; actions: StripeCheckoutLoadActionsSuccess | null }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -255,7 +280,7 @@ function Promo({ session, actions }: { session: StripeCheckoutSession; actions: 
   );
 }
 
-function PayDialog({ target, backOnClose, onDone }: { target: string | Promise<string | null>; backOnClose: boolean; onDone: () => void }) {
+function PayDialog({ target, backOnClose, onDone, details }: { target: string | Promise<string | null>; backOnClose: boolean; onDone: () => void; details?: PayDetails }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const [started] = useState(() => performance.now());
   const closed = useRef(false);
@@ -284,7 +309,7 @@ function PayDialog({ target, backOnClose, onDone }: { target: string | Promise<s
 
   return (
     <dialog ref={dlg} className={s.dialog} aria-label="Secure payment" onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === dlg.current) close(); }}>
-      <PaymentPanel pay={pay} onClose={close} started={started} />
+      <PaymentPanel pay={pay} onClose={close} started={started} details={details} />
     </dialog>
   );
 }
@@ -294,7 +319,7 @@ function PayDialog({ target, backOnClose, onDone }: { target: string | Promise<s
  * A null target (the server refused: the caller shows why) or closing the window resolves the promise; going to
  * Stripe's own page or paying never does. `backOnClose`: closing goes to the order that was placed.
  */
-export function goPay(target: string | Promise<string | null>, opts: { backOnClose?: boolean } = {}): Promise<void> {
+export function goPay(target: string | Promise<string | null>, opts: PayOpts = {}): Promise<void> {
   if (typeof target === 'string' && !parsePay(target)) {
     window.location.assign(target);
     return new Promise(() => {});
@@ -309,7 +334,7 @@ export function goPay(target: string | Promise<string | null>, opts: { backOnClo
       host.remove();
       resolve();
     };
-    root.render(<PayDialog target={target} backOnClose={!!opts.backOnClose} onDone={done} />);
+    root.render(<PayDialog target={target} backOnClose={!!opts.backOnClose} onDone={done} details={opts.details} />);
   });
 }
 
@@ -319,7 +344,7 @@ const NO_SERVER = 'We couldn’t reach the server. Try again.';
  * Opens the payment window at once while `start` (a server action that makes the Checkout session) runs. If the
  * server refuses, the window closes and `onError` gets the reason. Resolves when the window is closed.
  */
-export async function payFrom(start: Promise<{ ok?: boolean; url?: string | null; error?: string | null } | null>, onError: (message: string) => void, opts: { backOnClose?: boolean } = {}): Promise<void> {
+export async function payFrom(start: Promise<{ ok?: boolean; url?: string | null; error?: string | null } | null>, onError: (message: string) => void, opts: PayOpts = {}): Promise<void> {
   let problem = '';
   await goPay(start.then(
     (r) => { if (r && r.ok !== false && r.url) return r.url; problem = r?.error || NO_SERVER; return null; },
