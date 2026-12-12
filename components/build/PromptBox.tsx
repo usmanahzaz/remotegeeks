@@ -49,13 +49,7 @@ export function PromptBox({
     return () => window.clearInterval(t);
   }, [idea, focused, placeholders.length]);
 
-  // Bring back an idea typed earlier in this tab
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(IDEA_KEY);
-      if (saved) setIdea(saved);
-    } catch { /* storage blocked */ }
-  }, []);
+  // The box always starts empty. A sent idea stays saved only for /build, which picks it up after sign-up.
 
   // Grow the box with the text (up to a limit, then it scrolls)
   useEffect(() => {
