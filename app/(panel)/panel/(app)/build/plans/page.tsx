@@ -66,7 +66,7 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
           {ent.plan && <span>Live sites: <b>{ent.liveSites === Infinity ? 'unlimited' : ent.liveSites}</b></span>}
         </p>
         {toBuild && !ent.plan && <p className={ps.notice} role="status">Choose a plan and Geekie starts on your idea straight after. Your idea is saved.</p>}
-        {picked && !cancelled && <p className={ps.notice} role="status">You picked <b>{picked.name}</b>. {current ? `Upgrade below to switch from your current plan.` : `Press “${picked.cta}” to pay securely with Stripe. Cancel any time.`}</p>}
+        {picked && !cancelled && <p className={ps.notice} role="status"><span>You picked <b>{picked.name}</b>. {current ? 'Upgrade below to switch from your current plan.' : `Press “${picked.cta}” to pay securely with Stripe. Cancel any time.`}</span></p>}
         {cancelled && <p className={ps.notice}>Checkout was cancelled. Nothing was charged.</p>}
         {topped && <p className={ps.notice} role="status">Done: your extra messages are added.</p>}
         {topUp && <BuildTopUp messages={topUp.messages} price={topUpPrice(topUp)} canPay={(role === 'owner' || role === 'billing') && isStripeConfigured()} projectId={projectId} />}
