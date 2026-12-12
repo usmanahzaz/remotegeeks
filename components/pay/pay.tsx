@@ -159,7 +159,8 @@ export function PaymentPanel({ pay, onClose }: { pay: Pay | null; onClose?: () =
               <div><dt>Tax</dt><dd>{taxPending ? <em>After your address</em> : session.total.taxExclusive.amount}</dd></div>
               <div className={s.grand}><dt>{rec ? 'Due today' : 'Total'}</dt><dd>{total}</dd></div>
             </dl>
-            <Promo session={session} actions={actions.current} />
+            {/* Promo codes are switched on for plans (allow_promotion_codes), not for one-off orders */}
+            {rec && <Promo session={session} actions={actions.current} />}
           </>
         )}
       </aside>
