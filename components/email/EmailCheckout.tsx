@@ -1,5 +1,6 @@
 'use client';
 
+import { goPay } from '@/components/pay/pay';
 import { startTransition, useActionState, useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { Field, Notice } from '@/components/panel/forms';
@@ -37,7 +38,7 @@ export function EmailCheckout(props: { plans: CheckoutPlan[]; initialPlan?: stri
   }, [plan, interval, domain, source, otherDomain, props.embedded]);
   const [state, action, pending] = useActionState(async (prev: EmailCheckoutState, fd: FormData) => {
     const r = await (gw ? placeWorkspaceOrder : placeEmailOrder)(prev, fd);
-    if (r.redirectTo) window.location.assign(r.redirectTo);
+    if (r.redirectTo) void goPay(r.redirectTo, { backOnClose: true }); // payment pop-up; closing it goes to the order
     return r;
   }, {} as EmailCheckoutState);
   const fe = state.fieldErrors ?? {};

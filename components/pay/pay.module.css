@@ -1,0 +1,26 @@
+.dialog {
+  width: min(1000px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 20px;
+  background: #fff; color: var(--ink); box-shadow: 0 30px 80px rgba(20, 20, 19, 0.28); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.dialog:not([open]) { display: none; }
+.dialog::backdrop { background: rgba(20, 20, 19, 0.5); backdrop-filter: blur(3px); }
+.dialog[open] { animation: payIn 220ms var(--ease-out); }
+@keyframes payIn { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 14px 22px; border-bottom: 1px solid var(--line); }
+.title { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.title svg { color: var(--accent); }
+.close { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
+.close:hover { background: var(--bg-2); color: var(--ink); }
+.body { flex: 1; overflow-y: auto; min-height: 240px; padding: 8px 0; overscroll-behavior: contain; }
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 260px; color: var(--ink-2); font-size: 14.5px; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.foot { margin: 0; padding: 10px 22px 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted, var(--ink-2)); text-align: center; }
+@media (max-width: 640px) {
+  .dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+}
+.page { max-width: 1000px; margin: 0 auto; }
+.pageHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.pageCard { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 8px 0; min-height: 320px; }

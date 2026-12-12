@@ -6,7 +6,7 @@ import { audit } from '@/cms/audit';
 import { allowed, clientIp, TOO_MANY } from '@/lib/rate-limit';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
-import { automaticTax, getStripe, isStripeConfigured } from '@/lib/billing/stripe';
+import { automaticTax, checkoutReturn, checkoutUrl, getStripe, isStripeConfigured } from '@/lib/billing/stripe';
 import { ensureStripeCustomer, syncSubscription } from '@/lib/billing/fulfil';
 import { isCardDecline } from '@/lib/billing/new-card';
 import { syncPlanToStripe } from '@/lib/billing/sync';
@@ -82,11 +82,10 @@ export async function startBuildCheckout(slug: string, projectId?: number | null
       tax_id_collection: { enabled: true },
       automatic_tax: { enabled: automaticTax() },
       allow_promotion_codes: true,
-      success_url: `${origin}/panel/build/plans?session_id={CHECKOUT_SESSION_ID}${back}`,
-      cancel_url: `${origin}/panel/build/plans?cancelled=1${back}`,
+      ...checkoutReturn(`${origin}/panel/build/plans?session_id={CHECKOUT_SESSION_ID}${back}`, `${origin}/panel/build/plans?cancelled=1${back}`),
     }, { idempotencyKey: `build-checkout-${c.organisation.id}-${plan.id}-${Math.floor(Date.now() / 15000)}` });
     await audit(payload, { action: 'build.checkout_started', actorType: 'customer', actorId: String(c.customer.id), entity: 'plans', entityId: String(plan.id), meta: { session: session.id } });
-    return { ok: true, url: session.url! };
+    return { ok: true, url: checkoutUrl(session, `/panel/build/plans?cancelled=1${back}`) };
   } catch (err) {
     return fail(err);
   }
@@ -122,11 +121,10 @@ export async function startTopUp(projectId?: number | null): Promise<Result<{ ur
       customer_update: { address: 'auto', name: 'auto' },
       automatic_tax: { enabled: automaticTax() },
       invoice_creation: { enabled: true, invoice_data: { metadata } },
-      success_url: `${origin}/panel/build/plans?topup_session={CHECKOUT_SESSION_ID}${back}`,
-      cancel_url: `${origin}/panel/build/plans?cancelled=1${back}`,
+      ...checkoutReturn(`${origin}/panel/build/plans?topup_session={CHECKOUT_SESSION_ID}${back}`, `${origin}/panel/build/plans?cancelled=1${back}`),
     }, { idempotencyKey: `build-topup-${c.organisation.id}-${Math.floor(Date.now() / 15000)}` });
     await audit(payload, { action: 'build.topup_started', actorType: 'customer', actorId: String(c.customer.id), entity: 'organisations', entityId: String(c.organisation.id), meta: { session: session.id, messages: t.messages } });
-    return { ok: true, url: session.url! };
+    return { ok: true, url: checkoutUrl(session, `/panel/build/plans?cancelled=1${back}`) };
   } catch (err) {
     return fail(err);
   }

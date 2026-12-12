@@ -1,5 +1,6 @@
 'use client';
 
+import { goPay } from '@/components/pay/pay';
 import { useState } from 'react';
 import { startTopUp } from '@/lib/build/billing-actions';
 import { BuildIcon } from './BuildIcon';
@@ -15,7 +16,8 @@ export function BuildTopUp({ messages, price, canPay, projectId }: { messages: n
     setError('');
     const r = await startTopUp(projectId).catch(() => null);
     if (!r?.ok) { setBusy(false); setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
-    window.location.href = r.url;
+    await goPay(r.url);
+    setBusy(false);
   };
 
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { goPay } from '@/components/pay/pay';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { startBuildCheckout, upgradeBuildPlan } from '@/lib/build/billing-actions';
@@ -49,7 +50,8 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBui
     }
     const r = await startBuildCheckout(slug, projectId, toBuild).catch(() => null);
     if (!r?.ok) { setBusy(null); setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
-    window.location.href = r.url;
+    await goPay(r.url);
+    setBusy(null);
   };
 
   const label = (p: BuildPlanCard) => {

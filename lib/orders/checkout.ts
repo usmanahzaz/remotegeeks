@@ -1,7 +1,7 @@
 import type { Payload } from 'payload';
 import type Stripe from 'stripe';
 import { ensureStripeCustomer } from '../billing/fulfil';
-import { automaticTax, CURRENCY, getStripe, isStripeConfigured, toCents } from '../billing/stripe';
+import { automaticTax, checkoutReturn, checkoutUrl, CURRENCY, getStripe, isStripeConfigured, toCents } from '../billing/stripe';
 import { markOrderPaid } from './engine';
 import type { Order, OrderItem, Organisation } from '@/cms/payload-types';
 
@@ -65,11 +65,10 @@ export async function startOrderPayment(payload: Payload, order: Order, items: O
       automatic_tax: { enabled: automaticTax() },
       ...(automaticTax() ? { billing_address_collection: 'required' as const, customer_update: { address: 'auto' as const, name: 'auto' as const } } : {}),
       metadata: { orderId: String(order.id), organisationId: String(org.id) },
-      success_url: `${origin}${orderUrl}?paid=1`,
-      cancel_url: `${origin}${orderUrl}?cancelled=1`,
+      ...checkoutReturn(`${origin}${orderUrl}?paid=1`, `${origin}${orderUrl}?cancelled=1`),
     });
     await payload.update({ collection: 'orders', id: order.id, overrideAccess: true, depth: 0, data: { stripeCheckoutSessionId: session.id } });
-    return { url: session.url! };
+    return { url: checkoutUrl(session, `${orderUrl}?cancelled=1`) };
   }
   if (testPaymentsAllowed()) {
     await markOrderPaid(payload, order.id);

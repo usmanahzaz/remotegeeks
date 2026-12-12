@@ -7,7 +7,7 @@ import { audit } from '@/cms/audit';
 import { getPayloadClient, requestMeta, requirePanel } from '@/lib/panel/session';
 import type { FormState } from '@/lib/panel/actions';
 import { ensureStripeCustomer } from './fulfil';
-import { automaticTax, getStripe, isStripeConfigured } from './stripe';
+import { automaticTax, checkoutReturn, checkoutUrl, getStripe, isStripeConfigured } from './stripe';
 import { portalConfigurationId, type PortalScope } from './sync';
 import { currentOrigin } from '@/lib/panel/url';
 
@@ -63,11 +63,10 @@ export async function startCheckout(_: FormState, fd: FormData): Promise<FormSta
       customer_update: { address: 'auto', name: 'auto' },
       tax_id_collection: { enabled: true },
       automatic_tax: { enabled: automaticTax() },
-      success_url: `${await currentOrigin()}/panel/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${await currentOrigin()}/panel/checkout?plan=${encodeURIComponent(plan.slug)}&interval=${interval}&cancelled=1`,
+      ...checkoutReturn(`${await currentOrigin()}/panel/checkout/success?session_id={CHECKOUT_SESSION_ID}`, `${await currentOrigin()}/panel/checkout?plan=${encodeURIComponent(plan.slug)}&interval=${interval}&cancelled=1`),
     };
     const session = await stripe.checkout.sessions.create(params, { idempotencyKey: `checkout-${ctx.organisation.id}-${plan.id}-${interval}-${encodeURIComponent(metadata.label).slice(0, 80)}-${Math.floor(Date.now() / 15000)}` });
-    url = session.url;
+    url = checkoutUrl(session, `/panel/checkout?plan=${encodeURIComponent(plan.slug)}&interval=${interval}&cancelled=1`);
     await audit(payload, { action: 'billing.checkout_started', actorType: 'customer', actorId: String(ctx.customer.id), actorEmail: ctx.customer.email, entity: 'plans', entityId: String(plan.id), meta: { interval, session: session.id }, ...(await requestMeta()) });
   } catch (err) {
     payload.logger.error({ err }, 'checkout failed');

@@ -1,5 +1,6 @@
 'use client';
 
+import { goPay } from '@/components/pay/pay';
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
@@ -19,7 +20,7 @@ export function CheckoutForm({ contact, countries, hasDefaultDns }: { contact: P
     const r = await placeDomainOrder(prev, fd);
     if (r.redirectTo) {
       cart.clear();
-      window.location.assign(r.redirectTo); // Stripe Checkout is on another site
+      void goPay(r.redirectTo, { backOnClose: true }); // payment pop-up; closing it goes to the order
     }
     return r;
   }, {} as CheckoutState & { redirectTo?: string });

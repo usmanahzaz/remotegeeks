@@ -8,7 +8,7 @@ import { audit } from '@/cms/audit';
 import { allowed, TOO_MANY } from '@/lib/rate-limit';
 import { getPayloadClient, requirePanel } from '@/lib/panel/session';
 import { currentOrigin } from '@/lib/panel/url';
-import { automaticTax, getStripe, isStripeConfigured } from '@/lib/billing/stripe';
+import { automaticTax, getStripe, isStripeConfigured, checkoutReturn, checkoutUrl } from '@/lib/billing/stripe';
 import { ensureStripeCustomer, syncSubscription } from '@/lib/billing/fulfil';
 import { isCardDecline, startNewCardSession } from '@/lib/billing/new-card';
 import { launchpadService } from './entitlements';
@@ -79,11 +79,10 @@ export async function startLaunchpadCheckout(slug: string, interval: 'month' | '
       tax_id_collection: { enabled: true },
       automatic_tax: { enabled: automaticTax() },
       allow_promotion_codes: true,
-      success_url: `${origin}/panel/launchpad/plans?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/panel/launchpad/plans?cancelled=1`,
+      ...checkoutReturn(`${origin}/panel/launchpad/plans?session_id={CHECKOUT_SESSION_ID}`, `${origin}/panel/launchpad/plans?cancelled=1`),
     }, { idempotencyKey: `lp-checkout-${c.organisation.id}-${plan.id}-${interval}-${Math.floor(Date.now() / 15000)}` });
     await audit(payload, { action: 'launchpad.checkout_started', actorType: 'customer', actorId: String(c.customer.id), entity: 'plans', entityId: String(plan.id), meta: { interval, session: session.id } });
-    return { ok: true, url: session.url! };
+    return { ok: true, url: checkoutUrl(session, '/panel/launchpad/plans?cancelled=1') };
   } catch (err) { return fail(err); }
 }
 

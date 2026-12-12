@@ -2,7 +2,7 @@ import type { Payload } from 'payload';
 import type Stripe from 'stripe';
 import type { Organisation } from '@/cms/payload-types';
 import { ensureStripeCustomer } from './fulfil';
-import { getStripe } from './stripe';
+import { checkoutReturn, checkoutUrl, getStripe } from './stripe';
 
 /*
  * "Use another card" after a declined payment.
@@ -34,10 +34,9 @@ export async function startNewCardSession(payload: Payload, org: Organisation, o
     payment_method_types: ['card'],
     metadata: { organisationId: String(org.id), purpose: PURPOSE },
     setup_intent_data: { metadata: { organisationId: String(org.id), purpose: PURPOSE } },
-    success_url: `${back}card_session={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${back}card_cancelled=1`,
+    ...checkoutReturn(`${back}card_session={CHECKOUT_SESSION_ID}`, `${back}card_cancelled=1`),
   });
-  return session.url!;
+  return checkoutUrl(session, `${back}card_cancelled=1`);
 }
 
 /** Is this finished Checkout session one of ours for adding a card? (The webhook uses this to route it.) */
