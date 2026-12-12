@@ -137,9 +137,10 @@ export async function sendMessage(projectId: number, rawText: string, attachment
     const { payload, organisation, customer } = await manager();
     const project = await projectFor(payload, organisation.id, Number(projectId));
     const firstBuild = (project.version ?? 0) === 0;
-    const added = firstBuild ? [] : (await Promise.all((Array.isArray(attachments) ? attachments : []).slice(0, MAX_FILES).map((n) => readUpload(String(n))))).filter((u): u is Upload => !!u);
+    const added = (await Promise.all((Array.isArray(attachments) ? attachments : []).slice(0, MAX_FILES).map((n) => readUpload(String(n))))).filter((u): u is Upload => !!u);
     const typed = String(rawText ?? '').trim().slice(0, MAX_MESSAGE) || (added.length ? 'Use these on the site where they fit best.' : '');
-    const text = firstBuild ? 'Build it' : typed + filesNote(added);
+    // The first build can come with photos and videos added on the home page; later messages with the + button
+    const text = firstBuild ? 'Build it' + filesNote(added) : typed + filesNote(added);
     if (!text) return { ok: false, error: 'Type what you’d like to change.' };
     const refused = refusedIdea(firstBuild ? text : typed);
     if (refused) return { ok: false, error: refused };

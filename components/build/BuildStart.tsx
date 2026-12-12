@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
-import { createProject, planIdea } from '@/lib/build/actions';
+import { createProject, planIdea, uploadFiles } from '@/lib/build/actions';
+import { clearIdeaFiles, loadIdeaFiles } from '@/lib/build/idea-files';
 import type { Plan } from '@/lib/build/plan';
 import { IDEA_KEY, PromptBox } from './PromptBox';
 import { build } from '@/content/build';
@@ -30,6 +31,12 @@ export function BuildStart({ signedIn, ready = false, database = false }: {
   const [auto, setAuto] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Photos and videos added with the idea (+ in the prompt box), kept in this browser until the project exists */
+  const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
+  const showFiles = () => loadIdeaFiles().then((list) => setFiles((cur) => {
+    cur.forEach((f) => URL.revokeObjectURL(f.url));
+    return list.map((file) => ({ file, url: URL.createObjectURL(file) }));
+  }));
 
   const load = (text: string) => {
     setIdea(text);
@@ -53,10 +60,13 @@ export function BuildStart({ signedIn, ready = false, database = false }: {
     let text = '';
     try { text = localStorage.getItem(IDEA_KEY) ?? ''; } catch { /* storage blocked */ }
     load(text);
+    if (text) void showFiles();
   }, []);
 
   const changeIdea = () => {
     try { localStorage.removeItem(IDEA_KEY); } catch { /* ignore */ }
+    void clearIdeaFiles();
+    setFiles([]);
     setIdea('');
     setPlan(null);
     setError('');
@@ -69,8 +79,17 @@ export function BuildStart({ signedIn, ready = false, database = false }: {
     const r = await createProject(idea, plan).catch(() => null);
     if (r && !r.ok && r.needCredits) { router.push('/panel/build/plans?next=build'); return; }
     if (!r?.ok) { setBusy(false); setError(r?.error ?? 'We couldn’t reach the server. Try again.'); return; }
+    // The added photos and videos go up now, one at a time, and the first build is told to use them
+    const names: string[] = [];
+    for (const f of files) {
+      const fd = new FormData();
+      fd.append('file', f.file);
+      const up = await uploadFiles(r.id, fd).catch(() => null);
+      if (up?.ok) names.push(...up.files.map((x) => x.name));
+    }
     try { localStorage.removeItem(IDEA_KEY); localStorage.removeItem(PLAN_KEY); } catch { /* ignore */ }
-    router.push(`/panel/build/${r.id}`);
+    void clearIdeaFiles();
+    router.push(`/panel/build/${r.id}${names.length ? `?files=${names.join(',')}` : ''}`);
   };
 
   if (idea === null) return null;
@@ -79,7 +98,7 @@ export function BuildStart({ signedIn, ready = false, database = false }: {
     return (
       <div className={s.empty}>
         <h1 className="h2">What do you want to build?</h1>
-        <PromptBox placeholders={build.hero.placeholders} button={build.hero.button} onIdea={load} />
+        <PromptBox placeholders={build.hero.placeholders} button={build.hero.button} onIdea={(text) => { load(text); void showFiles(); }} />
       </div>
     );
   }
@@ -89,6 +108,13 @@ export function BuildStart({ signedIn, ready = false, database = false }: {
       <div className={s.idea}>
         <span className="eyebrow">Your idea</span>
         <p>{idea}</p>
+        {files.length > 0 && (
+          <ul className={s.files} aria-label="Photos and videos you added">
+            {files.map((f) => (
+              <li key={f.url}>{f.file.type.startsWith('video/') ? <video src={f.url} muted playsInline preload="metadata" /> : <img src={f.url} alt={f.file.name} />}</li>
+            ))}
+          </ul>
+        )}
         <button type="button" className={`link-inline ${s.change}`} onClick={changeIdea}>Change it</button>
       </div>
 
@@ -162,7 +188,7 @@ export function BuildStart({ signedIn, ready = false, database = false }: {
                 <Link href="/panel/login?next=%2Fbuild" className="btn btn--light">Sign in</Link>
               </>
             )}
-            <span className="muted" style={{ fontSize: 14 }}>{ready ? 'The first build uses 1 message.' : 'Your idea is saved while you sign up and choose a plan.'}</span>
+            <span className="muted" style={{ fontSize: 14 }}>{ready ? `The first build uses 1 message.${files.length ? ` Your ${files.length === 1 ? 'file goes' : `${files.length} files go`} in too.` : ''}` : `Your idea${files.length ? ' and files are' : ' is'} saved while you sign up and choose a plan.`}</span>
           </footer>
         </article>
       )}

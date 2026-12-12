@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: `Project #${(await params).id} · Geekie` };
 }
 
-export default async function BuilderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BuilderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ files?: string }> }) {
   if (!buildOpen()) notFound();
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -28,6 +28,8 @@ export default async function BuilderPage({ params }: { params: Promise<{ id: st
     liveState(payload, project),
     buildEntitlements(payload, organisation.id),
   ]);
+  // Photos and videos added with the idea on the home page, uploaded by /build: the first build uses them
+  const startFiles = (project.version ?? 0) === 0 ? String((await searchParams).files ?? '').split(',').filter((n) => /^[a-z]-[0-9a-f]{24}\.[a-z0-9]{2,5}$/.test(n)).slice(0, 6) : [];
   const messages: BuilderMessage[] = msgs.docs.reverse().map((m) => ({ id: m.id, role: m.role, text: m.text, steps: (m.steps as BuildStep[] | null) ?? [], version: m.version ?? null, failed: m.status === 'failed', at: m.createdAt }));
   return (
     <Builder
@@ -39,6 +41,7 @@ export default async function BuilderPage({ params }: { params: Promise<{ id: st
       previewOrigin={previewOrigin()}
       live={live}
       canDownload={ent.code}
+      startFiles={startFiles}
     />
   );
 }

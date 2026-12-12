@@ -27,7 +27,7 @@ function depsOf(files: Files): Record<string, string> {
   }
 }
 
-export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin, live: initialLive, canDownload }: {
+export function Builder({ project, messages: initial, versions: initialVersions, credits: initialCredits, canEdit, previewOrigin, live: initialLive, canDownload, startFiles = [] }: {
   project: { id: number; name: string; version: number; files: Files };
   messages: BuilderMessage[];
   versions: Version[];
@@ -38,6 +38,8 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   live: LiveState;
   /** The plan includes the code (Starter and up) */
   canDownload: boolean;
+  /** Upload names the first build should use (added with the idea on the home page) */
+  startFiles?: string[];
 }) {
   const [messages, setMessages] = useState(initial);
   const [files, setFiles] = useState(project.files);
@@ -141,7 +143,7 @@ export function Builder({ project, messages: initial, versions: initialVersions,
     setBusy(true);
     setError('');
     setNeedCredits(false);
-    const optimistic: BuilderMessage = { id: -Date.now(), role: 'user', text: message || (files.length ? 'Use these on the site where they fit best.' : 'Build it'), steps: [], version: null, failed: false, at: new Date().toISOString() };
+    const optimistic: BuilderMessage = { id: -Date.now(), role: 'user', text: message || (files.length && version > 0 ? 'Use these on the site where they fit best.' : 'Build it'), steps: [], version: null, failed: false, at: new Date().toISOString() };
     setMessages((m) => [...m, optimistic]);
     const r = await sendMessage(project.id, message, files.map((f) => f.name)).catch(() => null);
     setBusy(false);
@@ -169,8 +171,10 @@ export function Builder({ project, messages: initial, versions: initialVersions,
   useEffect(() => {
     if (started.current || project.version > 0 || !canEdit) return;
     started.current = true;
-    void send('');
-  }, [project.version, canEdit, send]);
+    void send('', startFiles.map((name) => ({ name }) as Upload));
+    // The file names were only for this first build: keep them out of the address
+    if (startFiles.length) window.history.replaceState(null, '', window.location.pathname);
+  }, [project.version, canEdit, send, startFiles]);
 
   const submit = () => {
     const m = text.trim();

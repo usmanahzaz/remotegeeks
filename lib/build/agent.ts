@@ -6,6 +6,7 @@ import { addUsage, claudeStep, costMicros, engineName, MODELS, NO_USAGE, type To
 import { generateImage, IMAGE_ESTIMATE_MICROS, ImageError, imagesEnabled, type Shape } from './images';
 import { PhotoError, photosEnabled, searchPhotos } from './photos';
 import type { Plan } from './plan';
+import { FILES_MARK } from './files-note';
 import { siteFiles, siteFromPlan, standinChange } from './standin';
 import { PACKAGES, type Files } from './template';
 
@@ -23,6 +24,12 @@ import { PACKAGES, type Files } from './template';
 export type BuildStep = { action: 'write' | 'edit' | 'delete' | 'package'; path: string };
 export type RunResult = { ok: boolean; files: Files; reply: string; steps: BuildStep[]; engine: string; usage: Usage; costMicros: number; refused?: boolean; problems?: string[] };
 export type HistoryTurn = { role: 'user' | 'assistant'; text: string };
+
+/** The customer's own photos and videos listed in a message (first build: added with the idea), with an instruction to use them. */
+function filesPart(message: string): string {
+  const at = message.indexOf(FILES_MARK);
+  return at < 0 ? '' : `${message.slice(at)}\nThese are the customer's own photos and videos (logo, products, team, places): use every one where it fits best, before any stock photos.`;
+}
 
 /** Hard limits per message, whatever the model wants to do. */
 const MAX_STEPS = 30;
@@ -144,7 +151,7 @@ async function runClaude(a: RunArgs): Promise<RunResult> {
   const intro = `${planText(a.plan)}<files>\n${listing(files)}\n</files>\n<file path="src/App.jsx">\n${files['src/App.jsx'] ?? ''}\n</file>\n${files['server/routes.js'] ? `<file path="server/routes.js">\n${files['server/routes.js']}\n</file>\n` : ''}\n`;
   const messages: Anthropic.MessageParam[] = [
     ...historyMessages(a.history),
-    { role: 'user', content: `${intro}${a.firstBuild ? 'Build the whole site from the plan now, to the <design> standard.' : a.message}` },
+    { role: 'user', content: `${intro}${a.firstBuild ? `Build the whole site from the plan now, to the <design> standard.${filesPart(a.message)}` : a.message}` },
   ];
   let summary = '';
   let repairs = 0;

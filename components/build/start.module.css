@@ -27,3 +27,8 @@
 .note svg { flex: none; margin-top: 2px; color: var(--accent); }
 .note b { font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 20px; }
+
+/* Photos and videos added with the idea */
+.files { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.files li { width: 52px; height: 52px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--bg-2); }
+.files img, .files video { width: 100%; height: 100%; object-fit: cover; display: block; }
