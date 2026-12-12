@@ -51,7 +51,7 @@ export function goPay(url: string, opts: { backOnClose?: boolean } = {}): Promis
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <div class="${s.body}"><div class="${s.loading}" role="status"><span class="${s.spinner}" aria-hidden="true"></span>Loading secure payment…</div></div>
+      <div class="${s.body}"><div class="${s.loading}" role="status"><span class="${s.spinner}" aria-hidden="true"></span>Loading secure payment…</div><div data-pay-mount></div></div>
       <p class="${s.foot}">Card details go straight to Stripe and are never stored by RemoteGeeks.</p>`;
     document.body.appendChild(dialog);
     const body = dialog.querySelector<HTMLElement>(`.${s.body}`)!;
@@ -71,13 +71,14 @@ export function goPay(url: string, opts: { backOnClose?: boolean } = {}): Promis
     dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
     document.documentElement.style.overflow = 'hidden';
     dialog.showModal();
-    mountPayment(body, p.key, p.secret)
+    // Stripe mounts into an empty element of its own
+    mountPayment(body.querySelector<HTMLElement>('[data-pay-mount]')!, p.key, p.secret)
       .then((down) => {
         if (closed) { down(); return; }
         takeDown = down;
         body.querySelector(`.${s.loading}`)?.remove();
       })
       // The pop-up couldn't load (blocked script, network): the full pay page still works
-      .catch(() => { if (!closed) window.location.assign(url); });
+      .catch((err) => { console.error('[pay] pop-up could not load', err); if (!closed) window.location.assign(url); });
   });
 }
