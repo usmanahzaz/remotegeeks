@@ -16,7 +16,6 @@ export function BuildTopUp({ messages, price, canPay, projectId }: { messages: n
     setError('');
     await payFrom(startTopUp(projectId), setError, { details: { points: [
       `${messages} messages added as soon as you pay`,
-      'Kept from month to month while your plan lasts',
       'Used after your plan’s monthly messages',
       'Paid once: nothing renews',
     ] } });
