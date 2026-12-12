@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { preconnect } from 'react-dom';
 import type { Appearance, Stripe, StripeCheckoutLoadActionsSuccess, StripeCheckoutSession } from '@stripe/stripe-js';
 import s from './pay.module.css';
 
@@ -25,13 +26,24 @@ export function parsePay(url: string): Pay | null {
   return key && secret ? { key, secret, back: safeBack(u.searchParams.get('back')) } : null;
 }
 
-/* Stripe.js is fetched while the page is idle, so the pay window doesn't wait for it */
+/*
+ * Stripe.js starts loading as soon as a page with a pay button opens, and the connections to Stripe are opened
+ * early, so the pay window doesn't wait for them.
+ */
 let script: Promise<typeof import('@stripe/stripe-js')> | null = null;
 const loader = () => (script ??= import('@stripe/stripe-js'));
-if (typeof window !== 'undefined') {
-  const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1200));
-  idle(() => { void loader(); });
+const STRIPE_HOSTS = ['https://js.stripe.com', 'https://api.stripe.com', 'https://m.stripe.network', 'https://b.stripecdn.com'];
+export function warmPay() {
+  STRIPE_HOSTS.forEach((h) => preconnect(h, { crossOrigin: 'anonymous' }));
+  void loader();
 }
+if (typeof window !== 'undefined') window.setTimeout(warmPay, 0);
+
+/** Each step's time in this browser, sent to our log ([pay-timing]) once the form is ready or fails. */
+type Timing = Record<string, number | boolean | string>;
+const sendTiming = (t: Timing) => {
+  try { navigator.sendBeacon('/api/pay-timing', JSON.stringify(t)); } catch { /* not important */ }
+};
 const clients = new Map<string, Promise<Stripe | null>>();
 const stripeFor = (key: string) => {
   if (!clients.has(key)) clients.set(key, loader().then((m) => m.loadStripe(key)));
@@ -71,7 +83,7 @@ const APPEARANCE: Appearance = {
 };
 
 /** The order summary and payment form. `onClose` for the pop-up; without it, a full page. */
-export function PaymentPanel({ pay, onClose }: { pay: Pay | null; onClose?: () => void }) {
+export function PaymentPanel({ pay, onClose, started }: { pay: Pay | null; onClose?: () => void; started?: number }) {
   const payRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLDivElement>(null);
   const actions = useRef<StripeCheckoutLoadActionsSuccess | null>(null);
@@ -85,30 +97,41 @@ export function PaymentPanel({ pay, onClose }: { pay: Pay | null; onClose?: () =
     if (!pay) return;
     let gone = false;
     let teardown: (() => void) | null = null;
+    const t0 = started ?? performance.now();
+    const since = () => performance.now() - t0;
+    const timing: Timing = { live: pay.key.startsWith('pk_live_'), secret: since(), scriptCached: !!script };
+    let sent = false;
+    const report = (extra: Timing) => { if (sent) return; sent = true; sendTiming({ ...timing, ...extra }); };
     (async () => {
       const stripe = await stripeFor(pay.key);
+      timing.stripe = since();
       if (!stripe || gone) throw new Error('Stripe did not load');
       const checkout = stripe.initCheckoutElementsSdk({
         clientSecret: pay.secret,
         elementsOptions: { appearance: APPEARANCE, fonts: [{ family: 'Satoshi', src: `url(${window.location.origin}/fonts/satoshi-variable.woff2)`, weight: '300 900' }] },
       });
       checkout.on('change', (next) => { if (!gone) setSession(next); });
-      const loaded = await checkout.loadActions();
-      if (loaded.type === 'error') throw new Error(loaded.error.message);
-      if (gone) return;
-      actions.current = loaded.actions;
-      const first = loaded.actions.getSession();
-      setSession(first);
+      // The card and address fields start loading straight away, alongside the order summary
       const payment = checkout.createPaymentElement({ layout: { type: 'tabs' } });
-      payment.on('ready', () => { if (!gone) setReady(true); });
+      payment.on('ready', () => { timing.fields = since(); if (!gone) setReady(true); if (timing.summary) report({}); });
+      payment.on('loaderror', () => report({ fieldsError: true }));
       payment.mount(payRef.current!);
       // Always asked for (checkoutReturn): on the receipt, and it decides the tax
       const address = checkout.createBillingAddressElement();
       address.mount(addrRef.current!);
       teardown = () => { payment.destroy(); address.destroy(); };
-    })().catch((err) => { console.error('[pay] could not load', err); if (!gone) setFailed(true); });
-    return () => { gone = true; teardown?.(); };
-  }, [pay]);
+      const loaded = await checkout.loadActions();
+      timing.summary = since();
+      if (loaded.type === 'error') throw new Error(loaded.error.message);
+      if (gone) return;
+      actions.current = loaded.actions;
+      setSession(loaded.actions.getSession());
+      if (timing.fields) report({});
+    })().catch((err) => { console.error('[pay] could not load', err); report({ failed: true }); if (!gone) setFailed(true); });
+    // Still not ready after 20 seconds: say where it got to
+    const slow = window.setTimeout(() => report({ slow: true }), 20000);
+    return () => { gone = true; window.clearTimeout(slow); teardown?.(); };
+  }, [pay, started]);
 
   const confirm = async () => {
     if (!actions.current || paying) return;
@@ -130,7 +153,7 @@ export function PaymentPanel({ pay, onClose }: { pay: Pay | null; onClose?: () =
     <div className={`${s.panel} ${onClose ? '' : s.panelPage}`}>
       <aside className={s.summary}>
         <div className={s.brand}>
-          <img src="/images/mark.png" width={22} height={21} alt="" />
+          <svg width="22" height="22" viewBox="300 295 680 665" fill="currentColor" aria-hidden="true"><path d="M303 307H448V448C466 365 528 297 625 297L663 300V440C651 438 638 437 625 437C520 437 452 512 448 615V673H303Z" /><path d="M668 529H975V625C975 812 830 954 641 956V820C731 818 800 762 823 673H668Z" /></svg>
           <span>RemoteGeeks</span>
         </div>
         {!session ? (
@@ -234,6 +257,7 @@ function Promo({ session, actions }: { session: StripeCheckoutSession; actions: 
 
 function PayDialog({ target, backOnClose, onDone }: { target: string | Promise<string | null>; backOnClose: boolean; onDone: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);
+  const [started] = useState(() => performance.now());
   const closed = useRef(false);
   const [pay, setPay] = useState<Pay | null>(null);
   const back = useRef<string | null>(null);
@@ -260,7 +284,7 @@ function PayDialog({ target, backOnClose, onDone }: { target: string | Promise<s
 
   return (
     <dialog ref={dlg} className={s.dialog} aria-label="Secure payment" onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === dlg.current) close(); }}>
-      <PaymentPanel pay={pay} onClose={close} />
+      <PaymentPanel pay={pay} onClose={close} started={started} />
     </dialog>
   );
 }
