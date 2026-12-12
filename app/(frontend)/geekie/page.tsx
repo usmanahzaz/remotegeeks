@@ -31,7 +31,7 @@ export default function GeekiePage() {
       <GeekieMade />
       <GeekieCompare />
       <BuildSteps />
-      <BuildPricing startHref="/build" />
+      <BuildPricing />
       <FaqSection
         eyebrow="FAQ"
         title="Questions, answered."

@@ -6,6 +6,8 @@ import type { BuildIconName } from '@/components/build/BuildIcon';
  */
 export type BuildPlan = {
   name: string;
+  /** The portal plan it buys (lib/build/plan-seeds.ts); none for plans sold by talking to us */
+  slug?: string;
   /** Card colour in the stacked plan cards on the home page */
   tone: 'light' | 'soft' | 'accent' | 'dark';
   icon: BuildIconName;
@@ -89,18 +91,18 @@ export const build = {
     note: 'Prices in US dollars, billed monthly. Cancel any time.',
     items: [
       {
-        name: 'Basic', tone: 'light', icon: 'sparkle', price: '$1.99', period: '/ month', headline: ['10 messages', '1 website'],
+        name: 'Basic', slug: 'build-basic', tone: 'light', icon: 'sparkle', price: '$1.99', period: '/ month', headline: ['10 messages', '1 website'],
         features: ['Live on name.remotegeeks.online', 'Works on phones', 'Checked before you see it'],
         missing: ['No database or sign-in', 'No code, no own domain'],
         small: ['"Built with RemoteGeeks" badge', 'Top-up: 15 messages for $4.99'], cta: 'Start for $1.99',
       },
       {
-        name: 'Starter', tone: 'accent', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'], featured: true,
+        name: 'Starter', slug: 'build-starter', tone: 'accent', icon: 'rocket', price: '$20', period: '/ month', headline: ['100 messages', 'Unlimited projects'], featured: true,
         features: ['Database and user sign-in', 'Your own domain', 'Your code: download and GitHub', 'Installable on phones', 'No badge'],
         small: ['Live sites: 3', 'Top-up: 30 messages for $10'], cta: 'Choose Starter',
       },
       {
-        name: 'Business', tone: 'soft', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
+        name: 'Business', slug: 'build-business', tone: 'soft', icon: 'briefcase', price: '$100', period: '/ month', headline: ['500 messages', 'Unlimited projects'],
         features: ['Everything in Starter', 'iPhone and Android app', 'Opus mode for hard work', 'Priority builds', 'Team members', 'Priority human help'],
         small: ['Live sites: unlimited (fair use)', 'Mobile apps: 3 · App Store builds: 10 a month'], cta: 'Choose Business',
       },

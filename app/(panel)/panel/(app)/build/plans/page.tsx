@@ -15,9 +15,9 @@ import { PAUSED_PLANS, withoutPaused } from '@/lib/build/plan-seeds';
 
 export const metadata = { title: 'Plans · Geekie' };
 
-export default async function BuildPlansPage({ searchParams }: { searchParams: Promise<{ session_id?: string; topup_session?: string; topped?: string; cancelled?: string; project?: string; next?: string }> }) {
+export default async function BuildPlansPage({ searchParams }: { searchParams: Promise<{ session_id?: string; topup_session?: string; topped?: string; cancelled?: string; project?: string; next?: string; plan?: string }> }) {
   if (!buildOpen()) notFound();
-  const { session_id, topup_session, topped, cancelled, project, next } = await searchParams;
+  const { session_id, topup_session, topped, cancelled, project, next, plan } = await searchParams;
   const toBuild = next === 'build';
   const { organisation, role } = await requirePanel();
   const payload = await getPayloadClient();
@@ -49,6 +49,8 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
   // The featured plan may be paused: Starter takes its place
   if (!plans.some((p) => p.featured)) plans.forEach((p) => { p.featured = p.slug === 'build-starter'; });
   const current = ent.plan ? { slug: ent.plan.slug, price: ent.plan.monthlyPrice } : null;
+  // Picked on the website's pricing: that card is marked and brought into view, one click from checkout
+  const picked = plans.find((p) => p.slug === plan && p.slug !== current?.slug) ?? null;
 
   return (
     <>
@@ -64,10 +66,11 @@ export default async function BuildPlansPage({ searchParams }: { searchParams: P
           {ent.plan && <span>Live sites: <b>{ent.liveSites === Infinity ? 'unlimited' : ent.liveSites}</b></span>}
         </p>
         {toBuild && !ent.plan && <p className={ps.notice} role="status">Choose a plan and Geekie starts on your idea straight after. Your idea is saved.</p>}
+        {picked && !cancelled && <p className={ps.notice} role="status">You picked <b>{picked.name}</b>. {current ? `Upgrade below to switch from your current plan.` : `Press “${picked.cta}” to pay securely with Stripe. Cancel any time.`}</p>}
         {cancelled && <p className={ps.notice}>Checkout was cancelled. Nothing was charged.</p>}
         {topped && <p className={ps.notice} role="status">Done: your extra messages are added.</p>}
         {topUp && <BuildTopUp messages={topUp.messages} price={topUpPrice(topUp)} canPay={(role === 'owner' || role === 'billing') && isStripeConfigured()} projectId={projectId} />}
-        <BuildPlans plans={plans} current={current} canPay={role === 'owner' || role === 'billing'} billingOn={isStripeConfigured()} projectId={projectId} toBuild={toBuild} />
+        <BuildPlans plans={plans} current={current} canPay={role === 'owner' || role === 'billing'} billingOn={isStripeConfigured()} projectId={projectId} toBuild={toBuild} picked={picked?.slug ?? null} />
       </div>
     </>
   );

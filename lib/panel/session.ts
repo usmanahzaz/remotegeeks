@@ -110,7 +110,7 @@ export async function clearResume() {
   (await cookies()).delete(RESUME_COOKIE);
 }
 /** Pages a signed-out visitor reaches by clicking "Buy" — send them to sign-up rather than sign-in. */
-export const isBuyingPath = (path: string) => /^\/panel\/(email\/new|checkout|launchpad\/plans)(\/|\?|$)|^\/panel\/domains\?(.*&)?q=/.test(path);
+export const isBuyingPath = (path: string) => /^\/panel\/(email\/new|checkout|launchpad\/plans)(\/|\?|$)|^\/panel\/domains\?(.*&)?q=|^\/panel\/build\/plans\?(.*&)?plan=/.test(path);
 
 /** The signed-in customer, or null (staff sessions don't count as customers). */
 export const getCustomer = cache(async (): Promise<Customer | null> => {

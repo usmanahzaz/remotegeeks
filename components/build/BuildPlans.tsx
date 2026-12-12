@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { startBuildCheckout, upgradeBuildPlan } from '@/lib/build/billing-actions';
 import { BuildIcon, type BuildIconName } from './BuildIcon';
@@ -12,7 +12,7 @@ const ICONS: Record<string, BuildIconName> = { 'build-basic': 'sparkle', 'build-
 const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 
 /** The Build plans in the portal: buy one (Stripe Checkout), or move up from the current one. */
-export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBuild = false }: {
+export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBuild = false, picked = null }: {
   plans: BuildPlanCard[];
   /** The current plan's slug and price, or null */
   current: { slug: string; price: number } | null;
@@ -21,10 +21,19 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBui
   projectId: number | null;
   /** Back to /build after paying: an idea is waiting there */
   toBuild?: boolean;
+  /** The plan chosen on the website: marked, scrolled to and focused */
+  picked?: string | null;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const pickedBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const b = pickedBtn.current;
+    if (!b) return;
+    b.closest('article')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    b.focus({ preventScroll: true });
+  }, []);
 
   const choose = async (slug: string) => {
     setBusy(slug);
@@ -61,19 +70,21 @@ export function BuildPlans({ plans, current, canPay, billingOn, projectId, toBui
         {plans.map((p) => {
           const mine = current?.slug === p.slug;
           const off = !billingOn || !canPay || !!busy || mine || (!!current && p.price < current.price);
+          const isPick = picked === p.slug;
+          const lead = isPick || (!picked && p.featured && !current);
           return (
-            <article key={p.slug} className={`card ${ps.plan} ${p.featured && !current ? ps.featured : ''} ${mine ? ps.mine : ''}`}>
+            <article key={p.slug} className={`card ${ps.plan} ${lead ? ps.featured : ''} ${mine ? ps.mine : ''}`}>
               <div className={ps.name}>
                 <BuildIcon name={ICONS[p.slug] ?? 'sparkle'} size={18} />
                 <h3>{p.name}</h3>
-                {mine ? <span className={ps.badge}>Your plan</span> : p.featured && !current ? <span className={ps.badge}>Most popular</span> : null}
+                {mine ? <span className={ps.badge}>Your plan</span> : isPick ? <span className={ps.badge}>Your pick</span> : p.featured && !current ? <span className={ps.badge}>Most popular</span> : null}
               </div>
               <p className={ps.price}>{money(p.price)} <span>/ month</span></p>
               <p className={ps.blurb}>{p.blurb}</p>
               <ul className={ps.list}>
                 {p.features.map((f) => <li key={f}><Icon name="check" size={16} strokeWidth={2.2} />{f}</li>)}
               </ul>
-              <button type="button" className={`btn btn--sm ${p.featured && !current ? 'btn--dark' : 'btn--light'} btn--block`} disabled={off} onClick={() => void choose(p.slug)}>
+              <button ref={isPick ? pickedBtn : undefined} type="button" className={`btn btn--sm ${lead ? 'btn--dark' : 'btn--light'} btn--block`} disabled={off} onClick={() => void choose(p.slug)}>
                 {label(p)}
               </button>
             </article>
